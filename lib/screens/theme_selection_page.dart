@@ -16,7 +16,7 @@ class ThemeSelectionPage extends StatelessWidget {
 
     showGeneralDialog(
       context: context,
-      barrierColor: Colors.black.withOpacity(0.7),
+      barrierColor: Colors.black.withValues(alpha: 0.7),
       barrierDismissible: true,
       barrierLabel: "Dismiss",
       transitionDuration: const Duration(milliseconds: 300), 
@@ -83,8 +83,8 @@ class ThemeSelectionPage extends StatelessWidget {
         final Color subTextColor = isPremiumBlack ? (isDark ? Colors.grey : Colors.grey.shade600) : scheme.onSurfaceVariant;
         final Color cardColor = isPremiumBlack ? (isDark ? const Color(0xFF141414) : Colors.white) : scheme.surfaceContainer;
         final Color dialogBg = isPremiumBlack ? (isDark ? const Color(0xFF121212) : Colors.white) : scheme.surfaceContainerHigh;
-        final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withOpacity(0.4) : Colors.white.withOpacity(0.6)) : scheme.surface.withOpacity(isDark ? 0.8 : 0.7);
-        final Color dividerColor = isPremiumBlack ? (isDark ? Colors.white24 : Colors.black12) : scheme.outlineVariant.withOpacity(0.5);
+        final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.6)) : scheme.surface.withValues(alpha: isDark ? 0.8 : 0.7);
+        final Color dividerColor = isPremiumBlack ? (isDark ? Colors.white24 : Colors.black12) : scheme.outlineVariant.withValues(alpha: 0.5);
 
         final double topPadding = MediaQuery.of(context).padding.top + 80.0;
         final List<AppThemePreset> visiblePresets = appThemePresets.where((p) => p.id != 'custom_color').toList();
@@ -368,7 +368,7 @@ class _CustomThemeCardState extends State<CustomThemeCard> with TickerProviderSt
               width: 2,
             ),
             boxShadow: !widget.isDark && widget.isPremiumBlack && !isCustomSelected
-              ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)] : [],
+              ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -418,7 +418,7 @@ class _CustomThemeCardState extends State<CustomThemeCard> with TickerProviderSt
                         color: paintColor,
                         border: Border.all(color: widget.dividerColor, width: 2),
                         boxShadow: [
-                          BoxShadow(color: paintColor.withOpacity(0.4), blurRadius: 15, offset: const Offset(0, 5))
+                          BoxShadow(color: paintColor.withValues(alpha: 0.4), blurRadius: 15, offset: const Offset(0, 5))
                         ],
                       ),
                       child: isCustomSelected ? Icon(Icons.check, color: dynamicBtnText, size: 38) : null,
@@ -528,7 +528,7 @@ class _CuratedPresetCardState extends State<CuratedPresetCard> with TickerProvid
               width: 2,
             ),
             boxShadow: !widget.isDark && widget.isPremiumBlack && !isSelected 
-              ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)] : [],
+              ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -555,11 +555,11 @@ class _CuratedPresetCardState extends State<CuratedPresetCard> with TickerProvid
                           ? (widget.preset.colors.first == Colors.black && widget.isDark ? Colors.grey.shade800 : widget.preset.colors.first)
                           : null,
                         boxShadow: [
-                          BoxShadow(color: widget.preset.colors.first.withOpacity(0.3), blurRadius: 12, offset: const Offset(0, 4))
+                          BoxShadow(color: widget.preset.colors.first.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 4))
                         ],
                       ),
                       child: isSelected 
-                        ? Icon(Icons.check, color: widget.preset.id == 'default_black' ? Colors.white : Colors.white.withOpacity(0.9), size: 32) 
+                        ? Icon(Icons.check, color: widget.preset.id == 'default_black' ? Colors.white : Colors.white.withValues(alpha: 0.9), size: 32) 
                         : null,
                     ),
                   ],
@@ -681,7 +681,7 @@ class _RecentColorCircleState extends State<RecentColorCircle> with TickerProvid
                     color: isSelected ? widget.textColor : widget.dividerColor,
                     width: isSelected ? 2.5 : 1,
                   ),
-                  boxShadow: isSelected ? [BoxShadow(color: widget.historyColor.withOpacity(0.4), blurRadius: 8, offset: const Offset(0, 3))] : [],
+                  boxShadow: isSelected ? [BoxShadow(color: widget.historyColor.withValues(alpha: 0.4), blurRadius: 8, offset: const Offset(0, 3))] : [],
                 ),
                 child: isSelected ? Icon(Icons.check, color: widget.historyColor.computeLuminance() > 0.6 ? Colors.black : Colors.white, size: 20) : null,
               ),

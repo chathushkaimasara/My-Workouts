@@ -3,7 +3,6 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart'; 
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart'; 
-import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:url_launcher/url_launcher.dart'; 
@@ -11,6 +10,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../state/workout_state.dart';
 import '../widgets/bouncing_widget.dart';
 import 'theme_selection_page.dart';
+import 'measurements_page.dart';
 
 class SettingsPage extends StatefulWidget {
   final WorkoutState appState;
@@ -105,7 +105,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final TextEditingController nameController = TextEditingController(text: widget.appState.userName);
     showGeneralDialog(
       context: context,
-      barrierColor: Colors.black.withOpacity(0.7),
+      barrierColor: Colors.black.withValues(alpha: 0.7),
       barrierDismissible: true,
       barrierLabel: "Dismiss",
       transitionDuration: const Duration(milliseconds: 350),
@@ -164,7 +164,7 @@ class _SettingsPageState extends State<SettingsPage> {
   void _showFontLicenseDialog(BuildContext context, Color dialogBg, Color textColor, Color subTextColor) {
     showGeneralDialog(
       context: context,
-      barrierColor: Colors.black.withOpacity(0.7),
+      barrierColor: Colors.black.withValues(alpha: 0.7),
       barrierDismissible: true,
       barrierLabel: "Dismiss",
       transitionDuration: const Duration(milliseconds: 350),
@@ -202,7 +202,8 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   String _getApacheLicenseText() {
-    return '''FONT NAME: Permanent Marker\nDesigned by Font Diner\n\n''' + r'''Apache License
+    return '''FONT NAME: Permanent Marker\nDesigned by Font Diner\n\n'''
+           r'''Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
 
@@ -422,8 +423,8 @@ class _SettingsPageState extends State<SettingsPage> {
         final Color subTextColor = isPremiumBlack ? (isDark ? Colors.grey : Colors.grey.shade600) : scheme.onSurfaceVariant;
         final Color cardColor = isPremiumBlack ? (isDark ? const Color(0xFF141414) : Colors.white) : scheme.surfaceContainer;
         final Color dialogBg = isPremiumBlack ? (isDark ? const Color(0xFF121212) : Colors.white) : scheme.surfaceContainerHigh;
-        final Color dividerColor = isPremiumBlack ? (isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.05)) : scheme.outlineVariant.withOpacity(0.5);
-        final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withOpacity(0.4) : Colors.white.withOpacity(0.6)) : scheme.surface.withOpacity(isDark ? 0.8 : 0.7);
+        final Color dividerColor = isPremiumBlack ? (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05)) : scheme.outlineVariant.withValues(alpha: 0.5);
+        final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.6)) : scheme.surface.withValues(alpha: isDark ? 0.8 : 0.7);
 
         final Color activeToggleColor = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.primary;
         final Color activeThumbColor = isPremiumBlack ? (isDark ? Colors.black : Colors.white) : scheme.onPrimary;
@@ -498,7 +499,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       decoration: BoxDecoration(
                         color: cardColor,
                         borderRadius: BorderRadius.circular(20),
-                        boxShadow: !isDark && isPremiumBlack ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)] : [],
+                        boxShadow: !isDark && isPremiumBlack ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
                       ),
                       child: Column(
                         children: [
@@ -516,9 +517,9 @@ class _SettingsPageState extends State<SettingsPage> {
                                 ),
                                 CupertinoSwitch(
                                   value: widget.appState.isDarkMode,
-                                  activeColor: activeToggleColor,
+                                  activeTrackColor: activeToggleColor,
                                   thumbColor: activeThumbColor,
-                                  trackColor: inactiveTrackColor,
+                                  inactiveTrackColor: inactiveTrackColor,
                                   onChanged: (value) => widget.appState.toggleTheme(),
                                 ),
                               ],
@@ -546,9 +547,9 @@ class _SettingsPageState extends State<SettingsPage> {
                                 ),
                                 CupertinoSwitch(
                                   value: useMaterialYou,
-                                  activeColor: activeToggleColor,
+                                  activeTrackColor: activeToggleColor,
                                   thumbColor: activeThumbColor,
-                                  trackColor: inactiveTrackColor,
+                                  inactiveTrackColor: inactiveTrackColor,
                                   onChanged: (value) => widget.appState.toggleMaterialYou(),
                                 ),
                               ],
@@ -613,7 +614,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       decoration: BoxDecoration(
                         color: cardColor,
                         borderRadius: BorderRadius.circular(20),
-                        boxShadow: !isDark && isPremiumBlack ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)] : [],
+                        boxShadow: !isDark && isPremiumBlack ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -632,9 +633,9 @@ class _SettingsPageState extends State<SettingsPage> {
                                 ),
                                 CupertinoSwitch(
                                   value: widget.appState.showQuote,
-                                  activeColor: activeToggleColor,
+                                  activeTrackColor: activeToggleColor,
                                   thumbColor: activeThumbColor,
-                                  trackColor: inactiveTrackColor,
+                                  inactiveTrackColor: inactiveTrackColor,
                                   onChanged: (_) => widget.appState.toggleQuote(),
                                 ),
                               ],
@@ -656,9 +657,9 @@ class _SettingsPageState extends State<SettingsPage> {
                                 ),
                                 CupertinoSwitch(
                                   value: widget.appState.showCalendar,
-                                  activeColor: activeToggleColor,
+                                  activeTrackColor: activeToggleColor,
                                   thumbColor: activeThumbColor,
-                                  trackColor: inactiveTrackColor,
+                                  inactiveTrackColor: inactiveTrackColor,
                                   onChanged: (_) => widget.appState.toggleCalendar(),
                                 ),
                               ],
@@ -680,9 +681,9 @@ class _SettingsPageState extends State<SettingsPage> {
                                 ),
                                 CupertinoSwitch(
                                   value: widget.appState.showTimer,
-                                  activeColor: activeToggleColor,
+                                  activeTrackColor: activeToggleColor,
                                   thumbColor: activeThumbColor,
-                                  trackColor: inactiveTrackColor,
+                                  inactiveTrackColor: inactiveTrackColor,
                                   onChanged: (_) => widget.appState.toggleTimer(),
                                 ),
                               ],
@@ -710,7 +711,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                       return ListTile(
                                         key: ValueKey(item),
                                         contentPadding: EdgeInsets.zero,
-                                        leading: Icon(icon, color: textColor.withOpacity(0.5)),
+                                        leading: Icon(icon, color: textColor.withValues(alpha: 0.5)),
                                         title: Text(title, style: TextStyle(color: textColor, fontWeight: FontWeight.w500)),
                                         trailing: Icon(Icons.drag_indicator, color: subTextColor),
                                       );
@@ -727,13 +728,56 @@ class _SettingsPageState extends State<SettingsPage> {
 
                     const SizedBox(height: 35),
                     
+                    // TRACKING & MEASUREMENTS
+                    Text('Tracking', style: TextStyle(color: subTextColor, fontSize: 16, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 10),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: cardColor,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: !isDark && isPremiumBlack ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
+                      ),
+                      child: Column(
+                        children: [
+                          BouncingWidget(
+                            onTap: () => Navigator.push(
+                              context, 
+                              MaterialPageRoute(builder: (context) => MeasurementsPage(appState: widget.appState))
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.straighten, color: textColor, size: 24),
+                                  const SizedBox(width: 15),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text('Body Measurements', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
+                                        const SizedBox(height: 4),
+                                        Text('Track chest, arms, waist, and custom metrics', style: TextStyle(color: subTextColor, fontSize: 14)),
+                                      ],
+                                    ),
+                                  ),
+                                  Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 35),
+                    
                     Text('Help & Support', style: TextStyle(color: subTextColor, fontSize: 16, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 10),
                     Container(
                       decoration: BoxDecoration(
                         color: cardColor,
                         borderRadius: BorderRadius.circular(20),
-                        boxShadow: !isDark && isPremiumBlack ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)] : [],
+                        boxShadow: !isDark && isPremiumBlack ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
                       ),
                       child: Column(
                         children: [
@@ -799,7 +843,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       decoration: BoxDecoration(
                         color: cardColor,
                         borderRadius: BorderRadius.circular(20),
-                        boxShadow: !isDark && isPremiumBlack ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)] : [],
+                        boxShadow: !isDark && isPremiumBlack ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
                       ),
                       child: Column(
                         children: [
@@ -862,7 +906,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       decoration: BoxDecoration(
                         color: cardColor,
                         borderRadius: BorderRadius.circular(20),
-                        boxShadow: !isDark && isPremiumBlack ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)] : [],
+                        boxShadow: !isDark && isPremiumBlack ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
                       ),
                       child: Column(
                         children: [
@@ -1133,7 +1177,7 @@ class GuidePage extends StatelessWidget {
       decoration: BoxDecoration(
         color: cardColor,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: !isDark && isPremiumBlack ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)] : [],
+        boxShadow: !isDark && isPremiumBlack ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1167,7 +1211,7 @@ class GuidePage extends StatelessWidget {
     final Color textColor = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.onSurface;
     final Color subTextColor = isPremiumBlack ? (isDark ? Colors.grey : Colors.grey.shade600) : scheme.onSurfaceVariant;
     final Color cardColor = isPremiumBlack ? (isDark ? const Color(0xFF141414) : Colors.white) : scheme.surfaceContainer;
-    final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withOpacity(0.4) : Colors.white.withOpacity(0.6)) : scheme.surface.withOpacity(isDark ? 0.8 : 0.7);
+    final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.6)) : scheme.surface.withValues(alpha: isDark ? 0.8 : 0.7);
     
     final double topPadding = MediaQuery.of(context).padding.top + 80.0;
 
@@ -1294,8 +1338,8 @@ class _AppLicensesPageState extends State<AppLicensesPage> {
     final Color textColor = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.onSurface;
     final Color subTextColor = isPremiumBlack ? (isDark ? Colors.grey : Colors.grey.shade600) : scheme.onSurfaceVariant;
     final Color cardColor = isPremiumBlack ? (isDark ? const Color(0xFF141414) : Colors.white) : scheme.surfaceContainer;
-    final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withOpacity(0.4) : Colors.white.withOpacity(0.6)) : scheme.surface.withOpacity(isDark ? 0.8 : 0.7);
-    final Color dividerColor = isPremiumBlack ? (isDark ? Colors.white24 : Colors.black12) : scheme.outlineVariant.withOpacity(0.5);
+    final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.6)) : scheme.surface.withValues(alpha: isDark ? 0.8 : 0.7);
+    final Color dividerColor = isPremiumBlack ? (isDark ? Colors.white24 : Colors.black12) : scheme.outlineVariant.withValues(alpha: 0.5);
 
     final double topPadding = MediaQuery.of(context).padding.top + 80.0;
 

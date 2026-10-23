@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart'; 
 import '../state/workout_state.dart';
 import '../models/workout_models.dart';
+import '../data/exercise_database.dart';
 import '../widgets/bouncing_widget.dart';
 
 class WorkoutPage extends StatefulWidget {
@@ -29,10 +30,15 @@ class _WorkoutPageState extends State<WorkoutPage> {
   int _totalRestSeconds = 60;
   bool _isResting = false;
 
+  // Session tracking
+  Timer? _sessionTimer;
+  Duration _sessionElapsed = Duration.zero;
+
   @override
   void initState() {
     super.initState();
     _loadRestTime();
+    _startSessionTimerIfActive();
   }
 
   void _loadRestTime() async {
@@ -44,10 +50,24 @@ class _WorkoutPageState extends State<WorkoutPage> {
     }
   }
 
+  void _startSessionTimerIfActive() {
+    if (widget.appState.activeSession != null && 
+        widget.appState.activeSession!.dayId == widget.dayId) {
+      _sessionTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) {
+          setState(() {
+            _sessionElapsed = widget.appState.activeSession!.duration;
+          });
+        }
+      });
+    }
+  }
+
   @override
   void dispose() {
     _closeAddMenu();
     _restTimer?.cancel();
+    _sessionTimer?.cancel();
     super.dispose();
   }
 
@@ -96,6 +116,30 @@ class _WorkoutPageState extends State<WorkoutPage> {
     });
   }
 
+  void _toggleSession() {
+    if (widget.appState.activeSession != null && 
+        widget.appState.activeSession!.dayId == widget.dayId) {
+      // End session
+      widget.appState.endSession();
+      _sessionTimer?.cancel();
+      _sessionTimer = null;
+      HapticFeedback.mediumImpact();
+    } else {
+      // Start session
+      widget.appState.startSession(widget.dayId);
+      _sessionElapsed = Duration.zero;
+      _sessionTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted && widget.appState.activeSession != null) {
+          setState(() {
+            _sessionElapsed = widget.appState.activeSession!.duration;
+          });
+        }
+      });
+      HapticFeedback.mediumImpact();
+    }
+    setState(() {});
+  }
+
   void _shareWorkout(WorkoutDay day) {
     if (day.workouts.isEmpty) {
       Share.share("I'm getting ready for my ${day.name} workout!");
@@ -106,7 +150,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
       if (item.isDivider) {
         shareText += item.name.isNotEmpty ? '\n━━━ ${item.name} ━━━\n' : '\n━━━━━━━━━━━━━━━━\n';
       } else {
-        shareText += '${item.isCompleted ? '✅' : '⚪'} ${item.name} - ${item.reps}\n';
+        shareText += '${item.isCompleted ? '✅' : '⚪'} ${item.name} - ${item.displayReps}\n';
       }
     }
     Share.share(shareText.trim());
@@ -120,9 +164,271 @@ class _WorkoutPageState extends State<WorkoutPage> {
     });
   }
 
+  void _showScheduleDialog(BuildContext context, bool isDark, bool useMaterialYou, ColorScheme scheme, Color dialogBg, Color textColor) {
+    final day = widget.appState.days.firstWhere((d) => d.id == widget.dayId);
+    List<int> selectedDays = List<int>.from(day.scheduledDays);
+    
+    showGeneralDialog(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.7),
+      barrierDismissible: true,
+      barrierLabel: "Dismiss",
+      transitionDuration: const Duration(milliseconds: 350),
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        return Transform.scale(
+          scale: CurvedAnimation(parent: animation, curve: Curves.easeOutBack).value,
+          child: FadeTransition(opacity: animation, child: child),
+        );
+      },
+      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final Color hintColor = useMaterialYou ? scheme.onSurfaceVariant : Colors.grey;
+            const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+            
+            return AlertDialog(
+              backgroundColor: dialogBg,
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              title: Text('Weekly Schedule', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Assign ${day.name} to days:', style: TextStyle(color: hintColor, fontSize: 14)),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: List.generate(7, (index) {
+                      int weekday = index + 1; // 1=Mon, 7=Sun
+                      bool isSelected = selectedDays.contains(weekday);
+                      final Color chipBg = isSelected 
+                        ? (useMaterialYou ? scheme.primary : textColor) 
+                        : (useMaterialYou ? scheme.surfaceContainerHigh : (isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.05)));
+                      final Color chipText = isSelected 
+                        ? (useMaterialYou ? scheme.onPrimary : (isDark ? Colors.black : Colors.white)) 
+                        : textColor;
+                      
+                      return GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setDialogState(() {
+                            if (isSelected) {
+                              selectedDays.remove(weekday);
+                            } else {
+                              selectedDays.add(weekday);
+                            }
+                          });
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: chipBg,
+                            borderRadius: BorderRadius.circular(14),
+                            border: isSelected ? null : Border.all(
+                              color: isDark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.1),
+                            ),
+                          ),
+                          child: Text(weekdays[index], style: TextStyle(color: chipText, fontWeight: FontWeight.w600, fontSize: 14)),
+                        ),
+                      );
+                    }),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: Text('Cancel', style: TextStyle(color: hintColor)),
+                ),
+                TextButton(
+                  onPressed: () {
+                    widget.appState.setScheduledDays(widget.dayId, selectedDays);
+                    Navigator.pop(dialogContext);
+                  },
+                  child: Text('Save', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showExerciseDatabasePicker(BuildContext context, bool isDark, bool useMaterialYou, ColorScheme scheme, Color dialogBg, Color textColor, {
+    required Function(String name) onPicked,
+  }) {
+    String searchQuery = '';
+    String? selectedCategory;
+    
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (bottomContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            List<ExerciseInfo> filtered = selectedCategory != null 
+              ? getExercisesByCategory(selectedCategory!)
+              : searchExercises(searchQuery);
+            
+            final Color sheetBg = useMaterialYou ? scheme.surfaceContainerHigh : (isDark ? const Color(0xFF1C1C1E) : Colors.white);
+            final Color chipBg = useMaterialYou ? scheme.surfaceContainerHighest : (isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.05));
+            final Color hintColor = useMaterialYou ? scheme.onSurfaceVariant : Colors.grey;
+
+            return Container(
+              height: MediaQuery.of(context).size.height * 0.75,
+              decoration: BoxDecoration(
+                color: sheetBg,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: Column(
+                children: [
+                  const SizedBox(height: 8),
+                  Container(
+                    width: 40, height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Exercise Database', style: TextStyle(color: textColor, fontSize: 22, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 12),
+                        TextField(
+                          style: TextStyle(color: textColor),
+                          cursorColor: textColor,
+                          onChanged: (v) => setSheetState(() {
+                            searchQuery = v;
+                            selectedCategory = null;
+                          }),
+                          decoration: InputDecoration(
+                            hintText: 'Search exercises...',
+                            hintStyle: TextStyle(color: hintColor),
+                            prefixIcon: Icon(Icons.search, color: hintColor),
+                            filled: true,
+                            fillColor: chipBg,
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          height: 36,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            children: [
+                              _buildCategoryChip('All', null, selectedCategory, textColor, chipBg, useMaterialYou, scheme, isDark, (cat) => setSheetState(() => selectedCategory = cat)),
+                              ...getExerciseCategories().map((cat) =>
+                                _buildCategoryChip(cat, cat, selectedCategory, textColor, chipBg, useMaterialYou, scheme, isDark, (c) => setSheetState(() { selectedCategory = c; searchQuery = ''; })),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView.builder(
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: filtered.length,
+                      itemBuilder: (context, index) {
+                        final exercise = filtered[index];
+                        return GestureDetector(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            Navigator.pop(bottomContext);
+                            onPicked(exercise.name);
+                          },
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: chipBg,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(_getCategoryIcon(exercise.category), color: textColor.withValues(alpha: 0.7), size: 20),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(exercise.name, style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600)),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: textColor.withValues(alpha: 0.1),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(exercise.category, style: TextStyle(color: textColor.withValues(alpha: 0.7), fontSize: 11, fontWeight: FontWeight.w600)),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(exercise.muscleGroups, style: TextStyle(color: hintColor, fontSize: 13)),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildCategoryChip(String label, String? category, String? selected, Color textColor, Color chipBg, bool useMaterialYou, ColorScheme scheme, bool isDark, Function(String?) onTap) {
+    bool isSelected = selected == category;
+    return GestureDetector(
+      onTap: () => onTap(category),
+      child: Container(
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected ? (useMaterialYou ? scheme.primary : textColor) : chipBg,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(label, style: TextStyle(
+          color: isSelected ? (useMaterialYou ? scheme.onPrimary : (isDark ? Colors.black : Colors.white)) : textColor.withValues(alpha: 0.7),
+          fontSize: 13, fontWeight: FontWeight.w600,
+        )),
+      ),
+    );
+  }
+
+  IconData _getCategoryIcon(String category) {
+    switch (category) {
+      case 'Chest': return Icons.expand;
+      case 'Back': return Icons.airline_seat_flat;
+      case 'Shoulders': return Icons.accessibility_new;
+      case 'Arms': return Icons.fitness_center;
+      case 'Legs': return Icons.directions_walk;
+      case 'Core': return Icons.circle_outlined;
+      case 'Full Body': return Icons.sports_gymnastics;
+      default: return Icons.fitness_center;
+    }
+  }
+
   void _showAddWorkoutDialog(BuildContext context, bool isDark, bool useMaterialYou, ColorScheme scheme, Color dialogBg, Color textColor) {
     final TextEditingController nameController = TextEditingController();
-    final TextEditingController repsController = TextEditingController();
+    final TextEditingController setsController = TextEditingController(text: '3');
+    final TextEditingController repsController = TextEditingController(text: '10');
     final TextEditingController rpeController = TextEditingController(); 
     
     final Color hintColor = useMaterialYou ? scheme.onSurfaceVariant : Colors.grey;
@@ -130,7 +436,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
 
     showGeneralDialog(
       context: context,
-      barrierColor: Colors.black.withOpacity(0.7), 
+      barrierColor: Colors.black.withValues(alpha: 0.7), 
       barrierDismissible: true,
       barrierLabel: "Dismiss",
       transitionDuration: const Duration(milliseconds: 350), 
@@ -149,18 +455,60 @@ class _WorkoutPageState extends State<WorkoutPage> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _buildThemedTextField(controller: nameController, hint: 'e.g., Bench Press', textColor: textColor, hintColor: hintColor, underlineColor: underlineColor),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildThemedTextField(controller: nameController, hint: 'e.g., Bench Press', textColor: textColor, hintColor: hintColor, underlineColor: underlineColor),
+                  ),
+                  const SizedBox(width: 8),
+                  BouncingWidget(
+                    onTap: () {
+                      _showExerciseDatabasePicker(
+                        this.context, isDark, useMaterialYou, scheme, dialogBg, textColor,
+                        onPicked: (name) => nameController.text = name,
+                      );
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: textColor.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(Icons.search, color: textColor, size: 20),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 15),
               Row(
                 children: [
                   Expanded(
-                    flex: 2,
-                    child: _buildThemedTextField(controller: repsController, hint: 'Reps (e.g., 8)', textColor: textColor, hintColor: hintColor, underlineColor: underlineColor),
+                    child: _buildThemedTextField(
+                      controller: setsController, 
+                      hint: 'Sets', 
+                      textColor: textColor, 
+                      hintColor: hintColor, 
+                      underlineColor: underlineColor,
+                      keyboardType: TextInputType.number,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Text('×', style: TextStyle(color: textColor, fontSize: 22, fontWeight: FontWeight.bold)),
+                  ),
+                  Expanded(
+                    child: _buildThemedTextField(
+                      controller: repsController, 
+                      hint: 'Reps', 
+                      textColor: textColor, 
+                      hintColor: hintColor, 
+                      underlineColor: underlineColor,
+                      keyboardType: TextInputType.number,
+                    ),
                   ),
                   const SizedBox(width: 15),
                   Expanded(
-                    flex: 1,
-                    child: _buildThemedTextField(controller: rpeController, hint: 'RPE (Opt.)', textColor: textColor, hintColor: hintColor, underlineColor: underlineColor),
+                    child: _buildThemedTextField(controller: rpeController, hint: 'RPE', textColor: textColor, hintColor: hintColor, underlineColor: underlineColor),
                   ),
                 ],
               ),
@@ -175,11 +523,10 @@ class _WorkoutPageState extends State<WorkoutPage> {
               onPressed: () {
                 _safeCloseDialog(dialogContext, () {
                   if (nameController.text.trim().isNotEmpty) {
-                    String finalReps = repsController.text.trim();
-                    if (rpeController.text.trim().isNotEmpty) {
-                      finalReps += ' • RPE ${rpeController.text.trim()}';
-                    }
-                    widget.appState.addWorkout(widget.dayId, nameController.text.trim(), finalReps);
+                    int sets = int.tryParse(setsController.text.trim()) ?? 3;
+                    int reps = int.tryParse(repsController.text.trim()) ?? 10;
+                    String? rpe = rpeController.text.trim().isNotEmpty ? rpeController.text.trim() : null;
+                    widget.appState.addWorkout(widget.dayId, nameController.text.trim(), sets: sets, reps: reps, rpe: rpe);
                   }
                 });
               },
@@ -191,6 +538,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
     ).then((_) {
       Future.delayed(const Duration(milliseconds: 400), () {
         nameController.dispose();
+        setsController.dispose();
         repsController.dispose();
         rpeController.dispose();
       });
@@ -198,24 +546,17 @@ class _WorkoutPageState extends State<WorkoutPage> {
   }
 
   void _showEditDialog(BuildContext context, WorkoutItem item, bool isDark, bool useMaterialYou, ColorScheme scheme, Color dialogBg, Color textColor) {
-    String baseReps = item.reps;
-    String baseRpe = '';
-    if (item.reps.contains(' • RPE ')) {
-      var parts = item.reps.split(' • RPE ');
-      baseReps = parts[0];
-      baseRpe = parts.length > 1 ? parts[1] : '';
-    }
-
     final TextEditingController nameController = TextEditingController(text: item.name);
-    final TextEditingController repsController = TextEditingController(text: baseReps);
-    final TextEditingController rpeController = TextEditingController(text: baseRpe);
+    final TextEditingController setsController = TextEditingController(text: item.sets.toString());
+    final TextEditingController repsController = TextEditingController(text: item.reps.toString());
+    final TextEditingController rpeController = TextEditingController(text: item.rpe ?? '');
     
     final Color hintColor = useMaterialYou ? scheme.onSurfaceVariant : Colors.grey;
     final Color underlineColor = useMaterialYou ? scheme.outline : Colors.grey.shade600;
 
     showGeneralDialog(
       context: context,
-      barrierColor: Colors.black.withOpacity(0.7),
+      barrierColor: Colors.black.withValues(alpha: 0.7),
       barrierDismissible: true,
       barrierLabel: "Dismiss",
       transitionDuration: const Duration(milliseconds: 350), 
@@ -240,13 +581,32 @@ class _WorkoutPageState extends State<WorkoutPage> {
                 Row(
                   children: [
                     Expanded(
-                      flex: 2,
-                      child: _buildThemedTextField(controller: repsController, hint: 'Reps', textColor: textColor, hintColor: hintColor, underlineColor: underlineColor),
+                      child: _buildThemedTextField(
+                        controller: setsController, 
+                        hint: 'Sets', 
+                        textColor: textColor, 
+                        hintColor: hintColor, 
+                        underlineColor: underlineColor,
+                        keyboardType: TextInputType.number,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Text('×', style: TextStyle(color: textColor, fontSize: 22, fontWeight: FontWeight.bold)),
+                    ),
+                    Expanded(
+                      child: _buildThemedTextField(
+                        controller: repsController, 
+                        hint: 'Reps', 
+                        textColor: textColor, 
+                        hintColor: hintColor, 
+                        underlineColor: underlineColor,
+                        keyboardType: TextInputType.number,
+                      ),
                     ),
                     const SizedBox(width: 15),
                     Expanded(
-                      flex: 1,
-                      child: _buildThemedTextField(controller: rpeController, hint: 'RPE (Opt.)', textColor: textColor, hintColor: hintColor, underlineColor: underlineColor),
+                      child: _buildThemedTextField(controller: rpeController, hint: 'RPE', textColor: textColor, hintColor: hintColor, underlineColor: underlineColor),
                     ),
                   ],
                 ),
@@ -262,11 +622,10 @@ class _WorkoutPageState extends State<WorkoutPage> {
               onPressed: () {
                 _safeCloseDialog(dialogContext, () {
                   if (item.isDivider || nameController.text.trim().isNotEmpty) {
-                    String finalReps = repsController.text.trim();
-                    if (!item.isDivider && rpeController.text.trim().isNotEmpty) {
-                      finalReps += ' • RPE ${rpeController.text.trim()}';
-                    }
-                    widget.appState.renameWorkout(widget.dayId, item.id, nameController.text.trim(), item.isDivider ? '' : finalReps);
+                    int? sets = int.tryParse(setsController.text.trim());
+                    int? reps = int.tryParse(repsController.text.trim());
+                    String? rpe = rpeController.text.trim().isNotEmpty ? rpeController.text.trim() : null;
+                    widget.appState.renameWorkout(widget.dayId, item.id, nameController.text.trim(), newSets: sets, newReps: reps, newRpe: rpe);
                   }
                 });
               },
@@ -278,17 +637,20 @@ class _WorkoutPageState extends State<WorkoutPage> {
     ).then((_) {
       Future.delayed(const Duration(milliseconds: 400), () {
         nameController.dispose();
+        setsController.dispose();
         repsController.dispose();
         rpeController.dispose();
       });
     });
   }
 
-  Widget _buildThemedTextField({required TextEditingController controller, required String hint, required Color textColor, required Color hintColor, required Color underlineColor}) {
+  Widget _buildThemedTextField({required TextEditingController controller, required String hint, required Color textColor, required Color hintColor, required Color underlineColor, TextInputType? keyboardType}) {
     return TextField(
       controller: controller,
       style: TextStyle(color: textColor),
       cursorColor: textColor,
+      keyboardType: keyboardType,
+      inputFormatters: keyboardType == TextInputType.number ? [FilteringTextInputFormatter.digitsOnly] : null,
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(color: hintColor),
@@ -310,7 +672,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
     final position = renderBox.localToGlobal(Offset.zero);
 
     final Color menuBg = useMaterialYou ? scheme.surfaceContainer : (isDark ? const Color(0xFF1C1C1E) : Colors.white);
-    final Color dividerColor = useMaterialYou ? scheme.outlineVariant : (isDark ? Colors.white.withOpacity(0.1) : Colors.black.withOpacity(0.1));
+    final Color dividerColor = useMaterialYou ? scheme.outlineVariant : (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.1));
     final Color dialogBg = useMaterialYou ? scheme.surfaceContainerHigh : (isDark ? const Color(0xFF121212) : Colors.white);
 
     _addMenuOverlayEntry = OverlayEntry(
@@ -347,7 +709,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                       color: menuBg, 
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: dividerColor, width: 1),
-                      boxShadow: [BoxShadow(color: Colors.black.withOpacity(isDark ? 0.6 : 0.15), blurRadius: 20, offset: const Offset(0, 10))],
+                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.6 : 0.15), blurRadius: 20, offset: const Offset(0, 10))],
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -397,7 +759,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
         );
       },
     );
-    Overlay.of(this.context).insert(_addMenuOverlayEntry!);
+    Overlay.of(context).insert(_addMenuOverlayEntry!);
   }
 
   @override
@@ -415,7 +777,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
         final Color bgColor = isPremiumBlack ? (isDark ? Colors.black : const Color(0xFFF2F2F7)) : scheme.surface;
         final Color textColor = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.onSurface;
         final Color dialogBg = isPremiumBlack ? (isDark ? const Color(0xFF121212) : Colors.white) : scheme.surfaceContainerHigh;
-        final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withOpacity(0.35) : Colors.white.withOpacity(0.7)) : scheme.surface.withOpacity(0.7);
+        final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withValues(alpha: 0.35) : Colors.white.withValues(alpha: 0.7)) : scheme.surface.withValues(alpha: 0.7);
         final Color cardColor = isPremiumBlack ? (isDark ? const Color(0xFF1C1C1E) : Colors.white) : scheme.surfaceContainerHigh;
         final Color primaryColor = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.primary;
         final Color invertedColor = isPremiumBlack ? (isDark ? Colors.black : Colors.white) : scheme.onPrimary;
@@ -423,9 +785,14 @@ class _WorkoutPageState extends State<WorkoutPage> {
         final day = widget.appState.days.firstWhere((d) => d.id == widget.dayId, orElse: () => WorkoutDay(id: '', name: 'Error', workouts: []));
         final bool hasCompleted = widget.appState.hasCompletedWorkouts(widget.dayId);
         
+        // Session state
+        final bool hasActiveSession = widget.appState.activeSession != null && widget.appState.activeSession!.dayId == widget.dayId;
+        final String scheduleLabel = widget.appState.getScheduleLabel(day);
+        
         final int titleLength = day.name.length;
         final double extraPadding = titleLength > 30 ? 80.0 : (titleLength > 15 ? 40.0 : 0.0);
-        final double topPadding = MediaQuery.of(context).padding.top + 129.0 + extraPadding;
+        final double schedulePadding = scheduleLabel.isNotEmpty || hasActiveSession ? 30.0 : 0.0;
+        final double topPadding = MediaQuery.of(context).padding.top + 129.0 + extraPadding + schedulePadding;
         
         String timeFormatted = '${(_restSecondsRemaining ~/ 60).toString().padLeft(2, '0')}:${(_restSecondsRemaining % 60).toString().padLeft(2, '0')}';
 
@@ -516,7 +883,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                                   child: CircleAvatar(radius: 20, backgroundColor: cardColor, child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18)),
                                 ),
                                 SizedBox(
-                                  width: 144, 
+                                  width: 196, 
                                   height: 40,
                                   child: Stack(
                                     clipBehavior: Clip.none,
@@ -525,7 +892,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                                       AnimatedPositioned(
                                         duration: const Duration(milliseconds: 400),
                                         curve: Curves.easeOutBack,
-                                        right: hasCompleted ? 104.0 : 52.0, 
+                                        right: hasCompleted ? 156.0 : 104.0, 
                                         child: IgnorePointer(
                                           ignoring: !hasCompleted,
                                           child: AnimatedOpacity(
@@ -536,6 +903,13 @@ class _WorkoutPageState extends State<WorkoutPage> {
                                               child: CircleAvatar(radius: 20, backgroundColor: cardColor, child: Icon(Icons.refresh, color: textColor, size: 22)),
                                             ),
                                           ),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        right: 104.0,
+                                        child: BouncingWidget(
+                                          onTap: () => _showScheduleDialog(context, isDark, useMaterialYou, scheme, dialogBg, textColor),
+                                          child: CircleAvatar(radius: 20, backgroundColor: cardColor, child: Icon(Icons.calendar_today, color: textColor, size: 18)),
                                         ),
                                       ),
                                       Positioned(
@@ -571,6 +945,66 @@ class _WorkoutPageState extends State<WorkoutPage> {
                                 height: 1.15, 
                               ),
                             ),
+
+                            // Schedule label + Session controls
+                            if (scheduleLabel.isNotEmpty || hasActiveSession) ...[
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  if (scheduleLabel.isNotEmpty)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: primaryColor.withValues(alpha: 0.15),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.calendar_today, color: primaryColor, size: 12),
+                                          const SizedBox(width: 5),
+                                          Text(scheduleLabel, style: TextStyle(color: primaryColor, fontSize: 12, fontWeight: FontWeight.w600)),
+                                        ],
+                                      ),
+                                    ),
+                                  const Spacer(),
+                                  GestureDetector(
+                                    onTap: _toggleSession,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                                      decoration: BoxDecoration(
+                                        color: hasActiveSession ? Colors.redAccent.withValues(alpha: 0.2) : primaryColor.withValues(alpha: 0.15),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: hasActiveSession ? Colors.redAccent.withValues(alpha: 0.5) : primaryColor.withValues(alpha: 0.3),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            hasActiveSession ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                                            color: hasActiveSession ? Colors.redAccent : primaryColor,
+                                            size: 16,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            hasActiveSession 
+                                              ? 'End ${_formatDuration(_sessionElapsed)}'
+                                              : 'Start Session',
+                                            style: TextStyle(
+                                              color: hasActiveSession ? Colors.redAccent : primaryColor,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -592,7 +1026,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                     color: useMaterialYou ? scheme.surfaceContainerHigh : (isDark ? const Color(0xFF141414) : Colors.white),
                     borderRadius: BorderRadius.circular(50),
                     border: Border.all(color: isDark ? Colors.white12 : Colors.black12, width: 1),
-                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 15, offset: const Offset(0, 8))],
+                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 15, offset: const Offset(0, 8))],
                   ),
                   child: Row(
                     children: [
@@ -635,7 +1069,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                         },
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 10.0),
-                          child: Text('+15s', style: TextStyle(color: textColor.withOpacity(0.7), fontWeight: FontWeight.bold, fontSize: 14)),
+                          child: Text('+15s', style: TextStyle(color: textColor.withValues(alpha: 0.7), fontWeight: FontWeight.bold, fontSize: 14)),
                         ),
                       ),
                       const SizedBox(width: 5),
@@ -706,6 +1140,14 @@ class _WorkoutPageState extends State<WorkoutPage> {
         );
       },
     );
+  }
+
+  String _formatDuration(Duration d) {
+    final hours = d.inHours;
+    final minutes = d.inMinutes.remainder(60);
+    final seconds = d.inSeconds.remainder(60);
+    if (hours > 0) return '${hours}h ${minutes}m';
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
 }
 
@@ -845,7 +1287,7 @@ class _WorkoutRowState extends State<_WorkoutRow> with SingleTickerProviderState
 
   Widget _buildWorkoutUI(double screenWidth) {
     Color itemColor = widget.item.isCompleted 
-      ? (widget.useMaterialYou ? widget.scheme.onSurfaceVariant.withOpacity(0.6) : Colors.grey) 
+      ? (widget.useMaterialYou ? widget.scheme.onSurfaceVariant.withValues(alpha: 0.6) : Colors.grey) 
       : widget.textColor;
       
     Color lineStrikeColor = widget.useMaterialYou ? widget.scheme.outlineVariant : (widget.isDark ? const Color(0xFF3A3A3C) : Colors.grey.shade400);
@@ -856,15 +1298,18 @@ class _WorkoutRowState extends State<_WorkoutRow> with SingleTickerProviderState
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 200),
-              style: TextStyle(color: itemColor, fontSize: 20),
-              child: Text(widget.item.name),
+            Expanded(
+              child: AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 200),
+                style: TextStyle(color: itemColor, fontSize: 20),
+                child: Text(widget.item.name, overflow: TextOverflow.ellipsis),
+              ),
             ),
+            const SizedBox(width: 12),
             AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 200),
               style: TextStyle(color: itemColor, fontSize: 20, fontWeight: FontWeight.bold),
-              child: Text(widget.item.reps),
+              child: Text(widget.item.displayReps),
             ),
           ],
         ),
@@ -943,7 +1388,7 @@ class _CustomFloatingMenu extends StatelessWidget {
     final String renameText = isDivider ? (dividerHasText ? 'Rename' : 'Add text') : 'Rename';
     
     final Color menuBg = useMaterialYou ? scheme.surfaceContainer : (isDark ? const Color(0xFF1C1C1E) : Colors.white);
-    final Color dividerColor = useMaterialYou ? scheme.outlineVariant : (isDark ? Colors.white.withOpacity(0.1) : Colors.black.withOpacity(0.1));
+    final Color dividerColor = useMaterialYou ? scheme.outlineVariant : (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.1));
 
     return Positioned(
       top: topPos,
@@ -965,7 +1410,7 @@ class _CustomFloatingMenu extends StatelessWidget {
             color: menuBg, 
             borderRadius: BorderRadius.circular(18), 
             border: Border.all(color: dividerColor, width: 1),
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(isDark ? 0.6 : 0.15), blurRadius: 20, offset: const Offset(0, 10))],
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.6 : 0.15), blurRadius: 20, offset: const Offset(0, 10))],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -980,14 +1425,14 @@ class _CustomFloatingMenu extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.emoji_events, color: textColor.withOpacity(0.6), size: 20),
+                      Icon(Icons.emoji_events, color: textColor.withValues(alpha: 0.6), size: 20),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('All-Time High', style: TextStyle(color: textColor.withOpacity(0.5), fontSize: 12, fontWeight: FontWeight.w600)),
-                            Text(highestWeight!, style: TextStyle(color: textColor.withOpacity(0.8), fontSize: 16, fontWeight: FontWeight.bold)),
+                            Text('All-Time High', style: TextStyle(color: textColor.withValues(alpha: 0.5), fontSize: 12, fontWeight: FontWeight.w600)),
+                            Text(highestWeight!, style: TextStyle(color: textColor.withValues(alpha: 0.8), fontSize: 16, fontWeight: FontWeight.bold)),
                           ],
                         ),
                       ),

@@ -215,7 +215,7 @@ class _WelcomePageState extends State<WelcomePage> {
                               children: [
                                 CircleAvatar(
                                   radius: 60,
-                                  backgroundColor: Colors.white.withOpacity(0.1),
+                                  backgroundColor: Colors.white.withValues(alpha: 0.1),
                                   // THE FIX: ResizeImage prevents memory leak when loading large camera/gallery photos
                                   backgroundImage: widget.appState.profileImagePath != null && File(widget.appState.profileImagePath!).existsSync() 
                                       ? ResizeImage(FileImage(File(widget.appState.profileImagePath!)), width: 250) 
@@ -244,8 +244,8 @@ class _WelcomePageState extends State<WelcomePage> {
                             cursorColor: const Color(0xFFE8F54F),
                             decoration: InputDecoration(
                               hintText: 'Enter your name',
-                              hintStyle: TextStyle(color: Colors.white.withOpacity(0.3)),
-                              enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white.withOpacity(0.3))),
+                              hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.3)),
+                              enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.3))),
                               focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFE8F54F))),
                             ),
                           ),
@@ -357,7 +357,7 @@ class _WelcomePageState extends State<WelcomePage> {
   Widget _buildSubtitle(String text) {
     return Text(
       text,
-      style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 16, height: 1.5),
+      style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 16, height: 1.5),
     );
   }
 
@@ -371,7 +371,7 @@ class _WelcomePageState extends State<WelcomePage> {
             width: 65,
             height: 65,
             decoration: BoxDecoration(
-              color: const Color(0xFF1C1C1E).withOpacity(0.9), 
+              color: const Color(0xFF1C1C1E).withValues(alpha: 0.9), 
               shape: BoxShape.circle,
             ),
             child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
@@ -386,7 +386,7 @@ class _WelcomePageState extends State<WelcomePage> {
             child: Container(
               height: 65,
               decoration: BoxDecoration(
-                color: const Color(0xFF1C1C1E).withOpacity(0.9),
+                color: const Color(0xFF1C1C1E).withValues(alpha: 0.9),
                 borderRadius: BorderRadius.circular(35),
               ),
               alignment: Alignment.center, 
@@ -481,9 +481,9 @@ class _IosSlideToStartState extends State<IosSlideToStart> with TickerProviderSt
         return Container(
           height: 70,
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.15), 
+            color: Colors.white.withValues(alpha: 0.15), 
             borderRadius: BorderRadius.circular(35),
-            border: Border.all(color: Colors.white.withOpacity(0.1), width: 1),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.1), width: 1),
           ),
           child: Stack(
             alignment: Alignment.centerLeft,

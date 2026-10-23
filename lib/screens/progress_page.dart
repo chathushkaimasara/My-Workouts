@@ -23,6 +23,7 @@ class ProgressPage extends StatefulWidget {
 
 class _ProgressPageState extends State<ProgressPage> {
 
+  int _selectedTab = 0; // 0 = Exercises, 1 = Sessions
   final ValueNotifier<String?> _selectedFilterNotifier = ValueNotifier(null); 
   final ValueNotifier<bool> _pageReadyNotifier = ValueNotifier(false); 
   
@@ -70,7 +71,7 @@ class _ProgressPageState extends State<ProgressPage> {
     _addWeightOverlayEntry = OverlayEntry(
       builder: (context) {
         return Material(
-          color: Colors.black.withOpacity(0.7),
+          color: Colors.black.withValues(alpha: 0.7),
           child: Stack(
             children: [
               Positioned.fill(
@@ -242,7 +243,7 @@ class _ProgressPageState extends State<ProgressPage> {
                 decoration: BoxDecoration(
                   color: thumbBg,
                   borderRadius: BorderRadius.circular(18),
-                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 4, offset: const Offset(0, 2))]
+                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 4, offset: const Offset(0, 2))]
                 ),
               ),
             ),
@@ -277,20 +278,34 @@ class _ProgressPageState extends State<ProgressPage> {
         final Color cardColor = isPremiumBlack ? (isDark ? const Color(0xFF141414) : Colors.white) : scheme.surfaceContainer;
         final Color primaryColor = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.primary;
         final Color invertedColor = isPremiumBlack ? (isDark ? Colors.black : Colors.white) : scheme.onPrimary;
-        final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withOpacity(0.4) : Colors.white.withOpacity(0.6)) : scheme.surface.withOpacity(0.6);
+        final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.6)) : scheme.surface.withValues(alpha: 0.6);
         final Color btnBg = isPremiumBlack ? (isDark ? const Color(0xFF2C2C2E) : Colors.grey.shade200) : scheme.surfaceContainerHigh;
 
-        final Color unselectedChipBg = isPremiumBlack ? (isDark ? Colors.white.withOpacity(0.12) : Colors.black.withOpacity(0.05)) : scheme.surfaceContainerLow;
-        final Color chipBorderColor = isPremiumBlack ? (isDark ? Colors.white.withOpacity(0.15) : Colors.black.withOpacity(0.08)) : scheme.outlineVariant.withOpacity(0.5);
+        final Color unselectedChipBg = isPremiumBlack ? (isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.05)) : scheme.surfaceContainerLow;
+        final Color chipBorderColor = isPremiumBlack ? (isDark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.08)) : scheme.outlineVariant.withValues(alpha: 0.5);
+        final Color subTextColor = isPremiumBlack ? (isDark ? Colors.grey : Colors.grey.shade600) : scheme.onSurfaceVariant;
 
-        final double topPadding = MediaQuery.of(context).padding.top + 160.0;
+        final double topPadding = MediaQuery.of(context).padding.top + (_selectedTab == 0 ? 215.0 : 155.0);
 
         return Scaffold(
           backgroundColor: bgColor,
           body: Stack(
             children: [
               Positioned.fill(
-                child: ValueListenableBuilder<String?>(
+                child: _selectedTab == 1
+                  ? _buildSessionsView(
+                      context: context,
+                      topPadding: topPadding,
+                      textColor: textColor,
+                      subTextColor: subTextColor,
+                      cardColor: cardColor,
+                      primaryColor: primaryColor,
+                      invertedColor: invertedColor,
+                      isDark: isDark,
+                      useMaterialYou: useMaterialYou,
+                      scheme: scheme,
+                    )
+                  : ValueListenableBuilder<String?>(
                   valueListenable: _selectedFilterNotifier,
                   builder: (context, selectedFilter, child) {
                     List<String> exercises = widget.appState.getUniqueExercises(dayId: selectedFilter);
@@ -350,7 +365,7 @@ class _ProgressPageState extends State<ProgressPage> {
                                 decoration: BoxDecoration(
                                   color: cardColor,
                                   borderRadius: BorderRadius.circular(20),
-                                  boxShadow: !isDark && !useMaterialYou ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)] : [],
+                                  boxShadow: !isDark && !useMaterialYou ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
                                 ),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
@@ -449,40 +464,124 @@ class _ProgressPageState extends State<ProgressPage> {
                               Text('Progress', style: TextStyle(color: textColor, fontSize: 32, fontWeight: FontWeight.bold)),
                             ],
                           ),
-                          const SizedBox(height: 25),
-                          
-                          SizedBox(
+                          const SizedBox(height: 16),
+
+                          // Tab selector: Exercises vs Sessions
+                          Container(
                             height: 40,
-                            child: ListView(
-                              scrollDirection: Axis.horizontal,
-                              physics: const BouncingScrollPhysics(),
-                              clipBehavior: Clip.none,
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              color: unselectedChipBg,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: chipBorderColor, width: 0.5),
+                            ),
+                            child: Row(
                               children: [
-                                _FilterChip(
-                                  label: "All",
-                                  dayId: null,
-                                  selectedFilterNotifier: _selectedFilterNotifier,
-                                  isDark: isDark,
-                                  useMaterialYou: useMaterialYou,
-                                  primaryColor: primaryColor,
-                                  invertedColor: invertedColor,
-                                  unselectedBg: unselectedChipBg,
-                                  borderColor: chipBorderColor,
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      setState(() => _selectedTab = 0);
+                                    },
+                                    child: AnimatedContainer(
+                                      duration: const Duration(milliseconds: 200),
+                                      decoration: BoxDecoration(
+                                        color: _selectedTab == 0 ? primaryColor : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(11),
+                                      ),
+                                      child: Center(
+                                        child: Text(
+                                          'Exercises',
+                                          style: TextStyle(
+                                            color: _selectedTab == 0 ? invertedColor : textColor,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                                ...widget.appState.days.map((d) => _FilterChip(
-                                  label: d.name,
-                                  dayId: d.id,
-                                  selectedFilterNotifier: _selectedFilterNotifier,
-                                  isDark: isDark,
-                                  useMaterialYou: useMaterialYou,
-                                  primaryColor: primaryColor,
-                                  invertedColor: invertedColor,
-                                  unselectedBg: unselectedChipBg,
-                                  borderColor: chipBorderColor,
-                                )),
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      setState(() => _selectedTab = 1);
+                                    },
+                                    child: AnimatedContainer(
+                                      duration: const Duration(milliseconds: 200),
+                                      decoration: BoxDecoration(
+                                        color: _selectedTab == 1 ? primaryColor : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(11),
+                                      ),
+                                      child: Center(
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Text(
+                                              'Sessions',
+                                              style: TextStyle(
+                                                color: _selectedTab == 1 ? invertedColor : textColor,
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 13,
+                                              ),
+                                            ),
+                                            if (widget.appState.activeSession != null) ...[
+                                              const SizedBox(width: 6),
+                                              Container(
+                                                width: 7,
+                                                height: 7,
+                                                decoration: const BoxDecoration(
+                                                  color: Colors.green,
+                                                  shape: BoxShape.circle,
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
+                          
+                          if (_selectedTab == 0) ...[
+                            const SizedBox(height: 14),
+                            SizedBox(
+                              height: 40,
+                              child: ListView(
+                                scrollDirection: Axis.horizontal,
+                                physics: const BouncingScrollPhysics(),
+                                clipBehavior: Clip.none,
+                                children: [
+                                  _FilterChip(
+                                    label: "All",
+                                    dayId: null,
+                                    selectedFilterNotifier: _selectedFilterNotifier,
+                                    isDark: isDark,
+                                    useMaterialYou: useMaterialYou,
+                                    primaryColor: primaryColor,
+                                    invertedColor: invertedColor,
+                                    unselectedBg: unselectedChipBg,
+                                    borderColor: chipBorderColor,
+                                  ),
+                                  ...widget.appState.days.map((d) => _FilterChip(
+                                    label: d.name,
+                                    dayId: d.id,
+                                    selectedFilterNotifier: _selectedFilterNotifier,
+                                    isDark: isDark,
+                                    useMaterialYou: useMaterialYou,
+                                    primaryColor: primaryColor,
+                                    invertedColor: invertedColor,
+                                    unselectedBg: unselectedChipBg,
+                                    borderColor: chipBorderColor,
+                                  )),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -507,6 +606,332 @@ class _ProgressPageState extends State<ProgressPage> {
           ),
         );
       },
+    );
+  }
+
+  String _formatDateTime(DateTime dt) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final hour = dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour);
+    final ampm = dt.hour >= 12 ? 'PM' : 'AM';
+    final min = dt.minute.toString().padLeft(2, '0');
+    return '${months[dt.month - 1]} ${dt.day}, ${dt.year} • $hour:$min $ampm';
+  }
+
+  void _confirmDeleteSession(BuildContext context, WorkoutSession session, bool isDark, bool useMaterialYou, ColorScheme scheme, Color dialogBg, Color textColor) {
+    showGeneralDialog(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.7),
+      barrierDismissible: true,
+      barrierLabel: "Dismiss",
+      transitionDuration: const Duration(milliseconds: 350),
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        return Transform.scale(
+          scale: CurvedAnimation(parent: animation, curve: Curves.easeOutBack).value,
+          child: FadeTransition(opacity: animation, child: child),
+        );
+      },
+      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+        return AlertDialog(
+          backgroundColor: dialogBg,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Text('Delete Session', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+          content: Text('Remove this ${session.dayName} session from your workout history?', style: TextStyle(color: textColor.withValues(alpha: 0.8))),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text('Cancel', style: TextStyle(color: Colors.grey.shade500)),
+            ),
+            TextButton(
+              onPressed: () {
+                widget.appState.deleteSession(session);
+                Navigator.pop(dialogContext);
+                HapticFeedback.mediumImpact();
+              },
+              child: const Text('Delete', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildSessionsView({
+    required BuildContext context,
+    required double topPadding,
+    required Color textColor,
+    required Color subTextColor,
+    required Color cardColor,
+    required Color primaryColor,
+    required Color invertedColor,
+    required bool isDark,
+    required bool useMaterialYou,
+    required ColorScheme scheme,
+  }) {
+    final activeSession = widget.appState.activeSession;
+    final sessions = widget.appState.sessionHistory.reversed.toList();
+    final avgDuration = widget.appState.getAverageSessionDuration();
+    final weeklyCount = widget.appState.getWeeklySessionCount();
+    final monthlyCount = widget.appState.getMonthlySessionCount();
+    final totalCount = widget.appState.totalSessions;
+
+    return ListView(
+      physics: const BouncingScrollPhysics(),
+      padding: EdgeInsets.only(top: topPadding, bottom: 40, left: 20, right: 20),
+      children: [
+        // Stats 2x2 Grid
+        Row(
+          children: [
+            Expanded(
+              child: _buildSessionStatCard(
+                icon: Icons.timer_outlined,
+                label: 'Avg Duration',
+                value: avgDuration > 0 ? '${avgDuration.round()}m' : '--',
+                cardColor: cardColor,
+                textColor: textColor,
+                subTextColor: subTextColor,
+                primaryColor: primaryColor,
+                isDark: isDark,
+                useMaterialYou: useMaterialYou,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _buildSessionStatCard(
+                icon: Icons.calendar_today,
+                label: 'This Week',
+                value: '$weeklyCount',
+                unit: 'workouts',
+                cardColor: cardColor,
+                textColor: textColor,
+                subTextColor: subTextColor,
+                primaryColor: primaryColor,
+                isDark: isDark,
+                useMaterialYou: useMaterialYou,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _buildSessionStatCard(
+                icon: Icons.event_note,
+                label: 'This Month',
+                value: '$monthlyCount',
+                unit: 'workouts',
+                cardColor: cardColor,
+                textColor: textColor,
+                subTextColor: subTextColor,
+                primaryColor: primaryColor,
+                isDark: isDark,
+                useMaterialYou: useMaterialYou,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _buildSessionStatCard(
+                icon: Icons.fitness_center,
+                label: 'All-Time',
+                value: '$totalCount',
+                unit: 'sessions',
+                cardColor: cardColor,
+                textColor: textColor,
+                subTextColor: subTextColor,
+                primaryColor: primaryColor,
+                isDark: isDark,
+                useMaterialYou: useMaterialYou,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+
+        // Live Active Session Banner if active
+        if (activeSession != null) ...[
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.green.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: Colors.green.withValues(alpha: 0.4), width: 1.5),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: const BoxDecoration(color: Colors.green, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Active Workout: ${activeSession.dayName}', style: TextStyle(color: textColor, fontWeight: FontWeight.bold, fontSize: 15)),
+                      const SizedBox(height: 2),
+                      Text('Duration: ${activeSession.durationFormatted}', style: TextStyle(color: subTextColor, fontSize: 13)),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  onPressed: () {
+                    HapticFeedback.heavyImpact();
+                    widget.appState.endSession();
+                  },
+                  style: TextButton.styleFrom(
+                    backgroundColor: Colors.green,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  ),
+                  child: const Text('End Session', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+        ],
+
+        // Section header
+        Text('Workout History', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 12),
+
+        if (sessions.isEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: !isDark && !useMaterialYou ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
+            ),
+            child: Column(
+              children: [
+                Icon(Icons.history, size: 48, color: subTextColor),
+                const SizedBox(height: 12),
+                Text('No Workout Sessions Yet', style: TextStyle(color: textColor, fontSize: 17, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                Text(
+                  'Tap "Start Session" when working out to track duration, frequency, and your full history.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: subTextColor, fontSize: 14),
+                ),
+              ],
+            ),
+          )
+        else
+          ...sessions.map((session) {
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: !isDark && !useMaterialYou ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: primaryColor.withValues(alpha: 0.12),
+                    child: Icon(Icons.fitness_center, color: textColor, size: 18),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(session.dayName, style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 3),
+                        Text(_formatDateTime(session.startTime), style: TextStyle(color: subTextColor, fontSize: 13)),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: primaryColor.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.timer_outlined, size: 13, color: textColor),
+                        const SizedBox(width: 4),
+                        Text(
+                          session.durationFormatted,
+                          style: TextStyle(color: textColor, fontWeight: FontWeight.bold, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton(
+                    icon: Icon(Icons.delete_outline, size: 20, color: Colors.red.shade400),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    onPressed: () => _confirmDeleteSession(
+                      context, session, isDark, useMaterialYou, scheme, cardColor, textColor,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  Widget _buildSessionStatCard({
+    required IconData icon,
+    required String label,
+    required String value,
+    String? unit,
+    required Color cardColor,
+    required Color textColor,
+    required Color subTextColor,
+    required Color primaryColor,
+    required bool isDark,
+    required bool useMaterialYou,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: !isDark && !useMaterialYou ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 16, color: subTextColor),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(color: subTextColor, fontSize: 12, fontWeight: FontWeight.w600),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(value, style: TextStyle(color: textColor, fontSize: 24, fontWeight: FontWeight.bold)),
+              if (unit != null) ...[
+                const SizedBox(width: 4),
+                Text(unit, style: TextStyle(color: subTextColor, fontSize: 12)),
+              ],
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -554,7 +979,7 @@ class _FilterChip extends StatelessWidget {
               color: isSelected ? primaryColor : unselectedBg,
               borderRadius: BorderRadius.circular(20),
               border: isSelected ? null : Border.all(color: borderColor, width: 0.5),
-              boxShadow: !isDark && !useMaterialYou && !isSelected ? [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8)] : [],
+              boxShadow: !isDark && !useMaterialYou && !isSelected ? [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)] : [],
             ),
             child: Center(
               child: AnimatedDefaultTextStyle(
@@ -653,10 +1078,15 @@ class _ChartPageState extends State<ChartPage> {
     DateTime now = DateTime.now();
     DateTime cutoff;
     
-    if (_timeFilter == '1M') cutoff = DateTime(now.year, now.month - 1, now.day);
-    else if (_timeFilter == '3M') cutoff = DateTime(now.year, now.month - 3, now.day);
-    else if (_timeFilter == '6M') cutoff = DateTime(now.year, now.month - 6, now.day);
-    else cutoff = DateTime(now.year, 1, 1); 
+    if (_timeFilter == '1M') {
+      cutoff = DateTime(now.year, now.month - 1, now.day);
+    } else if (_timeFilter == '3M') {
+      cutoff = DateTime(now.year, now.month - 3, now.day);
+    } else if (_timeFilter == '6M') {
+      cutoff = DateTime(now.year, now.month - 6, now.day);
+    } else {
+      cutoff = DateTime(now.year, 1, 1); 
+    } 
 
     return allRecords.where((r) => r.date.isAfter(cutoff)).toList();
   }
@@ -717,7 +1147,7 @@ class _ChartPageState extends State<ChartPage> {
         final Color textColor = useMaterialYou ? scheme.onSurface : (isDark ? Colors.white : Colors.black);
         final Color subTextColor = useMaterialYou ? scheme.onSurfaceVariant : (isDark ? Colors.grey : Colors.grey.shade600);
         final Color cardColor = useMaterialYou ? scheme.surfaceContainer : (isDark ? const Color(0xFF1C1C1E) : Colors.white);
-        final Color frostedBg = useMaterialYou ? scheme.surface.withOpacity(0.6) : (isDark ? Colors.black.withOpacity(0.4) : Colors.white.withOpacity(0.6));
+        final Color frostedBg = useMaterialYou ? scheme.surface.withValues(alpha: 0.6) : (isDark ? Colors.black.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.6));
         
         final Color chartLineColor = useMaterialYou ? scheme.primary : textColor;
         final Color tooltipBgColor = useMaterialYou ? scheme.inverseSurface : (isDark ? Colors.white : Colors.black);
@@ -751,7 +1181,7 @@ class _ChartPageState extends State<ChartPage> {
                                 decoration: BoxDecoration(
                                   color: cardColor,
                                   borderRadius: BorderRadius.circular(24),
-                                  boxShadow: !isDark && !useMaterialYou ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10)] : [],
+                                  boxShadow: !isDark && !useMaterialYou ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -770,7 +1200,7 @@ class _ChartPageState extends State<ChartPage> {
                                             decoration: BoxDecoration(
                                               color: _show1RM ? chartLineColor : Colors.transparent,
                                               borderRadius: BorderRadius.circular(12),
-                                              border: Border.all(color: _show1RM ? Colors.transparent : subTextColor.withOpacity(0.5)),
+                                              border: Border.all(color: _show1RM ? Colors.transparent : subTextColor.withValues(alpha: 0.5)),
                                             ),
                                             child: Text('Est. 1RM', style: TextStyle(
                                               color: _show1RM ? (useMaterialYou ? scheme.onPrimary : (isDark ? Colors.black : Colors.white)) : subTextColor, 
@@ -849,7 +1279,7 @@ class _ChartPageState extends State<ChartPage> {
                                                             radius: 4, color: chartLineColor, strokeWidth: 2, strokeColor: cardColor,
                                                           ),
                                                         ),
-                                                        belowBarData: BarAreaData(show: true, color: chartLineColor.withOpacity(0.1)),
+                                                        belowBarData: BarAreaData(show: true, color: chartLineColor.withValues(alpha: 0.1)),
                                                       )
                                                     ],
                                                   ),
@@ -1000,7 +1430,7 @@ class _AnimatedLogItemState extends State<_AnimatedLogItem> {
                 color: widget.cardColor,
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: !widget.isDark && !widget.useMaterialYou 
-                  ? [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 8)] 
+                  ? [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 8)] 
                   : [],
               ),
               child: Row(
@@ -1019,7 +1449,7 @@ class _AnimatedLogItemState extends State<_AnimatedLogItem> {
                     child: Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: widget.isDark ? Colors.redAccent.withOpacity(0.15) : Colors.red.shade50,
+                        color: widget.isDark ? Colors.redAccent.withValues(alpha: 0.15) : Colors.red.shade50,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),

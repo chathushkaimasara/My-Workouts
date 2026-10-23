@@ -13,6 +13,7 @@ import '../widgets/bouncing_widget.dart';
 import 'workout_page.dart';
 import 'settings_page.dart';
 import 'progress_page.dart'; 
+import 'measurements_page.dart';
 
 class HomePage extends StatefulWidget {
   final WorkoutState appState;
@@ -362,6 +363,119 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Widget _buildTodaysWorkoutWidget(Color textColor, Color primaryColor, Color invertedColor, bool isDark, bool useMaterialYou, ColorScheme scheme) {
+    final todaysWorkouts = widget.appState.getTodaysWorkouts();
+    if (todaysWorkouts.isEmpty) return const SizedBox.shrink();
+
+    // Session stats
+    final activeSession = widget.appState.activeSession;
+    final weeklyCount = widget.appState.getWeeklySessionCount();
+    final avgDuration = widget.appState.getAverageSessionDuration();
+
+    final Color cardBg = useMaterialYou ? scheme.primaryContainer.withValues(alpha: 0.4) : primaryColor.withValues(alpha: 0.1);
+    final Color cardBorder = useMaterialYou ? scheme.primary.withValues(alpha: 0.3) : primaryColor.withValues(alpha: 0.2);
+    final Color accentColor = useMaterialYou ? scheme.primary : primaryColor;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.today, color: accentColor, size: 18),
+              const SizedBox(width: 6),
+              Text("Today's Workout", style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.bold)),
+              const Spacer(),
+              if (weeklyCount > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: accentColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '$weeklyCount this week${avgDuration > 0 ? ' • ${avgDuration.round()}m avg' : ''}',
+                    style: TextStyle(color: accentColor, fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ...todaysWorkouts.map((day) {
+            int total = day.workouts.where((w) => !w.isDivider).length;
+            int completed = day.workouts.where((w) => !w.isDivider && w.isCompleted).length;
+            double progress = total > 0 ? completed / total : 0;
+            bool isActiveSession = activeSession != null && activeSession.dayId == day.id;
+
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: BouncingWidget(
+                onTap: () {
+                  _closeMenu();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => WorkoutPage(appState: widget.appState, dayId: day.id),
+                    ),
+                  );
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: cardBorder),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(day.name, style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.bold)),
+                          ),
+                          if (isActiveSession)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.green.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(width: 6, height: 6, decoration: const BoxDecoration(color: Colors.green, shape: BoxShape.circle)),
+                                  const SizedBox(width: 4),
+                                  Text('Live', style: TextStyle(color: Colors.green.shade700, fontSize: 11, fontWeight: FontWeight.bold)),
+                                ],
+                              ),
+                            )
+                          else
+                            Text('$completed/$total', style: TextStyle(color: accentColor, fontSize: 14, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          backgroundColor: accentColor.withValues(alpha: 0.1),
+                          valueColor: AlwaysStoppedAnimation(accentColor),
+                          minHeight: 4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -402,6 +516,36 @@ class _HomePageState extends State<HomePage> {
           floatingActionButton: Column(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
+              BouncingWidget(
+                onTap: () {
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => MeasurementsPage(appState: widget.appState)),
+                  );
+                },
+                child: Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    color: progressBtnBg,
+                    border: Border.all(
+                      color: useMaterialYou ? scheme.outline.withValues(alpha: 0.2) : (isDark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.08)), 
+                      width: 0.5
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.15), 
+                        blurRadius: 12, 
+                        offset: const Offset(0, 4)
+                      )
+                    ],
+                  ),
+                  child: Icon(Icons.straighten, color: textColor, size: 22), 
+                ),
+              ),
+              const SizedBox(height: 15),
               BouncingWidget(
                 onTap: () {
                   FocusManager.instance.primaryFocus?.unfocus();
@@ -623,6 +767,9 @@ class _HomePageState extends State<HomePage> {
                             ),
                             const SizedBox(height: 25),
                             
+                            // Today's Workout section
+                            _buildTodaysWorkoutWidget(textColor, primaryColor, invertedColor, isDark, useMaterialYou, scheme),
+
                             ...widget.appState.homeWidgetOrder.map((widgetName) {
                               if (widgetName == 'quote' && widget.appState.showQuote) {
                                 return Padding(
@@ -1289,6 +1436,21 @@ class _DayCardState extends State<_DayCard> with SingleTickerProviderStateMixin 
                               height: 1.15, 
                             ),
                           ),
+                          if (widget.day.scheduledDays.isNotEmpty) ...[                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                Icon(Icons.calendar_today, color: displayTextColor.withValues(alpha: 0.7), size: 12),
+                                const SizedBox(width: 4),
+                                Text(
+                                  widget.day.scheduledDays.map((d) {
+                                    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                                    return names[d - 1];
+                                  }).join(', '),
+                                  style: TextStyle(color: displayTextColor.withValues(alpha: 0.7), fontSize: 12, fontWeight: FontWeight.w500),
+                                ),
+                              ],
+                            ),
+                          ],
                         ],
                       ),
                     ),

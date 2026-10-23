@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data'; 
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -60,6 +59,16 @@ class WorkoutState extends ChangeNotifier {
   String customQuote = "Push harder than yesterday.";
   List<String> homeWidgetOrder = ['calendar', 'timer', 'quote']; // Quote is now at the bottom
 
+  // ─── SESSION TRACKING ───
+  List<WorkoutSession> sessionHistory = [];
+  WorkoutSession? activeSession;
+
+  // ─── BODY MEASUREMENTS ───
+  List<MeasurementCategory> measurementCategories = [];
+  Map<String, List<MeasurementRecord>> measurementHistory = {};
+  int measurementReminderDays = 7;
+  DateTime? lastMeasurementDate;
+
   WorkoutState() {
     loadData();
   }
@@ -112,8 +121,8 @@ class WorkoutState extends ChangeNotifier {
     _themePresetId = 'custom_color';
     if (_useMaterialYou) _useMaterialYou = false;
 
-    _customColorHistory.remove(color.value);
-    _customColorHistory.insert(0, color.value);
+    _customColorHistory.remove(color.toARGB32());
+    _customColorHistory.insert(0, color.toARGB32());
     if (_customColorHistory.length > 8) {
       _customColorHistory.removeLast();
     }
@@ -199,6 +208,139 @@ class WorkoutState extends ChangeNotifier {
     }
   }
 
+  // ─── WEEKLY SCHEDULE ───
+  
+  void setScheduledDays(String dayId, List<int> weekdays) {
+    var day = days.firstWhere((d) => d.id == dayId);
+    day.scheduledDays = weekdays;
+    _saveData();
+  }
+
+  /// Returns workout days scheduled for today (by weekday number)
+  List<WorkoutDay> getTodaysWorkouts() {
+    int today = DateTime.now().weekday; // 1=Mon, 7=Sun
+    return days.where((d) => d.scheduledDays.contains(today)).toList();
+  }
+
+  /// Returns workout days scheduled for a specific weekday
+  List<WorkoutDay> getWorkoutsForWeekday(int weekday) {
+    return days.where((d) => d.scheduledDays.contains(weekday)).toList();
+  }
+
+  String getWeekdayShortName(int weekday) {
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return names[weekday - 1];
+  }
+
+  String getScheduleLabel(WorkoutDay day) {
+    if (day.scheduledDays.isEmpty) return '';
+    return day.scheduledDays.map((d) => getWeekdayShortName(d)).join(', ');
+  }
+
+  // ─── SESSION TRACKING ───
+  
+  void startSession(String dayId) {
+    var day = days.firstWhere((d) => d.id == dayId);
+    activeSession = WorkoutSession(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      dayId: dayId,
+      dayName: day.name,
+      startTime: DateTime.now(),
+    );
+    _saveData();
+  }
+
+  void endSession() {
+    if (activeSession != null) {
+      activeSession!.endTime = DateTime.now();
+      sessionHistory.add(activeSession!);
+      activeSession = null;
+      _saveData();
+    }
+  }
+
+  void cancelSession() {
+    activeSession = null;
+    _saveData();
+  }
+
+  void deleteSession(WorkoutSession session) {
+    sessionHistory.removeWhere((s) => s.id == session.id);
+    _saveData();
+  }
+
+  /// Average session duration in minutes
+  double getAverageSessionDuration() {
+    if (sessionHistory.isEmpty) return 0;
+    var completedSessions = sessionHistory.where((s) => s.endTime != null).toList();
+    if (completedSessions.isEmpty) return 0;
+    double totalMinutes = completedSessions.fold(0.0, (sum, s) => sum + s.duration.inMinutes);
+    return totalMinutes / completedSessions.length;
+  }
+
+  /// Number of sessions in the last 7 days
+  int getWeeklySessionCount() {
+    DateTime weekAgo = DateTime.now().subtract(const Duration(days: 7));
+    return sessionHistory.where((s) => s.startTime.isAfter(weekAgo)).length;
+  }
+
+  /// Number of sessions this month
+  int getMonthlySessionCount() {
+    DateTime now = DateTime.now();
+    return sessionHistory.where((s) => 
+      s.startTime.year == now.year && s.startTime.month == now.month
+    ).length;
+  }
+
+  /// Total sessions overall
+  int get totalSessions => sessionHistory.length;
+
+  // ─── BODY MEASUREMENTS ───
+
+  void addMeasurementCategory(String name, {String unit = 'cm'}) {
+    if (!measurementCategories.any((c) => c.name.toLowerCase() == name.toLowerCase())) {
+      measurementCategories.add(MeasurementCategory(name: name, unit: unit));
+      measurementHistory[name] = [];
+      _saveData();
+    }
+  }
+
+  void deleteMeasurementCategory(String name) {
+    measurementCategories.removeWhere((c) => c.name == name);
+    measurementHistory.remove(name);
+    _saveData();
+  }
+
+  void addMeasurementRecord(String categoryName, double value) {
+    if (!measurementHistory.containsKey(categoryName)) {
+      measurementHistory[categoryName] = [];
+    }
+    measurementHistory[categoryName]!.add(
+      MeasurementRecord(date: DateTime.now(), value: value),
+    );
+    lastMeasurementDate = DateTime.now();
+    _saveData();
+  }
+
+  void deleteMeasurementRecord(String categoryName, MeasurementRecord record) {
+    if (measurementHistory.containsKey(categoryName)) {
+      measurementHistory[categoryName]!.remove(record);
+      _saveData();
+    }
+  }
+
+  void setMeasurementReminderDays(int days) {
+    measurementReminderDays = days;
+    _saveData();
+  }
+
+  bool get shouldRemindMeasurement {
+    if (lastMeasurementDate == null) return measurementCategories.isNotEmpty;
+    return DateTime.now().difference(lastMeasurementDate!).inDays >= measurementReminderDays;
+  }
+
+  // ─── EXPORT/IMPORT ───
+
   Future<void> exportData() async {
     try {
       Map<String, dynamic> backup = {
@@ -208,7 +350,7 @@ class WorkoutState extends ChangeNotifier {
         'isFirstLaunch': isFirstLaunch,
         'useMaterialYou': _useMaterialYou,
         'themePresetId': _themePresetId, 
-        'customThemeColor': _customThemeColor.value,
+        'customThemeColor': _customThemeColor.toARGB32(),
         'customColorHistory': _customColorHistory,
         'exerciseProgress': exerciseProgress.map((k, v) => MapEntry(k, v.map((e) => e.toJson()).toList())), 
         'showCalendar': showCalendar,
@@ -216,6 +358,11 @@ class WorkoutState extends ChangeNotifier {
         'showQuote': showQuote,
         'customQuote': customQuote,
         'homeWidgetOrder': homeWidgetOrder,
+        'sessionHistory': sessionHistory.map((s) => s.toJson()).toList(),
+        'measurementCategories': measurementCategories.map((c) => c.toJson()).toList(),
+        'measurementHistory': measurementHistory.map((k, v) => MapEntry(k, v.map((r) => r.toJson()).toList())),
+        'measurementReminderDays': measurementReminderDays,
+        'lastMeasurementDate': lastMeasurementDate?.toIso8601String(),
       };
 
       if (profileImagePath != null && File(profileImagePath!).existsSync()) {
@@ -304,6 +451,26 @@ class WorkoutState extends ChangeNotifier {
           exerciseProgress = epMap.map((k, v) => MapEntry(k, (v as List).map((e) => WeightRecord.fromJson(e)).toList()));
         }
 
+        // Import session history
+        if (backup['sessionHistory'] != null) {
+          sessionHistory = (backup['sessionHistory'] as List).map((s) => WorkoutSession.fromJson(s)).toList();
+        }
+
+        // Import measurement categories and history
+        if (backup['measurementCategories'] != null) {
+          measurementCategories = (backup['measurementCategories'] as List).map((c) => MeasurementCategory.fromJson(c)).toList();
+        }
+        if (backup['measurementHistory'] != null) {
+          Map<String, dynamic> mhMap = backup['measurementHistory'];
+          measurementHistory = mhMap.map((k, v) => MapEntry(k, (v as List).map((r) => MeasurementRecord.fromJson(r)).toList()));
+        }
+        if (backup['measurementReminderDays'] != null) {
+          measurementReminderDays = backup['measurementReminderDays'];
+        }
+        if (backup['lastMeasurementDate'] != null) {
+          lastMeasurementDate = DateTime.parse(backup['lastMeasurementDate']);
+        }
+
         if (backup['profileImageBase64'] != null) {
           File imgFile = File('${dir.path}/profile_${DateTime.now().millisecondsSinceEpoch}.jpg');
           await imgFile.writeAsBytes(base64Decode(backup['profileImageBase64']));
@@ -374,19 +541,25 @@ class WorkoutState extends ChangeNotifier {
     _saveData();
   }
 
-  void addWorkout(String dayId, String name, String reps) {
+  void addWorkout(String dayId, String name, {int sets = 3, int reps = 10, String? rpe}) {
     var day = days.firstWhere((d) => d.id == dayId);
-    day.workouts.add(WorkoutItem(id: DateTime.now().toString(), name: name, reps: reps));
+    day.workouts.add(WorkoutItem(
+      id: DateTime.now().toString(), 
+      name: name, 
+      sets: sets,
+      reps: reps,
+      rpe: rpe,
+    ));
     _saveData();
   }
 
   void addDivider(String dayId) {
     var day = days.firstWhere((d) => d.id == dayId);
-    day.workouts.add(WorkoutItem(id: DateTime.now().toString(), name: '', reps: '', isDivider: true));
+    day.workouts.add(WorkoutItem(id: DateTime.now().toString(), name: '', sets: 0, reps: 0, isDivider: true));
     _saveData();
   }
 
-  void renameWorkout(String dayId, String workoutId, String newName, String newReps) {
+  void renameWorkout(String dayId, String workoutId, String newName, {int? newSets, int? newReps, String? newRpe}) {
     var day = days.firstWhere((d) => d.id == dayId);
     var workout = day.workouts.firstWhere((w) => w.id == workoutId);
 
@@ -396,7 +569,11 @@ class WorkoutState extends ChangeNotifier {
     }
 
     workout.name = newName;
-    if (!workout.isDivider) workout.reps = newReps;
+    if (!workout.isDivider) {
+      if (newSets != null) workout.sets = newSets;
+      if (newReps != null) workout.reps = newReps;
+      workout.rpe = newRpe;
+    }
 
     String newNameClean = newName.trim();
     if (newNameClean.isNotEmpty) {
@@ -479,7 +656,7 @@ class WorkoutState extends ChangeNotifier {
     await prefs.setString('user_name', userName);
     await prefs.setBool('use_material_you', _useMaterialYou);
     await prefs.setString('theme_preset', _themePresetId);
-    await prefs.setInt('custom_theme_color', _customThemeColor.value);
+    await prefs.setInt('custom_theme_color', _customThemeColor.toARGB32());
     await prefs.setString('custom_color_history', jsonEncode(_customColorHistory)); 
     
     await prefs.setBool('show_calendar', showCalendar);
@@ -498,6 +675,22 @@ class WorkoutState extends ChangeNotifier {
     await prefs.setStringList('workout_days', jsonList);
 
     await prefs.setString('exercise_progress', jsonEncode(exerciseProgress.map((k, v) => MapEntry(k, v.map((e) => e.toJson()).toList()))));
+
+    // Save session tracking
+    await prefs.setString('session_history', jsonEncode(sessionHistory.map((s) => s.toJson()).toList()));
+    if (activeSession != null) {
+      await prefs.setString('active_session', jsonEncode(activeSession!.toJson()));
+    } else {
+      await prefs.remove('active_session');
+    }
+
+    // Save body measurements
+    await prefs.setString('measurement_categories', jsonEncode(measurementCategories.map((c) => c.toJson()).toList()));
+    await prefs.setString('measurement_history', jsonEncode(measurementHistory.map((k, v) => MapEntry(k, v.map((r) => r.toJson()).toList()))));
+    await prefs.setInt('measurement_reminder_days', measurementReminderDays);
+    if (lastMeasurementDate != null) {
+      await prefs.setString('last_measurement_date', lastMeasurementDate!.toIso8601String());
+    }
   }
 
   Future<void> loadData() async {
@@ -538,6 +731,34 @@ class WorkoutState extends ChangeNotifier {
     if (progressJson != null) {
       Map<String, dynamic> decoded = jsonDecode(progressJson);
       exerciseProgress = decoded.map((k, v) => MapEntry(k, (v as List).map((e) => WeightRecord.fromJson(e)).toList()));
+    }
+
+    // Load session tracking
+    String? sessionJson = prefs.getString('session_history');
+    if (sessionJson != null) {
+      List<dynamic> decoded = jsonDecode(sessionJson);
+      sessionHistory = decoded.map((s) => WorkoutSession.fromJson(s)).toList();
+    }
+    String? activeJson = prefs.getString('active_session');
+    if (activeJson != null) {
+      activeSession = WorkoutSession.fromJson(jsonDecode(activeJson));
+    }
+
+    // Load body measurements
+    String? catJson = prefs.getString('measurement_categories');
+    if (catJson != null) {
+      List<dynamic> decoded = jsonDecode(catJson);
+      measurementCategories = decoded.map((c) => MeasurementCategory.fromJson(c)).toList();
+    }
+    String? mhJson = prefs.getString('measurement_history');
+    if (mhJson != null) {
+      Map<String, dynamic> decoded = jsonDecode(mhJson);
+      measurementHistory = decoded.map((k, v) => MapEntry(k, (v as List).map((r) => MeasurementRecord.fromJson(r)).toList()));
+    }
+    measurementReminderDays = prefs.getInt('measurement_reminder_days') ?? 7;
+    String? lastMeasDate = prefs.getString('last_measurement_date');
+    if (lastMeasDate != null) {
+      lastMeasurementDate = DateTime.parse(lastMeasDate);
     }
 
     notifyListeners();
