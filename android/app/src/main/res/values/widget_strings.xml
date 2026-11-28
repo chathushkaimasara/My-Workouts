@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today_workout_widget_desc">Shows today\'s scheduled workout with live progress tracking</string>
+    <string name="weekly_stats_widget_desc">Displays your weekly workout stats and streaks</string>
+</resources>

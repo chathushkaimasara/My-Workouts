@@ -47,6 +47,7 @@ dependencies:
   flutter_colorpicker: ^1.1.0
   confetti: ^0.8.0
   screenshot: ^3.0.0
+  home_widget: ^0.10.0
 
 dev_dependencies:
   flutter_test:

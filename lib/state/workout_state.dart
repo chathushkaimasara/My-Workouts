@@ -8,6 +8,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/workout_models.dart';
+import '../data/home_widget_service.dart';
 
 class AppThemePreset {
   final String id;
@@ -691,6 +692,9 @@ class WorkoutState extends ChangeNotifier {
     if (lastMeasurementDate != null) {
       await prefs.setString('last_measurement_date', lastMeasurementDate!.toIso8601String());
     }
+
+    // Update Android home screen widgets with latest data
+    HomeWidgetService.updateAllWidgets(this);
   }
 
   Future<void> loadData() async {
@@ -762,5 +766,8 @@ class WorkoutState extends ChangeNotifier {
     }
 
     notifyListeners();
+
+    // Sync data to Android home screen widgets on load
+    HomeWidgetService.updateAllWidgets(this);
   }
 }
