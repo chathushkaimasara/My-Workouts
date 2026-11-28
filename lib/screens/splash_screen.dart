@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../state/workout_state.dart';
 import 'welcome_page.dart';
-import 'home_page.dart';
+import 'main_shell_page.dart';
 
 class SplashScreen extends StatefulWidget {
   final WorkoutState appState;
@@ -64,7 +64,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
         pageBuilder: (context, animation, secondaryAnimation) => 
             widget.appState.isFirstLaunch 
                 ? WelcomePage(appState: widget.appState) 
-                : HomePage(appState: widget.appState),
+                : MainShellPage(appState: widget.appState),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(
             opacity: animation,

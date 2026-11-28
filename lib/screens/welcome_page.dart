@@ -5,7 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import '../state/workout_state.dart';
 import '../widgets/bouncing_widget.dart';
-import 'home_page.dart';
+import 'main_shell_page.dart';
 
 class WelcomePage extends StatefulWidget {
   final WorkoutState appState;
@@ -74,7 +74,7 @@ class _WelcomePageState extends State<WelcomePage> {
         context,
         PageRouteBuilder(
           transitionDuration: const Duration(milliseconds: 500), 
-          pageBuilder: (context, animation, secondaryAnimation) => HomePage(appState: widget.appState),
+          pageBuilder: (context, animation, secondaryAnimation) => MainShellPage(appState: widget.appState),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             return FadeTransition(
               opacity: animation,

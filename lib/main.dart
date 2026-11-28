@@ -182,7 +182,6 @@ class _WorkoutAppState extends State<WorkoutApp> {
             );
           },
         );
-
       },
     );
   }

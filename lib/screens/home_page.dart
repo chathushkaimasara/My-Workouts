@@ -12,8 +12,6 @@ import '../models/workout_models.dart';
 import '../widgets/bouncing_widget.dart';
 import 'workout_page.dart';
 import 'settings_page.dart';
-import 'progress_page.dart'; 
-import 'measurements_page.dart';
 
 class HomePage extends StatefulWidget {
   final WorkoutState appState;
@@ -37,20 +35,20 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    _closeMenu();
     _listScrollController.dispose();
     _selectedDayIdNotifier.dispose();
-    _closeMenu(); 
     super.dispose();
   }
 
   void _closeMenu() {
     if (_selectedDayIdNotifier.value != null) {
       _selectedDayIdNotifier.value = null;
-      if (_menuOverlayEntry != null && _menuOverlayEntry!.mounted) {
-        _menuOverlayEntry!.remove();
-      }
-      _menuOverlayEntry = null;
     }
+    if (_menuOverlayEntry != null && _menuOverlayEntry!.mounted) {
+      _menuOverlayEntry!.remove();
+    }
+    _menuOverlayEntry = null;
   }
 
   void _openMenu(String id, Offset position) {
@@ -495,7 +493,6 @@ class _HomePageState extends State<HomePage> {
         final Color dialogBg = isPremiumBlack ? (isDark ? const Color(0xFF121212) : Colors.white) : scheme.surfaceContainerHigh;
         final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.6)) : scheme.surface.withValues(alpha: 0.6);
         final Color borderColor = isPremiumBlack ? (isDark ? Colors.white24 : Colors.black12) : scheme.outlineVariant;
-        final Color progressBtnBg = isPremiumBlack ? (isDark ? const Color(0xFF2C2C2E).withValues(alpha: 0.9) : Colors.white.withValues(alpha: 0.9)) : scheme.surfaceContainerHigh.withValues(alpha: 0.9);
 
         bool hasProfileImage = widget.appState.profileImagePath != null && widget.appState.profileImagePath!.isNotEmpty;
         final days = widget.appState.days;
@@ -513,87 +510,25 @@ class _HomePageState extends State<HomePage> {
         return Scaffold(
           backgroundColor: bgColor,
           
-          floatingActionButton: Column(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              BouncingWidget(
-                onTap: () {
-                  FocusManager.instance.primaryFocus?.unfocus();
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => MeasurementsPage(appState: widget.appState)),
-                  );
-                },
-                child: Container(
-                  width: 50,
-                  height: 50,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    color: progressBtnBg,
-                    border: Border.all(
-                      color: useMaterialYou ? scheme.outline.withValues(alpha: 0.2) : (isDark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.08)), 
-                      width: 0.5
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.15), 
-                        blurRadius: 12, 
-                        offset: const Offset(0, 4)
-                      )
-                    ],
+          floatingActionButton: Padding(
+            padding: const EdgeInsets.only(bottom: 74),
+            child: BouncingWidget(
+              onTap: () => _showAddDayDialog(context, isDark, dialogBg, textColor),
+              child: Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: primaryColor,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: useMaterialYou ? scheme.outline.withValues(alpha: 0.2) : (isDark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.08)), 
+                    width: 0.5
                   ),
-                  child: Icon(Icons.straighten, color: textColor, size: 22), 
+                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 5))],
                 ),
+                child: Icon(Icons.add, color: invertedColor, size: 30),
               ),
-              const SizedBox(height: 15),
-              BouncingWidget(
-                onTap: () {
-                  FocusManager.instance.primaryFocus?.unfocus();
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => ProgressPage(appState: widget.appState)),
-                  );
-                },
-                child: Container(
-                  width: 50,
-                  height: 50,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    color: progressBtnBg,
-                    border: Border.all(
-                      color: useMaterialYou ? scheme.outline.withValues(alpha: 0.2) : (isDark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.08)), 
-                      width: 0.5
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.15), 
-                        blurRadius: 12, 
-                        offset: const Offset(0, 4)
-                      )
-                    ],
-                  ),
-                  child: Icon(Icons.insert_chart_outlined, color: textColor, size: 24), 
-                ),
-              ),
-              const SizedBox(height: 15),
-              BouncingWidget(
-                onTap: () => _showAddDayDialog(context, isDark, dialogBg, textColor),
-                child: Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: primaryColor,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: useMaterialYou ? scheme.outline.withValues(alpha: 0.2) : (isDark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.08)), 
-                      width: 0.5
-                    ),
-                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 5))],
-                  ),
-                  child: Icon(Icons.add, color: invertedColor, size: 30),
-                ),
-              ),
-            ],
+            ),
           ),
           
           body: Stack(
@@ -624,7 +559,7 @@ class _HomePageState extends State<HomePage> {
                           scrollController: _listScrollController,
                           padding: EdgeInsets.only(
                             top: _headerHeight + 12.0, 
-                            bottom: days.length <= 2 ? 0.0 : 120.0, 
+                            bottom: days.length <= 2 ? 110.0 : 190.0, 
                             left: 20, 
                             right: 20
                           ),

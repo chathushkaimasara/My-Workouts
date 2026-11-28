@@ -11,11 +11,17 @@ import 'package:share_plus/share_plus.dart';
 import '../state/workout_state.dart';
 import '../models/workout_models.dart';
 import '../widgets/bouncing_widget.dart';
+import '../widgets/liquid_pill_indicator.dart';
 
 class ProgressPage extends StatefulWidget {
   final WorkoutState appState;
+  final bool showBackButton;
 
-  const ProgressPage({super.key, required this.appState});
+  const ProgressPage({
+    super.key,
+    required this.appState,
+    this.showBackButton = true,
+  });
 
   @override
   State<ProgressPage> createState() => _ProgressPageState();
@@ -24,6 +30,7 @@ class ProgressPage extends StatefulWidget {
 class _ProgressPageState extends State<ProgressPage> {
 
   int _selectedTab = 0; // 0 = Exercises, 1 = Sessions
+  late final PageController _tabPageController;
   final ValueNotifier<String?> _selectedFilterNotifier = ValueNotifier(null); 
   final ValueNotifier<bool> _pageReadyNotifier = ValueNotifier(false); 
   
@@ -36,6 +43,7 @@ class _ProgressPageState extends State<ProgressPage> {
   @override
   void initState() {
     super.initState();
+    _tabPageController = PageController(initialPage: 0);
     _confettiController = ConfettiController(duration: const Duration(seconds: 2));
     Future.delayed(const Duration(milliseconds: 200), () {
       if (mounted) _pageReadyNotifier.value = true;
@@ -44,11 +52,23 @@ class _ProgressPageState extends State<ProgressPage> {
 
   @override
   void dispose() {
+    _tabPageController.dispose();
     _confettiController.dispose();
     _selectedFilterNotifier.dispose();
     _pageReadyNotifier.dispose(); 
     _closeAddWeightDialog(); 
     super.dispose();
+  }
+
+  void _switchTab(int tab) {
+    if (_selectedTab == tab) return;
+    HapticFeedback.selectionClick();
+    setState(() => _selectedTab = tab);
+    _tabPageController.animateToPage(
+      tab,
+      duration: const Duration(milliseconds: 340),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   void _closeAddWeightDialog() {
@@ -285,149 +305,159 @@ class _ProgressPageState extends State<ProgressPage> {
         final Color chipBorderColor = isPremiumBlack ? (isDark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.08)) : scheme.outlineVariant.withValues(alpha: 0.5);
         final Color subTextColor = isPremiumBlack ? (isDark ? Colors.grey : Colors.grey.shade600) : scheme.onSurfaceVariant;
 
-        final double topPadding = MediaQuery.of(context).padding.top + (_selectedTab == 0 ? 215.0 : 155.0);
+        final double exercisesTopPadding = MediaQuery.of(context).padding.top + 225.0;
+        final double sessionsTopPadding = MediaQuery.of(context).padding.top + 165.0;
 
         return Scaffold(
           backgroundColor: bgColor,
           body: Stack(
             children: [
               Positioned.fill(
-                child: _selectedTab == 1
-                  ? _buildSessionsView(
-                      context: context,
-                      topPadding: topPadding,
-                      textColor: textColor,
-                      subTextColor: subTextColor,
-                      cardColor: cardColor,
-                      primaryColor: primaryColor,
-                      invertedColor: invertedColor,
-                      isDark: isDark,
-                      useMaterialYou: useMaterialYou,
-                      scheme: scheme,
-                    )
-                  : ValueListenableBuilder<String?>(
-                  valueListenable: _selectedFilterNotifier,
-                  builder: (context, selectedFilter, child) {
-                    List<String> exercises = widget.appState.getUniqueExercises(dayId: selectedFilter);
-                    
-                    if (exercises.isEmpty) {
-                      return Padding(
-                        padding: EdgeInsets.only(top: topPadding + 20),
-                        child: Align(
-                          alignment: Alignment.topCenter,
-                          child: Text(
-                            selectedFilter == null ? 'Add exercises to your schedule first' : 'No exercises in this workout', 
-                            style: TextStyle(color: useMaterialYou ? scheme.onSurfaceVariant : Colors.grey.shade600)
-                          ),
-                        ),
-                      );
-                    }
-
-                    return ValueListenableBuilder<bool>(
-                      valueListenable: _pageReadyNotifier,
-                      builder: (context, isReady, _) {
-                        return ListView.builder(
-                          physics: const BouncingScrollPhysics(),
-                          padding: EdgeInsets.only(top: topPadding, bottom: 40, left: 20, right: 20),
-                          itemCount: exercises.length,
-                          itemBuilder: (context, index) {
-                            String name = exercises[index];
-                            List<WeightRecord> records = widget.appState.exerciseProgress[name] ?? [];
-                            
-                            String displayWeight = "--";
-                            if (records.isNotEmpty) {
-                              WeightRecord highest = records.first;
-                              double highestNorm = highest.unit == 'kg' ? highest.weight * 2.20462 : highest.weight;
-                              
-                              for (var r in records) {
-                                double norm = r.unit == 'kg' ? r.weight * 2.20462 : r.weight;
-                                if (norm >= highestNorm) {
-                                  highest = r;
-                                  highestNorm = norm;
-                                }
-                              }
-                              displayWeight = "${highest.weight} ${highest.unit} x ${highest.reps}";
-                            }
-
-                            return TweenAnimationBuilder<double>(
-                              key: ValueKey('${selectedFilter}_$name'), 
-                              tween: Tween(begin: 0.0, end: isReady ? 1.0 : 0.0), 
-                              duration: Duration(milliseconds: 300 + (index * 40).clamp(0, 300)), 
-                              curve: Curves.easeOutCubic,
-                              builder: (context, value, child) {
-                                return Transform.translate(
-                                  offset: Offset(0, 30 * (1 - value)), 
-                                  child: Opacity(opacity: value, child: child),
-                                );
-                              },
-                              child: Container(
-                                margin: const EdgeInsets.only(bottom: 12),
-                                decoration: BoxDecoration(
-                                  color: cardColor,
-                                  borderRadius: BorderRadius.circular(20),
-                                  boxShadow: !isDark && !useMaterialYou ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(name, style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                            const SizedBox(height: 4),
-                                            Text('Highest: $displayWeight', style: TextStyle(color: useMaterialYou ? scheme.onSurfaceVariant : Colors.grey.shade500, fontSize: 14)),
-                                          ],
-                                        ),
-                                      ),
-                                      Row(
-                                        children: [
-                                          BouncingWidget(
-                                            onTap: () => _showAddWeightDialog(context, name),
-                                            child: CircleAvatar(
-                                              radius: 20,
-                                              backgroundColor: btnBg,
-                                              child: Icon(Icons.add, color: textColor, size: 20),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          BouncingWidget(
-                                            onTap: () {
-                                              if (records.isNotEmpty) {
-                                                // THE FIX: Provide instantaneous feedback when tapped
-                                                HapticFeedback.lightImpact();
-                                                Navigator.push(
-                                                  context,
-                                                  MaterialPageRoute(
-                                                    builder: (context) => ChartPage(
-                                                      appState: widget.appState,
-                                                      exerciseName: name,
-                                                      globalUnitPreference: globalUnit,
-                                                    ),
-                                                  ),
-                                                );
-                                              }
-                                            },
-                                            child: CircleAvatar(
-                                              radius: 20,
-                                              backgroundColor: btnBg,
-                                              child: Icon(Icons.show_chart, color: records.isNotEmpty ? textColor : (useMaterialYou ? scheme.outline : Colors.grey), size: 20),
-                                            ),
-                                          ),
-                                        ],
-                                      )
-                                    ],
-                                  ),
+                child: PageView(
+                  controller: _tabPageController,
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: [
+                    _KeepAliveProgressTab(
+                      child: ValueListenableBuilder<String?>(
+                        valueListenable: _selectedFilterNotifier,
+                        builder: (context, selectedFilter, child) {
+                          List<String> exercises = widget.appState.getUniqueExercises(dayId: selectedFilter);
+                          
+                          if (exercises.isEmpty) {
+                            return Padding(
+                              padding: EdgeInsets.only(top: exercisesTopPadding + 20),
+                              child: Align(
+                                alignment: Alignment.topCenter,
+                                child: Text(
+                                  selectedFilter == null ? 'Add exercises to your schedule first' : 'No exercises in this workout', 
+                                  style: TextStyle(color: useMaterialYou ? scheme.onSurfaceVariant : Colors.grey.shade600)
                                 ),
                               ),
                             );
-                          },
-                        );
-                      },
-                    );
-                  },
+                          }
+
+                          return ValueListenableBuilder<bool>(
+                            valueListenable: _pageReadyNotifier,
+                            builder: (context, isReady, _) {
+                              return ListView.builder(
+                                physics: const BouncingScrollPhysics(),
+                                padding: EdgeInsets.only(top: exercisesTopPadding, bottom: widget.showBackButton ? 40 : 120, left: 20, right: 20),
+                                itemCount: exercises.length,
+                                itemBuilder: (context, index) {
+                                  String name = exercises[index];
+                                  List<WeightRecord> records = widget.appState.exerciseProgress[name] ?? [];
+                                  
+                                  String displayWeight = "--";
+                                  if (records.isNotEmpty) {
+                                    WeightRecord highest = records.first;
+                                    double highestNorm = highest.unit == 'kg' ? highest.weight * 2.20462 : highest.weight;
+                                    
+                                    for (var r in records) {
+                                      double norm = r.unit == 'kg' ? r.weight * 2.20462 : r.weight;
+                                      if (norm >= highestNorm) {
+                                        highest = r;
+                                        highestNorm = norm;
+                                      }
+                                    }
+                                    displayWeight = "${highest.weight} ${highest.unit} x ${highest.reps}";
+                                  }
+
+                                  return TweenAnimationBuilder<double>(
+                                    key: ValueKey('${selectedFilter}_$name'), 
+                                    tween: Tween(begin: 0.0, end: isReady ? 1.0 : 0.0), 
+                                    duration: Duration(milliseconds: 300 + (index * 40).clamp(0, 300)), 
+                                    curve: Curves.easeOutCubic,
+                                    builder: (context, value, child) {
+                                      return Transform.translate(
+                                        offset: Offset(0, 30 * (1 - value)), 
+                                        child: Opacity(opacity: value, child: child),
+                                      );
+                                    },
+                                    child: Container(
+                                      margin: const EdgeInsets.only(bottom: 12),
+                                      decoration: BoxDecoration(
+                                        color: cardColor,
+                                        borderRadius: BorderRadius.circular(20),
+                                        boxShadow: !isDark && !useMaterialYou ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(name, style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                                  const SizedBox(height: 4),
+                                                  Text('Highest: $displayWeight', style: TextStyle(color: useMaterialYou ? scheme.onSurfaceVariant : Colors.grey.shade500, fontSize: 14)),
+                                                ],
+                                              ),
+                                            ),
+                                            Row(
+                                              children: [
+                                                BouncingWidget(
+                                                  onTap: () => _showAddWeightDialog(context, name),
+                                                  child: CircleAvatar(
+                                                    radius: 20,
+                                                    backgroundColor: btnBg,
+                                                    child: Icon(Icons.add, color: textColor, size: 20),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 12),
+                                                BouncingWidget(
+                                                  onTap: () {
+                                                    if (records.isNotEmpty) {
+                                                      // THE FIX: Provide instantaneous feedback when tapped
+                                                      HapticFeedback.lightImpact();
+                                                      Navigator.push(
+                                                        context,
+                                                        MaterialPageRoute(
+                                                          builder: (context) => ChartPage(
+                                                            appState: widget.appState,
+                                                            exerciseName: name,
+                                                            globalUnitPreference: globalUnit,
+                                                          ),
+                                                        ),
+                                                      );
+                                                    }
+                                                  },
+                                                  child: CircleAvatar(
+                                                    radius: 20,
+                                                    backgroundColor: btnBg,
+                                                    child: Icon(Icons.show_chart, color: records.isNotEmpty ? textColor : (useMaterialYou ? scheme.outline : Colors.grey), size: 20),
+                                                  ),
+                                                ),
+                                              ],
+                                            )
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              );
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                    _KeepAliveProgressTab(
+                      child: _buildSessionsView(
+                        context: context,
+                        topPadding: sessionsTopPadding,
+                        textColor: textColor,
+                        subTextColor: subTextColor,
+                        cardColor: cardColor,
+                        primaryColor: primaryColor,
+                        invertedColor: invertedColor,
+                        isDark: isDark,
+                        useMaterialYou: useMaterialYou,
+                        scheme: scheme,
+                      ),
+                    ),
+                  ],
                 ),
               ),
 
@@ -441,147 +471,174 @@ class _ProgressPageState extends State<ProgressPage> {
                     child: Container(
                       color: frostedBg, 
                       padding: EdgeInsets.only(
-                        top: MediaQuery.of(context).padding.top + 10,
+                        top: MediaQuery.of(context).padding.top + 25,
                         left: 20, 
                         right: 20,
-                        bottom: 15,
+                        bottom: 18,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Row(
-                            children: [
-                              BouncingWidget(
-                                onTap: () => Navigator.pop(context),
-                                child: CircleAvatar(
-                                  radius: 20, 
-                                  backgroundColor: useMaterialYou ? scheme.surfaceContainerHigh : (isDark ? const Color(0xFF1C1C1E) : Colors.white), 
-                                  child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18)
-                                ),
-                              ),
-                              const SizedBox(width: 15),
-                              Text('Progress', style: TextStyle(color: textColor, fontSize: 32, fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-
-                          // Tab selector: Exercises vs Sessions
-                          Container(
-                            height: 40,
-                            padding: const EdgeInsets.all(3),
-                            decoration: BoxDecoration(
-                              color: unselectedChipBg,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: chipBorderColor, width: 0.5),
-                            ),
+                          SizedBox(
+                            height: 44,
                             child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                Expanded(
-                                  child: GestureDetector(
-                                    onTap: () {
-                                      HapticFeedback.selectionClick();
-                                      setState(() => _selectedTab = 0);
-                                    },
-                                    child: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 200),
-                                      decoration: BoxDecoration(
-                                        color: _selectedTab == 0 ? primaryColor : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(11),
-                                      ),
-                                      child: Center(
-                                        child: Text(
-                                          'Exercises',
-                                          style: TextStyle(
-                                            color: _selectedTab == 0 ? invertedColor : textColor,
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: 13,
-                                          ),
-                                        ),
-                                      ),
+                                if (widget.showBackButton) ...[
+                                  BouncingWidget(
+                                    onTap: () => Navigator.pop(context),
+                                    child: CircleAvatar(
+                                      radius: 20, 
+                                      backgroundColor: useMaterialYou ? scheme.surfaceContainerHigh : (isDark ? const Color(0xFF1C1C1E) : Colors.white), 
+                                      child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18)
                                     ),
                                   ),
-                                ),
+                                  const SizedBox(width: 15),
+                                ],
                                 Expanded(
-                                  child: GestureDetector(
-                                    onTap: () {
-                                      HapticFeedback.selectionClick();
-                                      setState(() => _selectedTab = 1);
-                                    },
-                                    child: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 200),
-                                      decoration: BoxDecoration(
-                                        color: _selectedTab == 1 ? primaryColor : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(11),
-                                      ),
-                                      child: Center(
-                                        child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            Text(
-                                              'Sessions',
-                                              style: TextStyle(
-                                                color: _selectedTab == 1 ? invertedColor : textColor,
-                                                fontWeight: FontWeight.w600,
-                                                fontSize: 13,
-                                              ),
-                                            ),
-                                            if (widget.appState.activeSession != null) ...[
-                                              const SizedBox(width: 6),
-                                              Container(
-                                                width: 7,
-                                                height: 7,
-                                                decoration: const BoxDecoration(
-                                                  color: Colors.green,
-                                                  shape: BoxShape.circle,
-                                                ),
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                      ),
+                                  child: Text(
+                                    'Progress',
+                                    style: TextStyle(
+                                      color: textColor,
+                                      fontSize: 30,
+                                      fontWeight: FontWeight.bold,
+                                      height: 1.0,
                                     ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          
-                          if (_selectedTab == 0) ...[
-                            const SizedBox(height: 14),
-                            SizedBox(
-                              height: 40,
-                              child: ListView(
-                                scrollDirection: Axis.horizontal,
-                                physics: const BouncingScrollPhysics(),
-                                clipBehavior: Clip.none,
-                                children: [
-                                  _FilterChip(
-                                    label: "All",
-                                    dayId: null,
-                                    selectedFilterNotifier: _selectedFilterNotifier,
-                                    isDark: isDark,
-                                    useMaterialYou: useMaterialYou,
-                                    primaryColor: primaryColor,
-                                    invertedColor: invertedColor,
-                                    unselectedBg: unselectedChipBg,
-                                    borderColor: chipBorderColor,
-                                  ),
-                                  ...widget.appState.days.map((d) => _FilterChip(
-                                    label: d.name,
-                                    dayId: d.id,
-                                    selectedFilterNotifier: _selectedFilterNotifier,
-                                    isDark: isDark,
-                                    useMaterialYou: useMaterialYou,
-                                    primaryColor: primaryColor,
-                                    invertedColor: invertedColor,
-                                    unselectedBg: unselectedChipBg,
-                                    borderColor: chipBorderColor,
-                                  )),
-                                ],
-                              ),
+                          const SizedBox(height: 16),
+
+                          // Tab selector: Exercises vs Sessions (pill with liquid wall-hit indicator)
+                          Container(
+                            height: 44,
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: unselectedChipBg,
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(color: chipBorderColor, width: 0.5),
                             ),
-                          ],
+                            child: Stack(
+                              children: [
+                                LiquidPillIndicator(
+                                  itemCount: 2,
+                                  selectedIndex: _selectedTab,
+                                  borderRadius: BorderRadius.circular(18),
+                                  color: primaryColor,
+                                  duration: const Duration(milliseconds: 380),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.08),
+                                      blurRadius: 6,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ],
+                                ),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () => _switchTab(0),
+                                        child: Center(
+                                          child: AnimatedDefaultTextStyle(
+                                            duration: const Duration(milliseconds: 220),
+                                            style: TextStyle(
+                                              color: _selectedTab == 0 ? invertedColor : textColor,
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 13,
+                                            ),
+                                            child: const Text('Exercises'),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () => _switchTab(1),
+                                        child: Center(
+                                          child: Row(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              AnimatedDefaultTextStyle(
+                                                duration: const Duration(milliseconds: 220),
+                                                style: TextStyle(
+                                                  color: _selectedTab == 1 ? invertedColor : textColor,
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: 13,
+                                                ),
+                                                child: const Text('Sessions'),
+                                              ),
+                                              if (widget.appState.activeSession != null) ...[
+                                                const SizedBox(width: 6),
+                                                Container(
+                                                  width: 7,
+                                                  height: 7,
+                                                  decoration: const BoxDecoration(
+                                                    color: Colors.green,
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          
+                          AnimatedSize(
+                            duration: const Duration(milliseconds: 280),
+                            curve: Curves.easeOutCubic,
+                            alignment: Alignment.topCenter,
+                            child: _selectedTab == 0
+                                ? Padding(
+                                    padding: const EdgeInsets.only(top: 14),
+                                    child: SizedBox(
+                                      height: 40,
+                                      child: ListView(
+                                        scrollDirection: Axis.horizontal,
+                                        physics: const BouncingScrollPhysics(),
+                                        clipBehavior: Clip.none,
+                                        children: [
+                                          _FilterChip(
+                                            label: "All",
+                                            dayId: null,
+                                            selectedFilterNotifier: _selectedFilterNotifier,
+                                            isDark: isDark,
+                                            useMaterialYou: useMaterialYou,
+                                            primaryColor: primaryColor,
+                                            invertedColor: invertedColor,
+                                            unselectedBg: unselectedChipBg,
+                                            borderColor: chipBorderColor,
+                                          ),
+                                          ...widget.appState.days.map((d) => _FilterChip(
+                                            label: d.name,
+                                            dayId: d.id,
+                                            selectedFilterNotifier: _selectedFilterNotifier,
+                                            isDark: isDark,
+                                            useMaterialYou: useMaterialYou,
+                                            primaryColor: primaryColor,
+                                            invertedColor: invertedColor,
+                                            unselectedBg: unselectedChipBg,
+                                            borderColor: chipBorderColor,
+                                          )),
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                                : const SizedBox(width: double.infinity),
+                          ),
                         ],
                       ),
                     ),
@@ -677,7 +734,7 @@ class _ProgressPageState extends State<ProgressPage> {
 
     return ListView(
       physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.only(top: topPadding, bottom: 40, left: 20, right: 20),
+      padding: EdgeInsets.only(top: topPadding, bottom: widget.showBackButton ? 40 : 120, left: 20, right: 20),
       children: [
         // Stats 2x2 Grid
         Row(
@@ -933,6 +990,26 @@ class _ProgressPageState extends State<ProgressPage> {
         ],
       ),
     );
+  }
+}
+
+class _KeepAliveProgressTab extends StatefulWidget {
+  final Widget child;
+  const _KeepAliveProgressTab({required this.child});
+
+  @override
+  State<_KeepAliveProgressTab> createState() => _KeepAliveProgressTabState();
+}
+
+class _KeepAliveProgressTabState extends State<_KeepAliveProgressTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return RepaintBoundary(child: widget.child);
   }
 }
 

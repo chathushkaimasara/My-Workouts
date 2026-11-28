@@ -8,8 +8,13 @@ import '../widgets/bouncing_widget.dart';
 
 class MeasurementsPage extends StatefulWidget {
   final WorkoutState appState;
+  final bool showBackButton;
 
-  const MeasurementsPage({super.key, required this.appState});
+  const MeasurementsPage({
+    super.key,
+    required this.appState,
+    this.showBackButton = true,
+  });
 
   @override
   State<MeasurementsPage> createState() => _MeasurementsPageState();
@@ -61,33 +66,40 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                   ),
                   const SizedBox(height: 20),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Text('Unit: ', style: TextStyle(color: hintColor, fontSize: 14)),
-                      const SizedBox(width: 10),
-                      ...<String>['cm', 'in', 'kg', 'lbs', '%'].map((unit) {
-                        bool isSel = selectedUnit == unit;
-                        return GestureDetector(
-                          onTap: () => setDialogState(() => selectedUnit = unit),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            margin: const EdgeInsets.only(right: 8),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: isSel 
-                                ? (useMaterialYou ? scheme.primary : textColor) 
-                                : Colors.transparent,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: isSel ? Colors.transparent : underlineColor),
-                            ),
-                            child: Text(unit, style: TextStyle(
-                              color: isSel 
-                                ? (useMaterialYou ? scheme.onPrimary : (isDark ? Colors.black : Colors.white)) 
-                                : textColor,
-                              fontSize: 13, fontWeight: FontWeight.w600,
-                            )),
-                          ),
-                        );
-                      }),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: <String>['cm', 'in', 'kg', 'lbs', '%'].map((unit) {
+                            bool isSel = selectedUnit == unit;
+                            return GestureDetector(
+                              onTap: () => setDialogState(() => selectedUnit = unit),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 220),
+                                curve: Curves.easeOutCubic,
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: isSel 
+                                    ? (useMaterialYou ? scheme.primary : textColor) 
+                                    : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: isSel ? Colors.transparent : underlineColor),
+                                ),
+                                child: Text(unit, style: TextStyle(
+                                  color: isSel 
+                                    ? (useMaterialYou ? scheme.onPrimary : (isDark ? Colors.black : Colors.white)) 
+                                    : textColor,
+                                  fontSize: 13, fontWeight: FontWeight.w600,
+                                )),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -202,23 +214,26 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
         final Color dialogBg = isPremiumBlack ? (isDark ? const Color(0xFF121212) : Colors.white) : scheme.surfaceContainerHigh;
         final Color subTextColor = isPremiumBlack ? (isDark ? Colors.grey : Colors.grey.shade600) : scheme.onSurfaceVariant;
 
-        final double topPadding = MediaQuery.of(context).padding.top + 100.0;
+        final double topPadding = MediaQuery.of(context).padding.top + 108.0;
         final categories = widget.appState.measurementCategories;
         
         final List<String> monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
         return Scaffold(
           backgroundColor: bgColor,
-          floatingActionButton: BouncingWidget(
-            onTap: () => _showAddCategoryDialog(context, isDark, useMaterialYou, scheme, dialogBg, textColor),
-            child: Container(
-              width: 60, height: 60,
-              decoration: BoxDecoration(
-                color: primaryColor,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 5))],
+          floatingActionButton: Padding(
+            padding: EdgeInsets.only(bottom: widget.showBackButton ? 0 : 74),
+            child: BouncingWidget(
+              onTap: () => _showAddCategoryDialog(context, isDark, useMaterialYou, scheme, dialogBg, textColor),
+              child: Container(
+                width: 60, height: 60,
+                decoration: BoxDecoration(
+                  color: primaryColor,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 5))],
+                ),
+                child: Icon(Icons.add, color: invertedColor, size: 30),
               ),
-              child: Icon(Icons.add, color: invertedColor, size: 30),
             ),
           ),
           body: Stack(
@@ -243,7 +258,7 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                     )
                   : ListView.builder(
                       physics: const BouncingScrollPhysics(),
-                      padding: EdgeInsets.only(top: topPadding, bottom: 100, left: 20, right: 20),
+                      padding: EdgeInsets.only(top: topPadding, bottom: widget.showBackButton ? 100 : 180, left: 20, right: 20),
                       itemCount: categories.length,
                       itemBuilder: (context, index) {
                         final category = categories[index];
@@ -456,22 +471,40 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                     child: Container(
                       color: frostedBg,
                       padding: EdgeInsets.only(
-                        top: MediaQuery.of(context).padding.top + 10,
-                        left: 20, right: 20, bottom: 15,
+                        top: MediaQuery.of(context).padding.top + 25,
+                        left: 20, right: 20, bottom: 18,
                       ),
-                      child: Row(
-                        children: [
-                          BouncingWidget(
-                            onTap: () => Navigator.pop(context),
-                            child: CircleAvatar(
-                              radius: 20,
-                              backgroundColor: useMaterialYou ? scheme.surfaceContainerHigh : (isDark ? const Color(0xFF1C1C1E) : Colors.white),
-                              child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18),
+                      child: SizedBox(
+                        height: 44,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            if (widget.showBackButton) ...[
+                              BouncingWidget(
+                                onTap: () => Navigator.pop(context),
+                                child: CircleAvatar(
+                                  radius: 20,
+                                  backgroundColor: useMaterialYou ? scheme.surfaceContainerHigh : (isDark ? const Color(0xFF1C1C1E) : Colors.white),
+                                  child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18),
+                                ),
+                              ),
+                              const SizedBox(width: 15),
+                            ],
+                            Expanded(
+                              child: Text(
+                                'Body Measurements',
+                                style: TextStyle(
+                                  color: textColor,
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                  height: 1.0,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 15),
-                          Text('Body Measurements', style: TextStyle(color: textColor, fontSize: 26, fontWeight: FontWeight.bold)),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
