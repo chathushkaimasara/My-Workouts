@@ -30,6 +30,24 @@ const List<AppThemePreset> appThemePresets = [
   AppThemePreset(id: 'custom_color', name: 'Custom Theme', colors: [Colors.transparent]), 
 ];
 
+class LiveIndicatorPreset {
+  final int colorValue; // 0 = Match Theme Default
+  final String name;
+  const LiveIndicatorPreset(this.colorValue, this.name);
+}
+
+const List<LiveIndicatorPreset> liveIndicatorPresets = [
+  LiveIndicatorPreset(0, 'Match Theme'),
+  LiveIndicatorPreset(0xFF22C55E, 'Classic Green'),
+  LiveIndicatorPreset(0xFFB6F542, 'Neon Green'),
+  LiveIndicatorPreset(0xFFEF4444, 'Live Red'),
+  LiveIndicatorPreset(0xFF007AFF, 'Electric Blue'),
+  LiveIndicatorPreset(0xFF00E5FF, 'Cyan Pulse'),
+  LiveIndicatorPreset(0xFFFF9500, 'Amber Glow'),
+  LiveIndicatorPreset(0xFFAF52DE, 'Violet'),
+  LiveIndicatorPreset(0xFFFF2D55, 'Hot Pink'),
+];
+
 class WorkoutState extends ChangeNotifier {
   List<WorkoutDay> days = [];
   bool isDarkMode = true; 
@@ -69,6 +87,80 @@ class WorkoutState extends ChangeNotifier {
   Map<String, List<MeasurementRecord>> measurementHistory = {};
   int measurementReminderDays = 7;
   DateTime? lastMeasurementDate;
+  int measurementRevision = 0;
+
+  // ─── RUNNING TRACKER & BODY CALORIE PROFILE ───
+  List<RunSession> runHistory = [];
+  bool runUseMiles = false;
+  bool runMapEnabled = false;
+  bool runMapConsentAccepted = false;
+  bool runLocationEnabled = false;
+  String runMapProvider = 'osm_standard'; // 'osm_standard' | 'osm_hot' | 'opentopomap' | 'carto'
+  String runCartoApiKey = '';
+  String runMapColorId = 'auto'; // 'auto' | 'midnight' | 'ocean' | 'emerald' | 'crimson' | 'amber' | 'natural' | 'custom'
+  int runMapCustomColorValue = 0xFF0A4DA2;
+  double runTargetDistanceKm = 0.0;
+
+  // Body metrics used for accurate GPS run calorie estimation
+  double? profileWeightKg;
+  double? profileHeightCm;
+  int? profileAge;
+  String profileSex = 'unspecified'; // 'male' | 'female' | 'unspecified'
+
+  double get effectiveWeightKg {
+    if (profileWeightKg != null && profileWeightKg! >= 25.0) {
+      return profileWeightKg!;
+    }
+    for (final cat in measurementCategories) {
+      final lower = cat.name.toLowerCase();
+      if (lower.contains('weight') || lower == 'bw') {
+        final hist = measurementHistory[cat.name];
+        if (hist != null && hist.isNotEmpty) {
+          final double val = hist.last.value;
+          if (val > 20.0) {
+            return cat.unit.toLowerCase() == 'lbs' ? val * 0.453592 : val;
+          }
+        }
+      }
+    }
+    return 70.0;
+  }
+
+  double get effectiveHeightCm =>
+      (profileHeightCm != null && profileHeightCm! >= 100.0) ? profileHeightCm! : 170.0;
+
+  int get effectiveAge => (profileAge != null && profileAge! >= 10) ? profileAge! : 28;
+
+  bool get hasCalorieProfile =>
+      profileWeightKg != null && profileHeightCm != null;
+
+  // ─── LIVE INDICATOR COLOR ───
+  int _liveIndicatorColorValue = 0; // 0 = Match active theme color
+  int get liveIndicatorColorValue => _liveIndicatorColorValue;
+
+  String get liveIndicatorColorName {
+    if (_liveIndicatorColorValue == 0) return 'Match Theme';
+    for (final p in liveIndicatorPresets) {
+      if (p.colorValue == _liveIndicatorColorValue) return p.name;
+    }
+    return 'Custom';
+  }
+
+  Color resolveLiveIndicatorColor(BuildContext context) {
+    if (_liveIndicatorColorValue != 0) {
+      return Color(_liveIndicatorColorValue);
+    }
+    final bool isPremiumBlack = !_useMaterialYou && _themePresetId == 'default_black';
+    if (isPremiumBlack) {
+      return isDarkMode ? Colors.white : Colors.black;
+    }
+    return Theme.of(context).colorScheme.primary;
+  }
+
+  void setLiveIndicatorColor(int colorValue) {
+    _liveIndicatorColorValue = colorValue;
+    _saveData();
+  }
 
   WorkoutState() {
     loadData();
@@ -298,46 +390,244 @@ class WorkoutState extends ChangeNotifier {
 
   // ─── BODY MEASUREMENTS ───
 
+  static const List<String> allMeasurementUnits = ['cm', 'in', 'mm', 'kg', 'lbs', '%'];
+
+  /// Returns the linear conversion multiplier when [fromUnit] and [toUnit] belong
+  /// to the same physical dimension (length or mass); returns null otherwise.
+  static double? measurementConversionFactor(String fromUnit, String toUnit) {
+    final String from = fromUnit.trim().toLowerCase();
+    final String to = toUnit.trim().toLowerCase();
+    if (from == to) return 1.0;
+
+    // Length factors relative to centimeters (cm = 1.0)
+    const Map<String, double> lengthToCm = {
+      'cm': 1.0,
+      'mm': 0.1,
+      'in': 2.54,
+    };
+    if (lengthToCm.containsKey(from) && lengthToCm.containsKey(to)) {
+      return lengthToCm[from]! / lengthToCm[to]!;
+    }
+
+    // Mass factors relative to kilograms (kg = 1.0)
+    const Map<String, double> massToKg = {
+      'kg': 1.0,
+      'lbs': 0.45359237,
+    };
+    if (massToKg.containsKey(from) && massToKg.containsKey(to)) {
+      return massToKg[from]! / massToKg[to]!;
+    }
+    return null;
+  }
+
+  /// Formats a numeric measurement cleanly without long floating-point tails.
+  static String formatMeasurementValue(double value) {
+    final double rounded = (value * 10.0).round() / 10.0;
+    if ((rounded - rounded.roundToDouble()).abs() < 0.001) {
+      return rounded.round().toString();
+    }
+    return rounded.toStringAsFixed(1);
+  }
+
   void addMeasurementCategory(String name, {String unit = 'cm'}) {
     if (!measurementCategories.any((c) => c.name.toLowerCase() == name.toLowerCase())) {
       measurementCategories.add(MeasurementCategory(name: name, unit: unit));
       measurementHistory[name] = [];
+      measurementRevision++;
       _saveData();
     }
+  }
+
+  void updateMeasurementCategoryUnit(
+    String categoryName,
+    String newUnit, {
+    bool convertValues = true,
+  }) {
+    final int idx = measurementCategories.indexWhere(
+      (c) => c.name.toLowerCase() == categoryName.toLowerCase(),
+    );
+    if (idx < 0) return;
+    final MeasurementCategory current = measurementCategories[idx];
+    if (current.unit.toLowerCase() == newUnit.toLowerCase()) return;
+
+    final double? factor = convertValues
+        ? measurementConversionFactor(current.unit, newUnit)
+        : null;
+
+    measurementCategories[idx] = MeasurementCategory(name: current.name, unit: newUnit);
+    if (factor != null) {
+      final List<MeasurementRecord>? existing = measurementHistory[current.name];
+      if (existing != null && existing.isNotEmpty) {
+        measurementHistory[current.name] = existing.map((rec) {
+          final double converted = (rec.value * factor * 100.0).round() / 100.0;
+          return MeasurementRecord(date: rec.date, value: converted);
+        }).toList();
+      }
+    }
+    measurementRevision++;
+    _saveData();
   }
 
   void deleteMeasurementCategory(String name) {
     measurementCategories.removeWhere((c) => c.name == name);
     measurementHistory.remove(name);
+    measurementRevision++;
     _saveData();
   }
 
-  void addMeasurementRecord(String categoryName, double value) {
-    if (!measurementHistory.containsKey(categoryName)) {
-      measurementHistory[categoryName] = [];
+  void addMeasurementRecord(String categoryName, double value, {String? inputUnit}) {
+    final int catIdx = measurementCategories.indexWhere(
+      (c) => c.name.toLowerCase() == categoryName.toLowerCase(),
+    );
+    final String resolvedName = catIdx >= 0 ? measurementCategories[catIdx].name : categoryName;
+    if (!measurementHistory.containsKey(resolvedName)) {
+      measurementHistory[resolvedName] = [];
     }
-    measurementHistory[categoryName]!.add(
-      MeasurementRecord(date: DateTime.now(), value: value),
+    double storeValue = value;
+    if (inputUnit != null && catIdx >= 0) {
+      final String targetUnit = measurementCategories[catIdx].unit;
+      final double? factor = measurementConversionFactor(inputUnit, targetUnit);
+      if (factor != null && factor != 1.0) {
+        storeValue = (value * factor * 100.0).round() / 100.0;
+      }
+    }
+    measurementHistory[resolvedName]!.add(
+      MeasurementRecord(date: DateTime.now(), value: storeValue),
     );
     lastMeasurementDate = DateTime.now();
+    measurementRevision++;
     _saveData();
   }
 
   void deleteMeasurementRecord(String categoryName, MeasurementRecord record) {
     if (measurementHistory.containsKey(categoryName)) {
       measurementHistory[categoryName]!.remove(record);
+      measurementRevision++;
       _saveData();
     }
   }
 
   void setMeasurementReminderDays(int days) {
     measurementReminderDays = days;
+    measurementRevision++;
     _saveData();
   }
 
   bool get shouldRemindMeasurement {
     if (lastMeasurementDate == null) return measurementCategories.isNotEmpty;
     return DateTime.now().difference(lastMeasurementDate!).inDays >= measurementReminderDays;
+  }
+
+  // ─── RUNNING TRACKER ───
+
+  void addRunSession(RunSession session) {
+    if (runHistory.any((r) => r.id == session.id)) return;
+    runHistory.add(session);
+    _saveData();
+  }
+
+  void deleteRunSession(RunSession session) {
+    runHistory.removeWhere((r) => r.id == session.id);
+    _saveData();
+  }
+
+  void setRunUseMiles(bool value) {
+    if (runUseMiles == value) return;
+    runUseMiles = value;
+    _saveData();
+  }
+
+  void setRunMapConsent(bool accepted, {bool enableMap = true}) {
+    runMapConsentAccepted = accepted;
+    runMapEnabled = accepted && enableMap;
+    _saveData();
+  }
+
+  void setRunMapEnabled(bool enabled) {
+    if (runMapEnabled == enabled) return;
+    runMapEnabled = enabled;
+    _saveData();
+  }
+
+  void setRunLocationEnabled(bool enabled) {
+    if (runLocationEnabled == enabled) return;
+    runLocationEnabled = enabled;
+    _saveData();
+  }
+
+  void setRunMapProvider(String provider) {
+    if (runMapProvider == provider) return;
+    runMapProvider = provider;
+    _saveData();
+  }
+
+  void setRunCartoApiKey(String apiKey) {
+    final trimmed = apiKey.trim();
+    if (runCartoApiKey == trimmed) return;
+    runCartoApiKey = trimmed;
+    _saveData();
+  }
+
+  void setRunMapColor(String colorId, {int? customColorValue}) {
+    runMapColorId = colorId;
+    if (customColorValue != null) {
+      runMapCustomColorValue = customColorValue;
+    }
+    _saveData();
+  }
+
+  void setRunTargetDistanceKm(double distanceKm) {
+    final clamped = distanceKm.clamp(0.0, 200.0);
+    if ((runTargetDistanceKm - clamped).abs() < 0.001) return;
+    runTargetDistanceKm = clamped;
+    _saveData();
+  }
+
+  void setBodyProfile({
+    double? weightKg,
+    double? heightCm,
+    int? age,
+    String? sex,
+  }) {
+    if (weightKg != null) {
+      profileWeightKg = weightKg > 0 ? weightKg.clamp(25.0, 250.0) : null;
+    }
+    if (heightCm != null) {
+      profileHeightCm = heightCm > 0 ? heightCm.clamp(100.0, 250.0) : null;
+    }
+    if (age != null) {
+      profileAge = age > 0 ? age.clamp(10, 100) : null;
+    }
+    if (sex != null) {
+      profileSex = sex;
+    }
+    _saveData();
+  }
+
+  double getWeeklyRunDistanceMeters() {
+    final weekAgo = DateTime.now().subtract(const Duration(days: 7));
+    return runHistory
+        .where((r) => r.startTime.isAfter(weekAgo))
+        .fold(0.0, (sum, r) => sum + r.distanceMeters);
+  }
+
+  double getMonthlyRunDistanceMeters() {
+    final now = DateTime.now();
+    return runHistory
+        .where((r) => r.startTime.year == now.year && r.startTime.month == now.month)
+        .fold(0.0, (sum, r) => sum + r.distanceMeters);
+  }
+
+  double getTotalRunDistanceMeters() {
+    return runHistory.fold(0.0, (sum, r) => sum + r.distanceMeters);
+  }
+
+  double getAverageRunPaceSecPerKm() {
+    final gpsRuns = runHistory.where((r) => r.distanceKm >= 0.05 && r.durationSeconds > 0).toList();
+    if (gpsRuns.isEmpty) return 0.0;
+    final totalDistKm = gpsRuns.fold(0.0, (sum, r) => sum + r.distanceKm);
+    final totalSec = gpsRuns.fold(0, (sum, r) => sum + r.durationSeconds);
+    return totalDistKm > 0 ? totalSec / totalDistKm : 0.0;
   }
 
   // ─── EXPORT/IMPORT ───
@@ -353,6 +643,7 @@ class WorkoutState extends ChangeNotifier {
         'themePresetId': _themePresetId, 
         'customThemeColor': _customThemeColor.toARGB32(),
         'customColorHistory': _customColorHistory,
+        'liveIndicatorColorValue': _liveIndicatorColorValue,
         'exerciseProgress': exerciseProgress.map((k, v) => MapEntry(k, v.map((e) => e.toJson()).toList())), 
         'showCalendar': showCalendar,
         'showTimer': showTimer,
@@ -364,6 +655,19 @@ class WorkoutState extends ChangeNotifier {
         'measurementHistory': measurementHistory.map((k, v) => MapEntry(k, v.map((r) => r.toJson()).toList())),
         'measurementReminderDays': measurementReminderDays,
         'lastMeasurementDate': lastMeasurementDate?.toIso8601String(),
+        'runHistory': runHistory.map((r) => r.toJson()).toList(),
+        'runUseMiles': runUseMiles,
+        'runMapConsentAccepted': runMapConsentAccepted,
+        'runMapEnabled': runMapEnabled,
+        'runMapProvider': runMapProvider,
+        'runMapColorId': runMapColorId,
+        'runMapCustomColorValue': runMapCustomColorValue,
+        'runTargetDistanceKm': runTargetDistanceKm,
+        if (profileWeightKg != null) 'profileWeightKg': profileWeightKg,
+        if (profileHeightCm != null) 'profileHeightCm': profileHeightCm,
+        if (profileAge != null) 'profileAge': profileAge,
+        'profileSex': profileSex,
+        if (runCartoApiKey.isNotEmpty) 'runCartoApiKey': runCartoApiKey,
       };
 
       if (profileImagePath != null && File(profileImagePath!).existsSync()) {
@@ -447,6 +751,10 @@ class WorkoutState extends ChangeNotifier {
           _customColorHistory = List<int>.from(backup['customColorHistory']);
         }
 
+        if (backup['liveIndicatorColorValue'] != null) {
+          _liveIndicatorColorValue = backup['liveIndicatorColorValue'] as int;
+        }
+
         if (backup['exerciseProgress'] != null) {
           Map<String, dynamic> epMap = backup['exerciseProgress'];
           exerciseProgress = epMap.map((k, v) => MapEntry(k, (v as List).map((e) => WeightRecord.fromJson(e)).toList()));
@@ -470,6 +778,50 @@ class WorkoutState extends ChangeNotifier {
         }
         if (backup['lastMeasurementDate'] != null) {
           lastMeasurementDate = DateTime.parse(backup['lastMeasurementDate']);
+        }
+        measurementRevision++;
+
+        // Import running history & settings
+        if (backup['runHistory'] != null) {
+          runHistory = (backup['runHistory'] as List)
+              .map((r) => RunSession.fromJson(Map<String, dynamic>.from(r as Map)))
+              .toList();
+        }
+        if (backup['runUseMiles'] != null) {
+          runUseMiles = backup['runUseMiles'] as bool;
+        }
+        if (backup['runMapConsentAccepted'] != null) {
+          runMapConsentAccepted = backup['runMapConsentAccepted'] as bool;
+        }
+        if (backup['runMapEnabled'] != null) {
+          runMapEnabled = backup['runMapEnabled'] as bool;
+        }
+        if (backup['runMapProvider'] != null) {
+          runMapProvider = backup['runMapProvider'].toString();
+        }
+        if (backup['runCartoApiKey'] != null) {
+          runCartoApiKey = backup['runCartoApiKey'].toString();
+        }
+        if (backup['runMapColorId'] != null) {
+          runMapColorId = backup['runMapColorId'].toString();
+        }
+        if (backup['runMapCustomColorValue'] != null) {
+          runMapCustomColorValue = backup['runMapCustomColorValue'] as int;
+        }
+        if (backup['runTargetDistanceKm'] != null) {
+          runTargetDistanceKm = (backup['runTargetDistanceKm'] as num).toDouble();
+        }
+        if (backup['profileWeightKg'] != null) {
+          profileWeightKg = (backup['profileWeightKg'] as num).toDouble();
+        }
+        if (backup['profileHeightCm'] != null) {
+          profileHeightCm = (backup['profileHeightCm'] as num).toDouble();
+        }
+        if (backup['profileAge'] != null) {
+          profileAge = (backup['profileAge'] as num).toInt();
+        }
+        if (backup['profileSex'] != null) {
+          profileSex = backup['profileSex'].toString();
         }
 
         if (backup['profileImageBase64'] != null) {
@@ -659,6 +1011,7 @@ class WorkoutState extends ChangeNotifier {
     await prefs.setString('theme_preset', _themePresetId);
     await prefs.setInt('custom_theme_color', _customThemeColor.toARGB32());
     await prefs.setString('custom_color_history', jsonEncode(_customColorHistory)); 
+    await prefs.setInt('live_indicator_color', _liveIndicatorColorValue);
     
     await prefs.setBool('show_calendar', showCalendar);
     await prefs.setBool('show_timer', showTimer);
@@ -693,6 +1046,35 @@ class WorkoutState extends ChangeNotifier {
       await prefs.setString('last_measurement_date', lastMeasurementDate!.toIso8601String());
     }
 
+    // Save running tracker history & preferences
+    await prefs.setString('run_history', jsonEncode(runHistory.map((r) => r.toJson()).toList()));
+    await prefs.setBool('run_use_miles', runUseMiles);
+    await prefs.setBool('run_map_enabled', runMapEnabled);
+    await prefs.setBool('run_map_consent', runMapConsentAccepted);
+    await prefs.setBool('run_location_enabled', runLocationEnabled);
+    await prefs.setString('run_map_provider', runMapProvider);
+    await prefs.setString('run_carto_api_key', runCartoApiKey);
+    await prefs.setString('run_map_color_id', runMapColorId);
+    await prefs.setInt('run_map_custom_color', runMapCustomColorValue);
+    await prefs.setDouble('run_target_distance_km', runTargetDistanceKm);
+
+    if (profileWeightKg != null) {
+      await prefs.setDouble('profile_weight_kg', profileWeightKg!);
+    } else {
+      await prefs.remove('profile_weight_kg');
+    }
+    if (profileHeightCm != null) {
+      await prefs.setDouble('profile_height_cm', profileHeightCm!);
+    } else {
+      await prefs.remove('profile_height_cm');
+    }
+    if (profileAge != null) {
+      await prefs.setInt('profile_age', profileAge!);
+    } else {
+      await prefs.remove('profile_age');
+    }
+    await prefs.setString('profile_sex', profileSex);
+
     // Update Android home screen widgets with latest data
     HomeWidgetService.updateAllWidgets(this);
   }
@@ -722,6 +1104,7 @@ class WorkoutState extends ChangeNotifier {
     if (historyJson != null) {
       _customColorHistory = List<int>.from(jsonDecode(historyJson));
     }
+    _liveIndicatorColorValue = prefs.getInt('live_indicator_color') ?? 0;
 
     List<String>? jsonList = prefs.getStringList('workout_days');
     if (jsonList != null && jsonList.isNotEmpty) {
@@ -764,6 +1147,29 @@ class WorkoutState extends ChangeNotifier {
     if (lastMeasDate != null) {
       lastMeasurementDate = DateTime.parse(lastMeasDate);
     }
+    measurementRevision++;
+
+    // Load running tracker history & preferences
+    String? runJson = prefs.getString('run_history');
+    if (runJson != null) {
+      List<dynamic> decoded = jsonDecode(runJson);
+      runHistory = decoded
+          .map((r) => RunSession.fromJson(Map<String, dynamic>.from(r as Map)))
+          .toList();
+    }
+    runUseMiles = prefs.getBool('run_use_miles') ?? false;
+    runMapEnabled = prefs.getBool('run_map_enabled') ?? false;
+    runMapConsentAccepted = prefs.getBool('run_map_consent') ?? false;
+    runLocationEnabled = prefs.getBool('run_location_enabled') ?? false;
+    runMapProvider = prefs.getString('run_map_provider') ?? 'osm_standard';
+    runCartoApiKey = prefs.getString('run_carto_api_key') ?? '';
+    runMapColorId = prefs.getString('run_map_color_id') ?? 'auto';
+    runMapCustomColorValue = prefs.getInt('run_map_custom_color') ?? 0xFF0A4DA2;
+    runTargetDistanceKm = prefs.getDouble('run_target_distance_km') ?? 0.0;
+    profileWeightKg = prefs.getDouble('profile_weight_kg');
+    profileHeightCm = prefs.getDouble('profile_height_cm');
+    profileAge = prefs.getInt('profile_age');
+    profileSex = prefs.getString('profile_sex') ?? 'unspecified';
 
     notifyListeners();
 

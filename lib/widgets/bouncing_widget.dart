@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 class BouncingWidget extends StatefulWidget {
@@ -18,9 +19,12 @@ class BouncingWidget extends StatefulWidget {
   State<BouncingWidget> createState() => _BouncingWidgetState();
 }
 
-class _BouncingWidgetState extends State<BouncingWidget> with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _scaleAnimation;
+class _BouncingWidgetState extends State<BouncingWidget>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final CurvedAnimation _curvedAnimation;
+  late final Animation<double> _scaleAnimation;
+  Timer? _tapTimer;
   bool _isTapped = false;
 
   @override
@@ -28,23 +32,21 @@ class _BouncingWidgetState extends State<BouncingWidget> with SingleTickerProvid
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 100), 
-      reverseDuration: const Duration(milliseconds: 300), 
+      duration: const Duration(milliseconds: 85),
+      reverseDuration: const Duration(milliseconds: 240),
     );
-    
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.80).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeOut,
-        reverseCurve: Curves.easeOutBack, 
-      ),
+    _curvedAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOut,
+      reverseCurve: Curves.easeOutBack,
     );
-    
-    _controller.addListener(() => setState(() {}));
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.86).animate(_curvedAnimation);
   }
 
   @override
   void dispose() {
+    _tapTimer?.cancel();
+    _curvedAnimation.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -58,12 +60,11 @@ class _BouncingWidgetState extends State<BouncingWidget> with SingleTickerProvid
     _controller.reverse();
     if (!_isTapped) {
       _isTapped = true;
-      // THE FIX: This tiny delay gives the engine time to actually draw 
-      // the bounce on screen before a dialog or new page steals the focus.
-      Future.delayed(const Duration(milliseconds: 150), () {
+      _tapTimer?.cancel();
+      _tapTimer = Timer(const Duration(milliseconds: 80), () {
         if (mounted) {
-          widget.onTap?.call();
           _isTapped = false;
+          widget.onTap?.call();
         }
       });
     }
@@ -81,8 +82,8 @@ class _BouncingWidgetState extends State<BouncingWidget> with SingleTickerProvid
       onTapCancel: _tapCancel,
       onLongPress: widget.onLongPress,
       behavior: HitTestBehavior.opaque,
-      child: Transform.scale(
-        scale: _scaleAnimation.value,
+      child: ScaleTransition(
+        scale: _scaleAnimation,
         child: widget.child,
       ),
     );

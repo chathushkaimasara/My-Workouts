@@ -9,9 +9,11 @@ import 'package:image_cropper/image_cropper.dart';
 import 'package:shared_preferences/shared_preferences.dart'; 
 import '../state/workout_state.dart';
 import '../models/workout_models.dart';
+import '../widgets/anchored_popup.dart';
 import '../widgets/bouncing_widget.dart';
+import '../widgets/live_pulse_dot.dart';
+import '../widgets/profile_avatar_button.dart';
 import 'workout_page.dart';
-import 'settings_page.dart';
 
 class HomePage extends StatefulWidget {
   final WorkoutState appState;
@@ -92,8 +94,15 @@ class _HomePageState extends State<HomePage> {
                 useMaterialYou: useMaterialYou,
                 textColor: textColor,
                 onRename: () {
+                  final Size size = MediaQuery.sizeOf(context);
+                  final Alignment align = size.width > 0 && size.height > 0
+                      ? Alignment(
+                          ((_menuPosition.dx / size.width) * 2.0 - 1.0).clamp(-1.0, 1.0),
+                          ((_menuPosition.dy / size.height) * 2.0 - 1.0).clamp(-1.0, 1.0),
+                        )
+                      : Alignment.center;
                   _closeMenu();
-                  _showRenameDialog(context, d, isDark, dialogBg, textColor);
+                  _showRenameDialog(context, d, isDark, dialogBg, textColor, alignment: align);
                 },
                 onAddPicture: () {
                   _closeMenu();
@@ -166,45 +175,54 @@ class _HomePageState extends State<HomePage> {
     widget.appState.updateDayImage(day.id, null);
   }
 
-  void _showAddDayDialog(BuildContext context, bool isDark, Color dialogBg, Color textColor) {
+  void _showAddDayDialog(
+    BuildContext context,
+    bool isDark,
+    Color dialogBg,
+    Color textColor, {
+    BuildContext? anchorContext,
+  }) {
     TextEditingController nameController = TextEditingController();
     
-    showGeneralDialog(
+    showAnchoredGeneralDialog(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.7),
-      barrierDismissible: true,
-      barrierLabel: "Dismiss",
-      transitionDuration: const Duration(milliseconds: 350),
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
-        return Transform.scale(
-          scale: CurvedAnimation(parent: animation, curve: Curves.easeOutBack).value,
-          child: FadeTransition(opacity: animation, child: child),
-        );
-      },
-      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+      anchorContext: anchorContext,
+      builder: (dialogContext) {
         return AlertDialog(
           backgroundColor: dialogBg, 
           surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text('New Workout Day', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-          content: _buildThemedTextField(controller: nameController, hint: 'e.g., Pull Day, Leg Day', textColor: textColor, isDark: isDark),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: PopupStaggerItem(
+            index: 0,
+            child: Text('New Workout Day', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+          ),
+          content: PopupStaggerItem(
+            index: 1,
+            child: _buildThemedTextField(controller: nameController, hint: 'e.g., Pull Day, Leg Day', textColor: textColor, isDark: isDark),
+          ),
           actions: [
-            TextButton(
-              onPressed: () {
+            BouncingWidget(
+              onTap: () {
                 FocusManager.instance.primaryFocus?.unfocus();
                 Navigator.pop(dialogContext);
               },
-              child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text('Cancel', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w600)),
+              ),
             ),
-            TextButton(
-              onPressed: () {
+            BouncingWidget(
+              onTap: () {
                 FocusManager.instance.primaryFocus?.unfocus();
                 if (nameController.text.trim().isNotEmpty) {
                   widget.appState.addDay(nameController.text.trim());
                 }
                 Navigator.pop(dialogContext);
               },
-              child: Text('Create', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text('Create', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+              ),
             ),
           ],
         );
@@ -216,44 +234,54 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  void _showRenameDialog(BuildContext context, WorkoutDay day, bool isDark, Color dialogBg, Color textColor) {
+  void _showRenameDialog(
+    BuildContext context,
+    WorkoutDay day,
+    bool isDark,
+    Color dialogBg,
+    Color textColor, {
+    Alignment? alignment,
+  }) {
     TextEditingController nameController = TextEditingController(text: day.name);
-    showGeneralDialog(
+    showAnchoredGeneralDialog(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.7),
-      barrierDismissible: true,
-      barrierLabel: "Dismiss",
-      transitionDuration: const Duration(milliseconds: 350),
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
-        return Transform.scale(
-          scale: CurvedAnimation(parent: animation, curve: Curves.easeOutBack).value,
-          child: FadeTransition(opacity: animation, child: child),
-        );
-      },
-      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+      alignment: alignment,
+      builder: (dialogContext) {
         return AlertDialog(
           backgroundColor: dialogBg, 
           surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text('Rename Day', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-          content: _buildThemedTextField(controller: nameController, hint: 'Day Name', textColor: textColor, isDark: isDark),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: PopupStaggerItem(
+            index: 0,
+            child: Text('Rename Day', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+          ),
+          content: PopupStaggerItem(
+            index: 1,
+            child: _buildThemedTextField(controller: nameController, hint: 'Day Name', textColor: textColor, isDark: isDark),
+          ),
           actions: [
-            TextButton(
-              onPressed: () {
+            BouncingWidget(
+              onTap: () {
                 FocusManager.instance.primaryFocus?.unfocus();
                 Navigator.pop(dialogContext);
               },
-              child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text('Cancel', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w600)),
+              ),
             ),
-            TextButton(
-              onPressed: () {
+            BouncingWidget(
+              onTap: () {
                 FocusManager.instance.primaryFocus?.unfocus();
                 if (nameController.text.trim().isNotEmpty) {
                   widget.appState.renameDay(day.id, nameController.text.trim());
                 }
                 Navigator.pop(dialogContext);
               },
-              child: Text('Save', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text('Save', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+              ),
             ),
           ],
         );
@@ -265,56 +293,65 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  void _showEditQuoteDialog(BuildContext context, Color dialogBg, Color textColor, Color schemePrimary) {
+  void _showEditQuoteDialog(
+    BuildContext context,
+    Color dialogBg,
+    Color textColor,
+    Color schemePrimary, {
+    BuildContext? anchorContext,
+  }) {
     TextEditingController quoteController = TextEditingController(text: widget.appState.customQuote);
-    showGeneralDialog(
+    showAnchoredGeneralDialog(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.7),
-      barrierDismissible: true,
-      barrierLabel: "Dismiss",
-      transitionDuration: const Duration(milliseconds: 350),
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
-        return Transform.scale(
-          scale: CurvedAnimation(parent: animation, curve: Curves.easeOutBack).value,
-          child: FadeTransition(opacity: animation, child: child),
-        );
-      },
-      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+      anchorContext: anchorContext,
+      builder: (dialogContext) {
         return AlertDialog(
           backgroundColor: dialogBg, 
           surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text('Motivational Quote', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-          content: TextField(
-            controller: quoteController,
-            style: TextStyle(color: textColor),
-            cursorColor: textColor, 
-            autofocus: true,
-            maxLines: null,
-            decoration: InputDecoration(
-              hintText: 'Enter your quote here...',
-              hintStyle: const TextStyle(color: Colors.grey),
-              enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.grey.shade600)),
-              focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: schemePrimary)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: PopupStaggerItem(
+            index: 0,
+            child: Text('Motivational Quote', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+          ),
+          content: PopupStaggerItem(
+            index: 1,
+            child: TextField(
+              controller: quoteController,
+              style: TextStyle(color: textColor),
+              cursorColor: textColor, 
+              autofocus: true,
+              maxLines: null,
+              decoration: InputDecoration(
+                hintText: 'Enter your quote here...',
+                hintStyle: const TextStyle(color: Colors.grey),
+                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.grey.shade600)),
+                focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: schemePrimary)),
+              ),
             ),
           ),
           actions: [
-            TextButton(
-              onPressed: () {
+            BouncingWidget(
+              onTap: () {
                 FocusManager.instance.primaryFocus?.unfocus();
                 Navigator.pop(dialogContext);
               },
-              child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text('Cancel', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w600)),
+              ),
             ),
-            TextButton(
-              onPressed: () {
+            BouncingWidget(
+              onTap: () {
                 FocusManager.instance.primaryFocus?.unfocus();
                 if (quoteController.text.trim().isNotEmpty) {
                   widget.appState.updateCustomQuote(quoteController.text.trim());
                 }
                 Navigator.pop(dialogContext);
               },
-              child: Text('Save', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text('Save', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+              ),
             ),
           ],
         );
@@ -341,23 +378,45 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildQuoteWidget(ColorScheme scheme, Color dialogBg, Color textColor) {
-    return BouncingWidget(
-      onTap: () => _showEditQuoteDialog(context, dialogBg, textColor, scheme.primary),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-        decoration: BoxDecoration(
-          color: scheme.primary.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: scheme.primary.withValues(alpha:0.3)),
-        ),
-        child: Text(
-          '"${widget.appState.customQuote}"',
-          style: TextStyle(color: scheme.primary, fontStyle: FontStyle.italic, fontWeight: FontWeight.bold, fontSize: 15),
-          textAlign: TextAlign.center,
-        ),
-      ),
+  Widget _buildQuoteWidget(ColorScheme scheme, Color dialogBg, Color textColor, bool isDark, bool isPremiumBlack) {
+    final Color quoteFill = isPremiumBlack
+        ? (isDark ? const Color(0xFF141414) : Colors.white)
+        : scheme.primary.withValues(alpha: 0.12);
+    final Color quoteText = isPremiumBlack ? textColor : scheme.primary;
+
+    return Builder(
+      builder: (quoteCtx) {
+        return BouncingWidget(
+          onTap: () => _showEditQuoteDialog(
+            context,
+            dialogBg,
+            textColor,
+            quoteText,
+            anchorContext: quoteCtx,
+          ),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+            decoration: BoxDecoration(
+              color: quoteFill,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: !isDark && isPremiumBlack
+                  ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]
+                  : [],
+            ),
+            child: Text(
+              '"${widget.appState.customQuote}"',
+              style: TextStyle(
+                color: quoteText,
+                fontStyle: FontStyle.italic,
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -369,10 +428,13 @@ class _HomePageState extends State<HomePage> {
     final activeSession = widget.appState.activeSession;
     final weeklyCount = widget.appState.getWeeklySessionCount();
     final avgDuration = widget.appState.getAverageSessionDuration();
+    final bool isPremiumBlack = !useMaterialYou && widget.appState.themePresetId == 'default_black';
 
-    final Color cardBg = useMaterialYou ? scheme.primaryContainer.withValues(alpha: 0.4) : primaryColor.withValues(alpha: 0.1);
-    final Color cardBorder = useMaterialYou ? scheme.primary.withValues(alpha: 0.3) : primaryColor.withValues(alpha: 0.2);
-    final Color accentColor = useMaterialYou ? scheme.primary : primaryColor;
+    final Color cardBg = !isPremiumBlack
+        ? scheme.primaryContainer.withValues(alpha: 0.4)
+        : (isDark ? const Color(0xFF141414) : Colors.white);
+    final Color accentColor = !isPremiumBlack ? scheme.primary : primaryColor;
+    final Color liveColor = widget.appState.resolveLiveIndicatorColor(context);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
@@ -390,7 +452,7 @@ class _HomePageState extends State<HomePage> {
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                     color: accentColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
                     '$weeklyCount this week${avgDuration > 0 ? ' • ${avgDuration.round()}m avg' : ''}',
@@ -408,64 +470,68 @@ class _HomePageState extends State<HomePage> {
 
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: BouncingWidget(
-                onTap: () {
-                  _closeMenu();
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => WorkoutPage(appState: widget.appState, dayId: day.id),
+              child: Builder(
+                builder: (dayTileCtx) {
+                  return BouncingWidget(
+                    onTap: () {
+                      _closeMenu();
+                      Navigator.push(
+                        context,
+                        buildAnchoredPageRoute(
+                          anchorContext: dayTileCtx,
+                          builder: (context) => WorkoutPage(appState: widget.appState, dayId: day.id),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: cardBg,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(day.name, style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.bold)),
+                              ),
+                              if (isActiveSession)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: liveColor.withValues(alpha: 0.18),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      LivePulseDot(color: liveColor, size: 6.5),
+                                      const SizedBox(width: 5),
+                                      Text('Live', style: TextStyle(color: liveColor, fontSize: 11, fontWeight: FontWeight.bold)),
+                                    ],
+                                  ),
+                                )
+                              else
+                                Text('$completed/$total', style: TextStyle(color: accentColor, fontSize: 14, fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: LinearProgressIndicator(
+                              value: progress,
+                              backgroundColor: accentColor.withValues(alpha: 0.1),
+                              valueColor: AlwaysStoppedAnimation(accentColor),
+                              minHeight: 4,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 },
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: cardBg,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: cardBorder),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(day.name, style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.bold)),
-                          ),
-                          if (isActiveSession)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: Colors.green.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(width: 6, height: 6, decoration: const BoxDecoration(color: Colors.green, shape: BoxShape.circle)),
-                                  const SizedBox(width: 4),
-                                  Text('Live', style: TextStyle(color: Colors.green.shade700, fontSize: 11, fontWeight: FontWeight.bold)),
-                                ],
-                              ),
-                            )
-                          else
-                            Text('$completed/$total', style: TextStyle(color: accentColor, fontSize: 14, fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: progress,
-                          backgroundColor: accentColor.withValues(alpha: 0.1),
-                          valueColor: AlwaysStoppedAnimation(accentColor),
-                          minHeight: 4,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ),
             );
           }),
@@ -494,7 +560,6 @@ class _HomePageState extends State<HomePage> {
         final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.6)) : scheme.surface.withValues(alpha: 0.6);
         final Color borderColor = isPremiumBlack ? (isDark ? Colors.white24 : Colors.black12) : scheme.outlineVariant;
 
-        bool hasProfileImage = widget.appState.profileImagePath != null && widget.appState.profileImagePath!.isNotEmpty;
         final days = widget.appState.days;
         
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -512,22 +577,28 @@ class _HomePageState extends State<HomePage> {
           
           floatingActionButton: Padding(
             padding: const EdgeInsets.only(bottom: 74),
-            child: BouncingWidget(
-              onTap: () => _showAddDayDialog(context, isDark, dialogBg, textColor),
-              child: Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: primaryColor,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: useMaterialYou ? scheme.outline.withValues(alpha: 0.2) : (isDark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.08)), 
-                    width: 0.5
+            child: Builder(
+              builder: (fabCtx) {
+                return BouncingWidget(
+                  onTap: () => _showAddDayDialog(
+                    context,
+                    isDark,
+                    dialogBg,
+                    textColor,
+                    anchorContext: fabCtx,
                   ),
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 5))],
-                ),
-                child: Icon(Icons.add, color: invertedColor, size: 30),
-              ),
+                  child: Container(
+                    width: 60,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      color: primaryColor,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 5))],
+                    ),
+                    child: Icon(Icons.add, color: invertedColor, size: 30),
+                  ),
+                );
+              },
             ),
           ),
           
@@ -590,24 +661,29 @@ class _HomePageState extends State<HomePage> {
                               key: ValueKey(day.id),
                               padding: const EdgeInsets.only(bottom: 20.0),
                               child: RepaintBoundary(
-                                child: _DayCard(
-                                  day: day,
-                                  index: index, 
-                                  selectedIdNotifier: _selectedDayIdNotifier, 
-                                  isDark: isDark,
-                                  useMaterialYou: useMaterialYou,
-                                  textColor: textColor,
-                                  onTap: () {
-                                    _closeMenu();
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) => WorkoutPage(appState: widget.appState, dayId: day.id),
-                                      ),
+                                child: Builder(
+                                  builder: (dayCardCtx) {
+                                    return _DayCard(
+                                      day: day,
+                                      index: index, 
+                                      selectedIdNotifier: _selectedDayIdNotifier, 
+                                      isDark: isDark,
+                                      useMaterialYou: useMaterialYou,
+                                      textColor: textColor,
+                                      onTap: () {
+                                        _closeMenu();
+                                        Navigator.push(
+                                          context,
+                                          buildAnchoredPageRoute(
+                                            anchorContext: dayCardCtx,
+                                            builder: (context) => WorkoutPage(appState: widget.appState, dayId: day.id),
+                                          ),
+                                        );
+                                      },
+                                      onOpenMenu: (pos) => _openMenu(day.id, pos),
+                                      onCloseMenu: _closeMenu,
                                     );
                                   },
-                                  onOpenMenu: (pos) => _openMenu(day.id, pos),
-                                  onCloseMenu: _closeMenu,
                                 ),
                               ),
                             );
@@ -656,48 +732,11 @@ class _HomePageState extends State<HomePage> {
                                   ),
                                 ),
                                 const SizedBox(width: 15),
-                                BouncingWidget(
-                                  onTap: () {
-                                    FocusManager.instance.primaryFocus?.unfocus();
-                                    Future.delayed(const Duration(milliseconds: 50), () {
-                                      if (!context.mounted) return;
-                                      Navigator.push(
-                                        context,
-                                        PageRouteBuilder(
-                                          transitionDuration: const Duration(milliseconds: 250),
-                                          reverseTransitionDuration: const Duration(milliseconds: 150),
-                                          pageBuilder: (context, animation, secondaryAnimation) => SettingsPage(appState: widget.appState),
-                                          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-                                            return ScaleTransition(
-                                              alignment: const Alignment(0.8, -0.8),
-                                              scale: CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeIn),
-                                              child: FadeTransition(opacity: animation, child: child),
-                                            );
-                                          },
-                                        ),
-                                      );
-                                    });
-                                  },
-                                  child: Container(
-                                    width: 44,
-                                    height: 44,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: borderColor, width: 0.5),
-                                      color: hasProfileImage ? null : Colors.transparent,
-                                    ),
-                                    child: hasProfileImage 
-                                      ? ClipOval(
-                                          child: Image.file(
-                                            File(widget.appState.profileImagePath!),
-                                            fit: BoxFit.cover,
-                                            cacheWidth: 100,
-                                            gaplessPlayback: true,
-                                          ),
-                                        )
-                                      : Icon(Icons.person, color: textColor, size: 24),
-                                  ),
-                                )
+                                ProfileAvatarButton(
+                                  appState: widget.appState,
+                                  textColor: textColor,
+                                  borderColor: borderColor,
+                                ),
                               ],
                             ),
                             const SizedBox(height: 25),
@@ -710,7 +749,7 @@ class _HomePageState extends State<HomePage> {
                                 return Padding(
                                   key: const ValueKey('home_widget_quote'),
                                   padding: const EdgeInsets.only(bottom: 20),
-                                  child: _buildQuoteWidget(scheme, dialogBg, textColor),
+                                  child: _buildQuoteWidget(scheme, dialogBg, textColor, isDark, isPremiumBlack),
                                 );
                               } else if (widgetName == 'calendar' && widget.appState.showCalendar) {
                                 return Padding(
@@ -884,12 +923,6 @@ class _HomeCalendarWidgetState extends State<_HomeCalendarWidget> {
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(18),
                             color: isToday ? widget.primaryColor : unselectedChipBg,
-                            border: isToday 
-                              ? null 
-                              : Border.all(
-                                  color: widget.useMaterialYou ? widget.scheme.outlineVariant.withValues(alpha: 0.5) : (widget.isDark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.08)), 
-                                  width: 0.5
-                                ),
                             boxShadow: !widget.isDark && !isToday ? [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)] : [],
                           ),
                           child: Column(
@@ -1087,10 +1120,6 @@ class _WorkoutTimerWidgetState extends State<_WorkoutTimerWidget> with SingleTic
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: _state == TimerState.running ? trackColor : widget.primaryColor,
-                  border: Border.all(
-                    color: _state == TimerState.running ? widget.textColor.withValues(alpha: 0.1) : Colors.transparent,
-                    width: 1,
-                  ),
                 ),
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 300),
@@ -1468,7 +1497,6 @@ class _DayFloatingMenu extends StatelessWidget {
           decoration: BoxDecoration(
             color: menuBg, 
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: dividerColor, width: 1),
             boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.6 : 0.15), blurRadius: 20, offset: const Offset(0, 10))],
           ),
           child: Column(

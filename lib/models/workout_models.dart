@@ -248,3 +248,125 @@ class ExerciseInfo {
     this.imageUrl,
   });
 }
+
+class RunPoint {
+  final double lat;
+  final double lng;
+  final DateTime timestamp;
+  final double? altitude;
+  final double? speedMps;
+
+  const RunPoint({
+    required this.lat,
+    required this.lng,
+    required this.timestamp,
+    this.altitude,
+    this.speedMps,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'lat': lat,
+        'lng': lng,
+        'timestamp': timestamp.toIso8601String(),
+        if (altitude != null) 'altitude': altitude,
+        if (speedMps != null) 'speedMps': speedMps,
+      };
+
+  factory RunPoint.fromJson(Map<String, dynamic> json) => RunPoint(
+        lat: (json['lat'] as num).toDouble(),
+        lng: (json['lng'] as num).toDouble(),
+        timestamp: json['timestamp'] is int
+            ? DateTime.fromMillisecondsSinceEpoch(json['timestamp'] as int)
+            : DateTime.parse(json['timestamp'].toString()),
+        altitude: (json['altitude'] as num?)?.toDouble(),
+        speedMps: (json['speedMps'] as num?)?.toDouble(),
+      );
+}
+
+class RunSession {
+  final String id;
+  final String title;
+  final DateTime startTime;
+  final DateTime endTime;
+  final int durationSeconds;
+  final double distanceMeters;
+  final int calories;
+  final bool usedGps;
+  final List<RunPoint> routePoints;
+  final String? locationLabel;
+
+  const RunSession({
+    required this.id,
+    required this.title,
+    required this.startTime,
+    required this.endTime,
+    required this.durationSeconds,
+    required this.distanceMeters,
+    required this.calories,
+    required this.usedGps,
+    required this.routePoints,
+    this.locationLabel,
+  });
+
+  double get distanceKm => distanceMeters / 1000.0;
+  double get distanceMiles => distanceMeters / 1609.344;
+
+  double get avgPaceSecondsPerKm =>
+      distanceKm >= 0.02 ? durationSeconds / distanceKm : 0.0;
+
+  double get avgPaceSecondsPerMile =>
+      distanceMiles >= 0.02 ? durationSeconds / distanceMiles : 0.0;
+
+  String formattedDuration() {
+    final h = durationSeconds ~/ 3600;
+    final m = (durationSeconds % 3600) ~/ 60;
+    final s = durationSeconds % 60;
+    if (h > 0) {
+      return '$h:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+    }
+    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  }
+
+  String formattedDistance({bool inMiles = false}) {
+    final val = inMiles ? distanceMiles : distanceKm;
+    return '${val.toStringAsFixed(2)} ${inMiles ? 'mi' : 'km'}';
+  }
+
+  String formattedPace({bool inMiles = false}) {
+    final secPerUnit = inMiles ? avgPaceSecondsPerMile : avgPaceSecondsPerKm;
+    final unit = inMiles ? 'mi' : 'km';
+    if (secPerUnit <= 0) return '--:-- /$unit';
+    final total = secPerUnit.round().clamp(0, 5999);
+    final mins = total ~/ 60;
+    final secs = total % 60;
+    return '$mins:${secs.toString().padLeft(2, '0')} /$unit';
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'startTime': startTime.toIso8601String(),
+        'endTime': endTime.toIso8601String(),
+        'durationSeconds': durationSeconds,
+        'distanceMeters': distanceMeters,
+        'calories': calories,
+        'usedGps': usedGps,
+        'routePoints': routePoints.map((p) => p.toJson()).toList(),
+        if (locationLabel != null) 'locationLabel': locationLabel,
+      };
+
+  factory RunSession.fromJson(Map<String, dynamic> json) => RunSession(
+        id: json['id']?.toString() ?? DateTime.now().millisecondsSinceEpoch.toString(),
+        title: json['title']?.toString() ?? 'Outdoor Run',
+        startTime: DateTime.parse(json['startTime'].toString()),
+        endTime: DateTime.parse(json['endTime'].toString()),
+        durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
+        distanceMeters: (json['distanceMeters'] as num?)?.toDouble() ?? 0.0,
+        calories: (json['calories'] as num?)?.toInt() ?? 0,
+        usedGps: json['usedGps'] as bool? ?? false,
+        routePoints: (json['routePoints'] as List? ?? [])
+            .map((p) => RunPoint.fromJson(Map<String, dynamic>.from(p as Map)))
+            .toList(),
+        locationLabel: json['locationLabel']?.toString(),
+      );
+}

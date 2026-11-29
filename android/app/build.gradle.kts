@@ -8,7 +8,7 @@ plugins {
 
 android {
     namespace = "com.chathushka.workouts"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -45,6 +45,7 @@ android {
 }
 
 dependencies {
+    implementation("androidx.core:core-ktx:1.17.0")
     // Jetpack Glance for modern Android App Widgets
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.glance:glance-material3:1.1.1")

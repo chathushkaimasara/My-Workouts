@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="#FFFFFF">
+    <!-- Speed lines matching bottom nav running shoe icon -->
+    <path
+        android:pathData="M1.2,12 L2.4,12 M0.5,14.4 L1.7,14.4"
+        android:strokeWidth="1.4"
+        android:strokeColor="#80FFFFFF"
+        android:strokeLineCap="round" />
+    <!-- Shoe upper -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M2.4,15.12 L3.36,8.16 Q4.32,7.2 5.76,8.64 Q7.92,10.56 9.84,8.16 L10.8,6.96 Q11.52,6.48 12.24,7.44 L16.08,11.28 Q20.88,12.0 22.08,14.16 Q22.56,15.36 21.12,15.6 L2.4,15.6 Z" />
+    <!-- Shoe sole -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M1.92,16.8 L21.36,16.8 Q22.56,16.8 22.32,17.76 Q21.6,18.96 18.48,18.96 L3.12,18.96 Q1.68,18.96 1.92,16.8 Z" />
+</vector>

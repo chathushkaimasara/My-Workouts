@@ -7,8 +7,12 @@ import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:url_launcher/url_launcher.dart'; 
 import 'package:package_info_plus/package_info_plus.dart'; 
+import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import '../state/workout_state.dart';
+import '../widgets/anchored_popup.dart';
+import '../widgets/body_profile_dialog.dart';
 import '../widgets/bouncing_widget.dart';
+import '../widgets/live_pulse_dot.dart';
 import 'theme_selection_page.dart';
 import 'measurements_page.dart';
 
@@ -23,11 +27,15 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   String _appVersion = 'Loading...';
+  bool _isContentReady = false;
 
   @override
   void initState() {
     super.initState();
     _loadAppVersion();
+    Future.delayed(const Duration(milliseconds: 140), () {
+      if (mounted) setState(() => _isContentReady = true);
+    });
   }
 
   Future<void> _loadAppVersion() async {
@@ -101,55 +109,66 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  void _showEditNameDialog(BuildContext context, bool isDark, Color dialogBg, Color textColor, Color hintColor, Color underlineColor) {
+  void _showEditNameDialog(
+    BuildContext context,
+    bool isDark,
+    Color dialogBg,
+    Color textColor,
+    Color hintColor,
+    Color underlineColor, {
+    BuildContext? anchorContext,
+  }) {
     final TextEditingController nameController = TextEditingController(text: widget.appState.userName);
-    showGeneralDialog(
+    showAnchoredGeneralDialog(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.7),
-      barrierDismissible: true,
-      barrierLabel: "Dismiss",
-      transitionDuration: const Duration(milliseconds: 350),
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
-        return Transform.scale(
-          scale: CurvedAnimation(parent: animation, curve: Curves.easeOutBack).value,
-          child: FadeTransition(opacity: animation, child: child),
-        );
-      },
-      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+      anchorContext: anchorContext,
+      builder: (dialogContext) {
         return AlertDialog(
           backgroundColor: dialogBg, 
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text('Edit Name', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-          content: TextField(
-            controller: nameController,
-            style: TextStyle(color: textColor),
-            cursorColor: textColor,
-            autofocus: true,
-            decoration: InputDecoration(
-              hintText: 'Your Name',
-              hintStyle: TextStyle(color: hintColor),
-              enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: underlineColor)),
-              focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: textColor)),
+          title: PopupStaggerItem(
+            index: 0,
+            child: Text('Edit Name', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+          ),
+          content: PopupStaggerItem(
+            index: 1,
+            child: TextField(
+              controller: nameController,
+              style: TextStyle(color: textColor),
+              cursorColor: textColor,
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: 'Your Name',
+                hintStyle: TextStyle(color: hintColor),
+                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: underlineColor)),
+                focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: textColor)),
+              ),
             ),
           ),
           actions: [
-            TextButton(
-              onPressed: () {
+            BouncingWidget(
+              onTap: () {
                 FocusManager.instance.primaryFocus?.unfocus();
                 Navigator.pop(dialogContext);
               },
-              child: Text('Cancel', style: TextStyle(color: hintColor)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text('Cancel', style: TextStyle(color: hintColor, fontWeight: FontWeight.w600)),
+              ),
             ),
-            TextButton(
-              onPressed: () {
+            BouncingWidget(
+              onTap: () {
                 FocusManager.instance.primaryFocus?.unfocus();
                 if (nameController.text.trim().isNotEmpty) {
                   widget.appState.updateUserName(nameController.text.trim());
                 }
                 Navigator.pop(dialogContext);
               },
-              child: Text('Save', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text('Save', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+              ),
             ),
           ],
         );
@@ -161,39 +180,287 @@ class _SettingsPageState extends State<SettingsPage> {
     });
   }
 
-  void _showFontLicenseDialog(BuildContext context, Color dialogBg, Color textColor, Color subTextColor) {
-    showGeneralDialog(
+  void _showLiveIndicatorColorDialog(
+    BuildContext context,
+    bool isDark,
+    bool isPremiumBlack,
+    ColorScheme scheme,
+    Color dialogBg,
+    Color cardColor,
+    Color textColor,
+    Color subTextColor, {
+    BuildContext? anchorContext,
+  }) {
+    int selectedVal = widget.appState.liveIndicatorColorValue;
+    final Color defaultThemeAccent =
+        isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.primary;
+
+    showAnchoredGeneralDialog(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.7),
-      barrierDismissible: true,
-      barrierLabel: "Dismiss",
-      transitionDuration: const Duration(milliseconds: 350),
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
-        return Transform.scale(
-          scale: CurvedAnimation(parent: animation, curve: Curves.easeOutBack).value,
-          child: FadeTransition(opacity: animation, child: child),
+      anchorContext: anchorContext,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            final Color previewColor =
+                selectedVal == 0 ? defaultThemeAccent : Color(selectedVal);
+
+            return AlertDialog(
+              backgroundColor: dialogBg,
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+              title: PopupStaggerItem(
+                index: 0,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Live Indicator Color',
+                        style: TextStyle(color: textColor, fontSize: 19, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: previewColor.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          LivePulseDot(color: previewColor, size: 7.5),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Live',
+                            style: TextStyle(
+                              color: previewColor,
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PopupStaggerItem(
+                    index: 1,
+                    child: Text(
+                      'Choose the dot color shown during live runs & sessions:',
+                      style: TextStyle(color: subTextColor, fontSize: 13),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  PopupStaggerItem(
+                    index: 2,
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        ...liveIndicatorPresets.map((preset) {
+                          final bool isSel = selectedVal == preset.colorValue;
+                          final Color swatch = preset.colorValue == 0
+                              ? defaultThemeAccent
+                              : Color(preset.colorValue);
+                          final Color checkColor =
+                              swatch.computeLuminance() > 0.55 ? Colors.black : Colors.white;
+
+                          return BouncingWidget(
+                            onTap: () {
+                              widget.appState.setLiveIndicatorColor(preset.colorValue);
+                              setDialogState(() => selectedVal = preset.colorValue);
+                            },
+                            child: Tooltip(
+                              message: preset.name,
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: swatch,
+                                  shape: BoxShape.circle,
+                                  boxShadow: isSel
+                                      ? [
+                                          BoxShadow(
+                                            color: swatch.withValues(alpha: 0.45),
+                                            blurRadius: 12,
+                                          ),
+                                        ]
+                                      : [],
+                                ),
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 180),
+                                  transitionBuilder: (child, anim) =>
+                                      ScaleTransition(scale: anim, child: child),
+                                  child: isSel
+                                      ? Icon(Icons.check_rounded,
+                                          key: ValueKey(preset.colorValue),
+                                          color: checkColor,
+                                          size: 22)
+                                      : (preset.colorValue == 0
+                                          ? Icon(Icons.auto_awesome_rounded,
+                                              color: checkColor, size: 17)
+                                          : const SizedBox.shrink()),
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                        Builder(
+                          builder: (customBtnCtx) {
+                            final bool isCustomColor = selectedVal != 0 &&
+                                !liveIndicatorPresets.any((p) => p.colorValue == selectedVal);
+                            return BouncingWidget(
+                              onTap: () {
+                                Color pickerCol =
+                                    selectedVal != 0 ? Color(selectedVal) : Colors.green;
+                                showAnchoredGeneralDialog(
+                                  context: dialogContext,
+                                  anchorContext: customBtnCtx,
+                                  builder: (pickerCtx) {
+                                    return AlertDialog(
+                                      backgroundColor: dialogBg,
+                                      surfaceTintColor: Colors.transparent,
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(24)),
+                                      title: Text('Custom Live Color',
+                                          style: TextStyle(
+                                              color: textColor, fontWeight: FontWeight.bold)),
+                                      content: SingleChildScrollView(
+                                        physics: const BouncingScrollPhysics(),
+                                        child: ColorPicker(
+                                          pickerColor: pickerCol,
+                                          onColorChanged: (c) => pickerCol = c,
+                                          colorPickerWidth: 260,
+                                          pickerAreaHeightPercent: 0.72,
+                                          enableAlpha: false,
+                                          displayThumbColor: true,
+                                          paletteType: PaletteType.hsvWithHue,
+                                          labelTypes: const [],
+                                        ),
+                                      ),
+                                      actions: [
+                                        BouncingWidget(
+                                          onTap: () => Navigator.pop(pickerCtx),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 14, vertical: 8),
+                                            child: Text('Cancel',
+                                                style: TextStyle(color: subTextColor)),
+                                          ),
+                                        ),
+                                        BouncingWidget(
+                                          onTap: () {
+                                            final int val = pickerCol.toARGB32();
+                                            widget.appState.setLiveIndicatorColor(val);
+                                            setDialogState(() => selectedVal = val);
+                                            Navigator.pop(pickerCtx);
+                                          },
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 14, vertical: 8),
+                                            child: Text('Apply',
+                                                style: TextStyle(
+                                                    color: textColor,
+                                                    fontWeight: FontWeight.bold)),
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                );
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: isCustomColor
+                                      ? Color(selectedVal)
+                                      : (isDark
+                                          ? const Color(0xFF2C2C2E)
+                                          : const Color(0xFFE5E5EA)),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  isCustomColor ? Icons.check_rounded : Icons.colorize_rounded,
+                                  color: isCustomColor
+                                      ? (Color(selectedVal).computeLuminance() > 0.55
+                                          ? Colors.black
+                                          : Colors.white)
+                                      : textColor,
+                                  size: 20,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                BouncingWidget(
+                  onTap: () => Navigator.pop(dialogContext),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: Text('Done',
+                        style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            );
+          },
         );
       },
-      pageBuilder: (context, animation, secondaryAnimation) {
+    );
+  }
+
+  void _showFontLicenseDialog(
+    BuildContext context,
+    Color dialogBg,
+    Color textColor,
+    Color subTextColor, {
+    BuildContext? anchorContext,
+  }) {
+    showAnchoredGeneralDialog(
+      context: context,
+      anchorContext: anchorContext,
+      builder: (dialogContext) {
         return AlertDialog(
           backgroundColor: dialogBg,
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text('Font License', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-          content: SizedBox(
-            width: double.maxFinite, 
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: Text(
-                _getApacheLicenseText(),
-                style: TextStyle(color: subTextColor, fontSize: 13, height: 1.4),
+          title: PopupStaggerItem(
+            index: 0,
+            child: Text('Font License', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+          ),
+          content: PopupStaggerItem(
+            index: 1,
+            child: SizedBox(
+              width: double.maxFinite, 
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: Text(
+                  _getApacheLicenseText(),
+                  style: TextStyle(color: subTextColor, fontSize: 13, height: 1.4),
+                ),
               ),
             ),
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text('Close', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+            BouncingWidget(
+              onTap: () => Navigator.pop(dialogContext),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text('Close', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+              ),
             ),
           ],
         );
@@ -424,7 +691,6 @@ class _SettingsPageState extends State<SettingsPage> {
         final Color cardColor = isPremiumBlack ? (isDark ? const Color(0xFF141414) : Colors.white) : scheme.surfaceContainer;
         final Color dialogBg = isPremiumBlack ? (isDark ? const Color(0xFF121212) : Colors.white) : scheme.surfaceContainerHigh;
         final Color dividerColor = isPremiumBlack ? (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05)) : scheme.outlineVariant.withValues(alpha: 0.5);
-        final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.6)) : scheme.surface.withValues(alpha: isDark ? 0.8 : 0.7);
 
         final Color activeToggleColor = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.primary;
         final Color activeThumbColor = isPremiumBlack ? (isDark ? Colors.black : Colors.white) : scheme.onPrimary;
@@ -473,19 +739,80 @@ class _SettingsPageState extends State<SettingsPage> {
                             ),
                           ),
                           const SizedBox(height: 15),
-                          BouncingWidget(
-                            onTap: () => _showEditNameDialog(context, isDark, dialogBg, textColor, subTextColor, dividerColor),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  widget.appState.userName, 
-                                  style: TextStyle(color: textColor, fontSize: 22, fontWeight: FontWeight.bold)
+                          Builder(
+                            builder: (nameBtnCtx) {
+                              return BouncingWidget(
+                                onTap: () => _showEditNameDialog(
+                                  context,
+                                  isDark,
+                                  dialogBg,
+                                  textColor,
+                                  subTextColor,
+                                  dividerColor,
+                                  anchorContext: nameBtnCtx,
                                 ),
-                                const SizedBox(width: 8),
-                                Icon(Icons.edit, color: subTextColor, size: 16),
-                              ],
-                            ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      widget.appState.userName, 
+                                      style: TextStyle(color: textColor, fontSize: 22, fontWeight: FontWeight.bold)
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Icon(Icons.edit, color: subTextColor, size: 16),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                          Divider(height: 1, color: dividerColor, indent: 60),
+                          Builder(
+                            builder: (bodyProfCtx) {
+                              final String profileSummary = widget.appState.hasCalorieProfile
+                                  ? '${widget.appState.effectiveWeightKg.round()} kg • ${widget.appState.effectiveHeightCm.round()} cm'
+                                  : 'Set weight & height';
+                              return BouncingWidget(
+                                onTap: () => showBodyProfileDialog(
+                                  context: context,
+                                  appState: widget.appState,
+                                  anchorContext: bodyProfCtx,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                                  child: Row(
+                                    children: [
+                                      SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: Icon(
+                                          Icons.monitor_weight_outlined,
+                                          color: textColor,
+                                          size: 21,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 15),
+                                      Expanded(
+                                        child: Text(
+                                          'Calorie Profile',
+                                          style: TextStyle(
+                                            color: textColor,
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        profileSummary,
+                                        style: TextStyle(color: subTextColor, fontSize: 14),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ],
                       ),
@@ -493,6 +820,14 @@ class _SettingsPageState extends State<SettingsPage> {
 
                     const SizedBox(height: 50),
 
+                    AnimatedOpacity(
+                      opacity: _isContentReady ? 1.0 : 0.0,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      child: _isContentReady
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
                     Text('Preferences', style: TextStyle(color: subTextColor, fontSize: 16, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 10),
                     Container(
@@ -564,42 +899,142 @@ class _SettingsPageState extends State<SettingsPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Divider(height: 1, color: dividerColor, indent: 60),
-                                    BouncingWidget(
-                                      onTap: () => Navigator.push(
-                                        context, 
-                                        MaterialPageRoute(builder: (context) => ThemeSelectionPage(appState: widget.appState))
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.palette, color: textColor, size: 24),
-                                            const SizedBox(width: 15),
-                                            Text('Theme Presets', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
-                                            const SizedBox(width: 15),
-                                            Expanded(
-                                              child: Row(
-                                                mainAxisAlignment: MainAxisAlignment.end,
-                                                children: [
-                                                  Flexible(
-                                                    child: Text(
-                                                      appThemePresets.firstWhere((p) => p.id == widget.appState.themePresetId).name, 
-                                                      style: TextStyle(color: subTextColor, fontSize: 14),
-                                                      overflow: TextOverflow.ellipsis,
-                                                    ),
+                                    Builder(
+                                      builder: (presetRowCtx) {
+                                        return BouncingWidget(
+                                          onTap: () => Navigator.push(
+                                            context,
+                                            buildAnchoredPageRoute(
+                                              anchorContext: presetRowCtx,
+                                              builder: (context) => ThemeSelectionPage(appState: widget.appState),
+                                            ),
+                                          ),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                                            child: Row(
+                                              children: [
+                                                Icon(Icons.palette, color: textColor, size: 24),
+                                                const SizedBox(width: 15),
+                                                Text('Theme Presets', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
+                                                const SizedBox(width: 15),
+                                                Expanded(
+                                                  child: Row(
+                                                    mainAxisAlignment: MainAxisAlignment.end,
+                                                    children: [
+                                                      Flexible(
+                                                        child: Text(
+                                                          appThemePresets.firstWhere((p) => p.id == widget.appState.themePresetId).name, 
+                                                          style: TextStyle(color: subTextColor, fontSize: 14),
+                                                          overflow: TextOverflow.ellipsis,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 8),
+                                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                                    ],
                                                   ),
-                                                  const SizedBox(width: 8),
-                                                  Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
-                                                ],
-                                              ),
-                                            )
-                                          ],
-                                        ),
-                                      ),
+                                                )
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      },
                                     ),
                                   ],
                                 )
                               : const SizedBox.shrink(),
+                          ),
+                          Divider(height: 1, color: dividerColor, indent: 60),
+                          Builder(
+                            builder: (liveRowCtx) {
+                              final Color livePreview = widget.appState.resolveLiveIndicatorColor(context);
+                              return BouncingWidget(
+                                onTap: () => _showLiveIndicatorColorDialog(
+                                  context,
+                                  isDark,
+                                  isPremiumBlack,
+                                  scheme,
+                                  dialogBg,
+                                  cardColor,
+                                  textColor,
+                                  subTextColor,
+                                  anchorContext: liveRowCtx,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                                  child: Row(
+                                    children: [
+                                      SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: Center(
+                                          child: LivePulseDot(color: livePreview, size: 10),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 15),
+                                      Expanded(
+                                        child: Text('Live Indicator', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        widget.appState.liveIndicatorColorName,
+                                        style: TextStyle(color: subTextColor, fontSize: 14),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          Divider(height: 1, color: dividerColor, indent: 60),
+                          Builder(
+                            builder: (bodyProfCtx) {
+                              final String profileSummary = widget.appState.hasCalorieProfile
+                                  ? '${widget.appState.effectiveWeightKg.round()} kg • ${widget.appState.effectiveHeightCm.round()} cm'
+                                  : 'Set weight & height';
+                              return BouncingWidget(
+                                onTap: () => showBodyProfileDialog(
+                                  context: context,
+                                  appState: widget.appState,
+                                  anchorContext: bodyProfCtx,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                                  child: Row(
+                                    children: [
+                                      SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: Icon(
+                                          Icons.monitor_weight_outlined,
+                                          color: textColor,
+                                          size: 21,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 15),
+                                      Expanded(
+                                        child: Text(
+                                          'Calorie Profile',
+                                          style: TextStyle(
+                                            color: textColor,
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        profileSummary,
+                                        style: TextStyle(color: subTextColor, fontSize: 14),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ],
                       ),
@@ -739,31 +1174,87 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                       child: Column(
                         children: [
-                          BouncingWidget(
-                            onTap: () => Navigator.push(
-                              context, 
-                              MaterialPageRoute(builder: (context) => MeasurementsPage(appState: widget.appState))
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(20),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.straighten, color: textColor, size: 24),
-                                  const SizedBox(width: 15),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text('Body Measurements', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
-                                        const SizedBox(height: 4),
-                                        Text('Track chest, arms, waist, and custom metrics', style: TextStyle(color: subTextColor, fontSize: 14)),
-                                      ],
-                                    ),
+                          Builder(
+                            builder: (measCtx) {
+                              return BouncingWidget(
+                                onTap: () => Navigator.push(
+                                  context,
+                                  buildAnchoredPageRoute(
+                                    anchorContext: measCtx,
+                                    builder: (context) => MeasurementsPage(appState: widget.appState),
                                   ),
-                                  Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
-                                ],
-                              ),
-                            ),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.straighten, color: textColor, size: 24),
+                                      const SizedBox(width: 15),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text('Body Measurements', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
+                                            const SizedBox(height: 4),
+                                            Text('Track chest, arms, waist, and custom metrics', style: TextStyle(color: subTextColor, fontSize: 14)),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          Divider(height: 1, color: dividerColor, indent: 60),
+                          Builder(
+                            builder: (bodyProfCtx) {
+                              final String profileSummary = widget.appState.hasCalorieProfile
+                                  ? '${widget.appState.effectiveWeightKg.round()} kg • ${widget.appState.effectiveHeightCm.round()} cm'
+                                  : 'Set weight & height';
+                              return BouncingWidget(
+                                onTap: () => showBodyProfileDialog(
+                                  context: context,
+                                  appState: widget.appState,
+                                  anchorContext: bodyProfCtx,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                                  child: Row(
+                                    children: [
+                                      SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: Icon(
+                                          Icons.monitor_weight_outlined,
+                                          color: textColor,
+                                          size: 21,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 15),
+                                      Expanded(
+                                        child: Text(
+                                          'Calorie Profile',
+                                          style: TextStyle(
+                                            color: textColor,
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        profileSummary,
+                                        style: TextStyle(color: subTextColor, fontSize: 14),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ],
                       ),
@@ -781,31 +1272,38 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                       child: Column(
                         children: [
-                          BouncingWidget(
-                            onTap: () => Navigator.push(
-                              context, 
-                              MaterialPageRoute(builder: (context) => GuidePage(appState: widget.appState))
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(20),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.menu_book_rounded, color: textColor, size: 24),
-                                  const SizedBox(width: 15),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text('How to use the app', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
-                                        const SizedBox(height: 4),
-                                        Text('Quick guide to features, rest timer, & gestures', style: TextStyle(color: subTextColor, fontSize: 14)),
-                                      ],
-                                    ),
+                          Builder(
+                            builder: (guideCtx) {
+                              return BouncingWidget(
+                                onTap: () => Navigator.push(
+                                  context,
+                                  buildAnchoredPageRoute(
+                                    anchorContext: guideCtx,
+                                    builder: (context) => GuidePage(appState: widget.appState),
                                   ),
-                                  Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
-                                ],
-                              ),
-                            ),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.menu_book_rounded, color: textColor, size: 24),
+                                      const SizedBox(width: 15),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text('How to use the app', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
+                                            const SizedBox(height: 4),
+                                            Text('Quick guide to features, rest timer, & gestures', style: TextStyle(color: subTextColor, fontSize: 14)),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                           Divider(height: 1, color: dividerColor, indent: 60),
                           BouncingWidget(
@@ -861,7 +1359,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                       children: [
                                         Text('Export Data', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
                                         const SizedBox(height: 4),
-                                        Text('Save your workouts to your phone', style: TextStyle(color: subTextColor, fontSize: 14)),
+                                        Text('Save workouts, runs, measurements & settings', style: TextStyle(color: subTextColor, fontSize: 14)),
                                       ],
                                     ),
                                   ),
@@ -885,7 +1383,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                       children: [
                                         Text('Import Data', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
                                         const SizedBox(height: 4),
-                                        Text('Restore your previous backups', style: TextStyle(color: subTextColor, fontSize: 14)),
+                                        Text('Restore workouts, runs, and settings from backup', style: TextStyle(color: subTextColor, fontSize: 14)),
                                       ],
                                     ),
                                   ),
@@ -1069,45 +1567,66 @@ class _SettingsPageState extends State<SettingsPage> {
                           ),
                           Divider(height: 1, color: dividerColor),
 
-                          BouncingWidget(
-                            onTap: () => Navigator.push(
-                              context, 
-                              MaterialPageRoute(builder: (context) => AppLicensesPage(appState: widget.appState))
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(20),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.gavel, color: textColor, size: 24),
-                                  const SizedBox(width: 15),
-                                  Expanded(
-                                    child: Text('App Licenses', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
+                          Builder(
+                            builder: (licCtx) {
+                              return BouncingWidget(
+                                onTap: () => Navigator.push(
+                                  context,
+                                  buildAnchoredPageRoute(
+                                    anchorContext: licCtx,
+                                    builder: (context) => AppLicensesPage(appState: widget.appState),
                                   ),
-                                  Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
-                                ],
-                              ),
-                            ),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.gavel, color: textColor, size: 24),
+                                      const SizedBox(width: 15),
+                                      Expanded(
+                                        child: Text('App Licenses', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
+                                      ),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                           Divider(height: 1, color: dividerColor, indent: 60),
-                          BouncingWidget(
-                            onTap: () => _showFontLicenseDialog(context, dialogBg, textColor, subTextColor),
-                            child: Padding(
-                              padding: const EdgeInsets.all(20),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.font_download, color: textColor, size: 24),
-                                  const SizedBox(width: 15),
-                                  Expanded(
-                                    child: Text('Font License', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
+                          Builder(
+                            builder: (fontLicCtx) {
+                              return BouncingWidget(
+                                onTap: () => _showFontLicenseDialog(
+                                  context,
+                                  dialogBg,
+                                  textColor,
+                                  subTextColor,
+                                  anchorContext: fontLicCtx,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.font_download, color: textColor, size: 24),
+                                      const SizedBox(width: 15),
+                                      Expanded(
+                                        child: Text('Font License', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
+                                      ),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                    ],
                                   ),
-                                  Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
-                                ],
-                              ),
-                            ),
+                                ),
+                              );
+                            },
                           ),
                           
                         ],
                       ),
+                    ),
+                              ],
+                            )
+                          : const SizedBox(height: 400),
                     ),
                   ],
                 ),
@@ -1118,31 +1637,26 @@ class _SettingsPageState extends State<SettingsPage> {
                 left: 0,
                 right: 0,
                 child: RepaintBoundary(
-                  child: ClipRect(
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 15.0, sigmaY: 15.0),
-                      child: Container(
-                        color: frostedBg, 
-                        padding: EdgeInsets.only(
-                          top: MediaQuery.of(context).padding.top + 10,
-                          left: 20, 
-                          bottom: 15,
+                  child: Container(
+                    color: bgColor.withValues(alpha: 0.94),
+                    padding: EdgeInsets.only(
+                      top: MediaQuery.of(context).padding.top + 10,
+                      left: 20, 
+                      bottom: 15,
+                    ),
+                    child: Row(
+                      children: [
+                        BouncingWidget(
+                          onTap: () => Navigator.pop(context),
+                          child: CircleAvatar(
+                            radius: 20, 
+                            backgroundColor: cardColor, 
+                            child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18)
+                          ),
                         ),
-                        child: Row(
-                          children: [
-                            BouncingWidget(
-                              onTap: () => Navigator.pop(context),
-                              child: CircleAvatar(
-                                radius: 20, 
-                                backgroundColor: cardColor, 
-                                child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18)
-                              ),
-                            ),
-                            const SizedBox(width: 15),
-                            Text('Settings', style: TextStyle(color: textColor, fontSize: 32, fontWeight: FontWeight.bold)),
-                          ],
-                        ),
-                      ),
+                        const SizedBox(width: 15),
+                        Text('Settings', style: TextStyle(color: textColor, fontSize: 32, fontWeight: FontWeight.bold)),
+                      ],
                     ),
                   ),
                 ),

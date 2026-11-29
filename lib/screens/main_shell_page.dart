@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../state/workout_state.dart';
 import '../widgets/liquid_pill_indicator.dart';
+import '../widgets/running_shoe_icon.dart';
 import 'home_page.dart';
 import 'running_page.dart';
 import 'measurements_page.dart';
@@ -17,115 +18,276 @@ class MainShellPage extends StatefulWidget {
   State<MainShellPage> createState() => _MainShellPageState();
 }
 
-class _MainShellPageState extends State<MainShellPage> {
+class _MainShellPageState extends State<MainShellPage>
+    with SingleTickerProviderStateMixin {
   int _currentIndex = 0;
-  int? _programmaticTargetPage;
-  late final PageController _pageController;
+  int? _fromIndex;
+  int? _toIndex;
+  int _slideDirection = 1;
+  bool _isDragging = false;
+  double _dragAccumulatedDx = 0.0;
+
+  late final AnimationController _slideController;
+  final ValueNotifier<bool> _lockOuterSwipeNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _runningPageActiveNotifier = ValueNotifier<bool>(false);
+
+  // Pre-warm secondary tabs in staggered idle intervals so even the very first
+  // tap slides smoothly without frame drops or teleporting.
+  final List<bool> _mountedTabs = [true, false, false, false];
   late final List<Widget> _pages;
 
   @override
   void initState() {
     super.initState();
-    _pageController = PageController(initialPage: 0);
+    _slideController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
+    _slideController.addStatusListener(_handleSlideStatus);
+
     _pages = [
-      _KeepAlivePage(child: HomePage(appState: widget.appState)),
-      _KeepAlivePage(child: RunningPage(appState: widget.appState)),
-      _KeepAlivePage(child: MeasurementsPage(appState: widget.appState, showBackButton: false)),
-      _KeepAlivePage(child: ProgressPage(appState: widget.appState, showBackButton: false)),
+      HomePage(appState: widget.appState),
+      RunningPage(
+        appState: widget.appState,
+        isActiveListenable: _runningPageActiveNotifier,
+        onMapTouchActiveChanged: (active) {
+          if (_lockOuterSwipeNotifier.value != active) {
+            _lockOuterSwipeNotifier.value = active;
+          }
+        },
+      ),
+      MeasurementsPage(appState: widget.appState, showBackButton: false),
+      ProgressPage(appState: widget.appState, showBackButton: false),
     ];
+
+    Future.delayed(const Duration(milliseconds: 160), () => _warmTab(1));
+    Future.delayed(const Duration(milliseconds: 320), () => _warmTab(2));
+    Future.delayed(const Duration(milliseconds: 480), () => _warmTab(3));
+  }
+
+  void _warmTab(int index) {
+    if (!mounted || _mountedTabs[index]) return;
+    setState(() => _mountedTabs[index] = true);
   }
 
   @override
   void dispose() {
-    _pageController.dispose();
+    _slideController.removeStatusListener(_handleSlideStatus);
+    _slideController.dispose();
+    _lockOuterSwipeNotifier.dispose();
+    _runningPageActiveNotifier.dispose();
     super.dispose();
   }
 
-  void _selectTab(int index) {
-    if (_currentIndex == index) return;
-    HapticFeedback.selectionClick();
-    FocusManager.instance.primaryFocus?.unfocus();
-    setState(() {
-      _currentIndex = index;
-      _programmaticTargetPage = index;
-    });
-    _pageController
-        .animateToPage(
-          index,
-          duration: const Duration(milliseconds: 360),
-          curve: Curves.easeOutQuart,
-        )
-        .whenComplete(() {
-          if (mounted && _programmaticTargetPage == index) {
-            _programmaticTargetPage = null;
-          }
-        });
+  void _handleSlideStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed || status == AnimationStatus.dismissed) {
+      if (!mounted) return;
+      setState(() {
+        _fromIndex = null;
+        _toIndex = null;
+        _isDragging = false;
+      });
+      _runningPageActiveNotifier.value = (_currentIndex == 1);
+    }
   }
 
-  void _onPageChanged(int index) {
-    if (_programmaticTargetPage != null) {
-      if (index == _programmaticTargetPage) {
-        _programmaticTargetPage = null;
-      }
-      return;
-    }
-    if (_currentIndex == index) return;
+  void _selectTab(int index) {
+    if (_currentIndex == index && _fromIndex == null) return;
     HapticFeedback.selectionClick();
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _currentIndex = index);
+
+    final int prev = _currentIndex;
+    final bool needsMountWait = !_mountedTabs[index];
+
+    _runningPageActiveNotifier.value = false;
+    setState(() {
+      _mountedTabs[index] = true;
+      _fromIndex = prev;
+      _toIndex = index;
+      _slideDirection = index >= prev ? 1 : -1;
+      _currentIndex = index;
+      _isDragging = false;
+    });
+
+    if (needsMountWait) {
+      // Let the newly mounted page build & paint its RepaintBoundary before sliding
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _toIndex == index) {
+          _slideController.forward(from: 0.0);
+        }
+      });
+    } else {
+      _slideController.forward(from: 0.0);
+    }
+  }
+
+  void _onHorizontalDragStart(DragStartDetails details) {
+    if (_lockOuterSwipeNotifier.value || _slideController.isAnimating) return;
+    _dragAccumulatedDx = 0.0;
+    _isDragging = false;
+  }
+
+  void _onHorizontalDragUpdate(DragUpdateDetails details) {
+    if (_lockOuterSwipeNotifier.value || _slideController.isAnimating) return;
+    _dragAccumulatedDx += details.delta.dx;
+
+    if (!_isDragging) {
+      if (_dragAccumulatedDx.abs() < 8.0) return;
+      final int dir = _dragAccumulatedDx < 0 ? 1 : -1;
+      final int target = _currentIndex + dir;
+      if (target < 0 || target >= _pages.length) return;
+
+      _runningPageActiveNotifier.value = false;
+      setState(() {
+        _mountedTabs[target] = true;
+        _fromIndex = _currentIndex;
+        _toIndex = target;
+        _slideDirection = dir;
+        _isDragging = true;
+      });
+    }
+
+    if (_isDragging && _toIndex != null) {
+      final double width = MediaQuery.of(context).size.width.clamp(1.0, 2000.0);
+      final double signedProgress = (-_slideDirection * _dragAccumulatedDx) / width;
+      _slideController.value = signedProgress.clamp(0.0, 1.0);
+    }
+  }
+
+  void _onHorizontalDragEnd(DragEndDetails details) {
+    if (!_isDragging || _toIndex == null) return;
+    final double vx = details.primaryVelocity ?? 0.0;
+    final bool flingForward = (_slideDirection == 1 && vx < -320) ||
+        (_slideDirection == -1 && vx > 320);
+
+    if (_slideController.value > 0.28 || flingForward) {
+      HapticFeedback.selectionClick();
+      FocusManager.instance.primaryFocus?.unfocus();
+      setState(() {
+        _currentIndex = _toIndex!;
+        _isDragging = false;
+      });
+      _slideController.forward();
+    } else {
+      _isDragging = false;
+      _slideController.reverse();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final Widget pageView = PageView(
-      controller: _pageController,
-      allowImplicitScrolling: true,
-      physics: const BouncingScrollPhysics(),
-      onPageChanged: _onPageChanged,
-      children: _pages,
-    );
+    final double bottomInset = MediaQuery.of(context).padding.bottom;
 
     return Scaffold(
       extendBody: true,
       body: Stack(
+        fit: StackFit.expand,
         children: [
-          pageView,
-          ListenableBuilder(
-            listenable: widget.appState,
-            builder: (context, _) {
-              final bool isDark = widget.appState.isDarkMode;
-              final bool useMaterialYou = widget.appState.useMaterialYou;
-              final ColorScheme scheme = Theme.of(context).colorScheme;
-              final bool isPremiumBlack =
-                  !useMaterialYou && widget.appState.themePresetId == 'default_black';
+          GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragStart: _onHorizontalDragStart,
+            onHorizontalDragUpdate: _onHorizontalDragUpdate,
+            onHorizontalDragEnd: _onHorizontalDragEnd,
+            child: AnimatedBuilder(
+              animation: _slideController,
+              builder: (context, _) {
+                final bool isSliding = _fromIndex != null && _toIndex != null;
+                final double t = _isDragging
+                    ? _slideController.value
+                    : Curves.easeOutCubic.transform(_slideController.value);
 
-              final Color accentColor = isPremiumBlack
-                  ? (isDark ? Colors.white : Colors.black)
-                  : scheme.primary;
-              final Color inactiveColor = isPremiumBlack
-                  ? (isDark ? Colors.white.withValues(alpha: 0.72) : Colors.black.withValues(alpha: 0.62))
-                  : scheme.onSurface.withValues(alpha: 0.68);
+                return Stack(
+                  fit: StackFit.expand,
+                  children: List.generate(_pages.length, (i) {
+                    if (!_mountedTabs[i]) {
+                      return const SizedBox.shrink();
+                    }
 
-              final Color barBg = isDark
-                  ? const Color(0xFF1C1C1E).withValues(alpha: 0.78)
-                  : Colors.white.withValues(alpha: 0.85);
-              final Color barBorder = isDark
-                  ? Colors.white.withValues(alpha: 0.14)
-                  : Colors.black.withValues(alpha: 0.08);
-              final Color activePillBg = isDark
-                  ? Colors.white.withValues(alpha: 0.16)
-                  : Colors.black.withValues(alpha: 0.08);
-              final Color activePillBorder = isDark
-                  ? Colors.white.withValues(alpha: 0.12)
-                  : Colors.black.withValues(alpha: 0.05);
+                    if (!isSliding) {
+                      final bool isActive = i == _currentIndex;
+                      return Offstage(
+                        key: ValueKey('tab_slot_$i'),
+                        offstage: !isActive,
+                        child: TickerMode(
+                          enabled: isActive,
+                          child: RepaintBoundary(child: _pages[i]),
+                        ),
+                      );
+                    }
 
-              final double bottomInset = MediaQuery.of(context).padding.bottom;
+                    if (i == _fromIndex) {
+                      return FractionalTranslation(
+                        key: ValueKey('tab_slot_$i'),
+                        translation: Offset(-_slideDirection * t, 0.0),
+                        child: TickerMode(
+                          enabled: false,
+                          child: IgnorePointer(
+                            child: RepaintBoundary(child: _pages[i]),
+                          ),
+                        ),
+                      );
+                    }
 
-              return Positioned(
-                left: 22,
-                right: 22,
-                bottom: bottomInset + 12,
-                child: ClipRRect(
+                    if (i == _toIndex) {
+                      return FractionalTranslation(
+                        key: ValueKey('tab_slot_$i'),
+                        translation: Offset(_slideDirection * (1.0 - t), 0.0),
+                        child: TickerMode(
+                          enabled: false,
+                          child: IgnorePointer(
+                            child: RepaintBoundary(child: _pages[i]),
+                          ),
+                        ),
+                      );
+                    }
+
+                    return Offstage(
+                      key: ValueKey('tab_slot_$i'),
+                      offstage: true,
+                      child: TickerMode(
+                        enabled: false,
+                        child: RepaintBoundary(child: _pages[i]),
+                      ),
+                    );
+                  }),
+                );
+              },
+            ),
+          ),
+          Positioned(
+            left: 22,
+            right: 22,
+            bottom: bottomInset + 12,
+            child: ListenableBuilder(
+              listenable: widget.appState,
+              builder: (context, _) {
+                final bool isDark = widget.appState.isDarkMode;
+                final bool useMaterialYou = widget.appState.useMaterialYou;
+                final ColorScheme scheme = Theme.of(context).colorScheme;
+                final bool isPremiumBlack =
+                    !useMaterialYou && widget.appState.themePresetId == 'default_black';
+
+                final Color accentColor = isPremiumBlack
+                    ? (isDark ? Colors.white : Colors.black)
+                    : scheme.primary;
+                final Color inactiveColor = isPremiumBlack
+                    ? (isDark ? Colors.white.withValues(alpha: 0.72) : Colors.black.withValues(alpha: 0.62))
+                    : scheme.onSurface.withValues(alpha: 0.68);
+
+                final Color barBg = isDark
+                    ? const Color(0xFF1C1C1E).withValues(alpha: 0.80)
+                    : Colors.white.withValues(alpha: 0.88);
+                final Color barBorder = isDark
+                    ? Colors.white.withValues(alpha: 0.14)
+                    : Colors.black.withValues(alpha: 0.08);
+                final Color activePillBg = isPremiumBlack
+                    ? (isDark ? Colors.white.withValues(alpha: 0.16) : Colors.black.withValues(alpha: 0.08))
+                    : accentColor.withValues(alpha: isDark ? 0.22 : 0.14);
+                final Color activePillBorder = isPremiumBlack
+                    ? (isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.05))
+                    : accentColor.withValues(alpha: 0.30);
+
+                return ClipRRect(
                   borderRadius: BorderRadius.circular(34),
                   child: BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
@@ -146,7 +308,6 @@ class _MainShellPageState extends State<MainShellPage> {
                       ),
                       child: Stack(
                         children: [
-                          // Liquid hit-a-wall sliding active pill indicator
                           LiquidPillIndicator(
                             itemCount: 4,
                             selectedIndex: _currentIndex,
@@ -154,10 +315,9 @@ class _MainShellPageState extends State<MainShellPage> {
                             color: activePillBg,
                             border: Border.all(
                               color: activePillBorder,
-                              width: 0.6,
+                              width: 0.7,
                             ),
                           ),
-                          // Icon-only navigation items
                           Row(
                             children: [
                               _NavBarIconItem(
@@ -174,7 +334,7 @@ class _MainShellPageState extends State<MainShellPage> {
                               _NavBarIconItem(
                                 isSelected: _currentIndex == 1,
                                 onTap: () => _selectTab(1),
-                                builder: (color, size) => _RunningShoeIcon(
+                                builder: (color, size) => RunningShoeIcon(
                                   color: color,
                                   size: size,
                                 ),
@@ -207,33 +367,13 @@ class _MainShellPageState extends State<MainShellPage> {
                       ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ],
       ),
     );
-  }
-}
-
-class _KeepAlivePage extends StatefulWidget {
-  final Widget child;
-  const _KeepAlivePage({required this.child});
-
-  @override
-  State<_KeepAlivePage> createState() => _KeepAlivePageState();
-}
-
-class _KeepAlivePageState extends State<_KeepAlivePage>
-    with AutomaticKeepAliveClientMixin {
-  @override
-  bool get wantKeepAlive => true;
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    return RepaintBoundary(child: widget.child);
   }
 }
 
@@ -261,7 +401,7 @@ class _NavBarIconItemState extends State<_NavBarIconItem> {
 
   @override
   Widget build(BuildContext context) {
-    final double targetScale = _isPressed ? 0.85 : (widget.isSelected ? 1.14 : 1.0);
+    final double targetScale = _isPressed ? 0.84 : (widget.isSelected ? 1.15 : 1.0);
     final Color iconColor =
         widget.isSelected ? widget.accentColor : widget.inactiveColor;
 
@@ -279,7 +419,7 @@ class _NavBarIconItemState extends State<_NavBarIconItem> {
           child: Center(
             child: AnimatedScale(
               scale: targetScale,
-              duration: Duration(milliseconds: _isPressed ? 90 : 340),
+              duration: Duration(milliseconds: _isPressed ? 80 : 340),
               curve: _isPressed ? Curves.easeOut : Curves.easeOutBack,
               child: TweenAnimationBuilder<Color?>(
                 tween: ColorTween(end: iconColor),
@@ -294,89 +434,6 @@ class _NavBarIconItemState extends State<_NavBarIconItem> {
       ),
     );
   }
-}
-
-/// Crisp side-profile athletic running shoe icon.
-class _RunningShoeIcon extends StatelessWidget {
-  final Color color;
-  final double size;
-
-  const _RunningShoeIcon({required this.color, required this.size});
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size.square(size),
-      painter: _RunningShoePainter(color),
-    );
-  }
-}
-
-class _RunningShoePainter extends CustomPainter {
-  final Color color;
-  _RunningShoePainter(this.color);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final double w = size.width;
-    final double h = size.height;
-
-    final Paint fillPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill
-      ..isAntiAlias = true;
-
-    // Upper body of running shoe
-    final Path upper = Path()
-      ..moveTo(w * 0.10, h * 0.63)
-      ..lineTo(w * 0.14, h * 0.34)
-      ..quadraticBezierTo(w * 0.18, h * 0.30, w * 0.24, h * 0.36)
-      ..quadraticBezierTo(w * 0.33, h * 0.44, w * 0.41, h * 0.34)
-      ..lineTo(w * 0.45, h * 0.29)
-      ..quadraticBezierTo(w * 0.48, h * 0.27, w * 0.51, h * 0.31)
-      ..lineTo(w * 0.67, h * 0.47)
-      ..quadraticBezierTo(w * 0.87, h * 0.50, w * 0.92, h * 0.59)
-      ..quadraticBezierTo(w * 0.94, h * 0.64, w * 0.88, h * 0.65)
-      ..lineTo(w * 0.10, h * 0.65)
-      ..close();
-
-    canvas.drawPath(upper, fillPaint);
-
-    // Cushioned running midsole / outsole with slight separation gap
-    final Path sole = Path()
-      ..moveTo(w * 0.08, h * 0.70)
-      ..lineTo(w * 0.89, h * 0.70)
-      ..quadraticBezierTo(w * 0.94, h * 0.70, w * 0.93, h * 0.74)
-      ..quadraticBezierTo(w * 0.90, h * 0.79, w * 0.77, h * 0.79)
-      ..lineTo(w * 0.13, h * 0.79)
-      ..quadraticBezierTo(w * 0.07, h * 0.79, w * 0.08, h * 0.70)
-      ..close();
-
-    canvas.drawPath(sole, fillPaint);
-
-    // Subtle speed-lace accent lines on vamp (drawn as background-cutout via blend or thin bright lines)
-    final Paint strokePaint = Paint()
-      ..color = color.withValues(alpha: 0.45)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.06
-      ..strokeCap = StrokeCap.round
-      ..isAntiAlias = true;
-
-    canvas.drawLine(
-      Offset(w * 0.05, h * 0.50),
-      Offset(w * 0.10, h * 0.50),
-      strokePaint,
-    );
-    canvas.drawLine(
-      Offset(w * 0.02, h * 0.60),
-      Offset(w * 0.07, h * 0.60),
-      strokePaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _RunningShoePainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
 /// Muscular man double-bicep flex silhouette icon.
@@ -409,36 +466,27 @@ class _MuscularManPainter extends CustomPainter {
       ..style = PaintingStyle.fill
       ..isAntiAlias = true;
 
-    // Head
     canvas.drawCircle(Offset(w * 0.50, h * 0.21), w * 0.11, paint);
 
-    // Muscular double-bicep torso & flexing arms
     final Path flexPose = Path()
-      // Start at top of left shoulder/trap
       ..moveTo(w * 0.42, h * 0.35)
       ..quadraticBezierTo(w * 0.34, h * 0.35, w * 0.28, h * 0.39)
-      // Left bicep upper peak
       ..quadraticBezierTo(w * 0.23, h * 0.32, w * 0.18, h * 0.36)
-      // Left forearm up to fist
       ..lineTo(w * 0.19, h * 0.25)
       ..arcToPoint(
         Offset(w * 0.10, h * 0.25),
         radius: Radius.circular(w * 0.045),
         clockwise: false,
       )
-      // Left outer forearm down to elbow
       ..lineTo(w * 0.09, h * 0.42)
       ..quadraticBezierTo(w * 0.09, h * 0.49, w * 0.18, h * 0.49)
-      // Underarm to left lat / V-taper
       ..quadraticBezierTo(w * 0.26, h * 0.49, w * 0.31, h * 0.47)
       ..quadraticBezierTo(w * 0.33, h * 0.62, w * 0.36, h * 0.87)
       ..quadraticBezierTo(w * 0.36, h * 0.90, w * 0.40, h * 0.90)
       ..lineTo(w * 0.60, h * 0.90)
       ..quadraticBezierTo(w * 0.64, h * 0.90, w * 0.64, h * 0.87)
-      // Right V-taper up to underarm
       ..quadraticBezierTo(w * 0.67, h * 0.62, w * 0.69, h * 0.47)
       ..quadraticBezierTo(w * 0.74, h * 0.49, w * 0.82, h * 0.49)
-      // Right elbow up outer forearm
       ..quadraticBezierTo(w * 0.91, h * 0.49, w * 0.91, h * 0.42)
       ..lineTo(w * 0.90, h * 0.25)
       ..arcToPoint(
@@ -446,10 +494,8 @@ class _MuscularManPainter extends CustomPainter {
         radius: Radius.circular(w * 0.045),
         clockwise: false,
       )
-      // Right inner forearm to bicep peak
       ..lineTo(w * 0.82, h * 0.36)
       ..quadraticBezierTo(w * 0.77, h * 0.32, w * 0.72, h * 0.39)
-      // Right shoulder/trap to neck
       ..quadraticBezierTo(w * 0.66, h * 0.35, w * 0.58, h * 0.35)
       ..close();
 
@@ -494,7 +540,6 @@ class _StockUpPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..isAntiAlias = true;
 
-    // Zig-zag rising stock line
     final Path stockLine = Path()
       ..moveTo(w * 0.10, h * 0.74)
       ..lineTo(w * 0.36, h * 0.48)
@@ -503,7 +548,6 @@ class _StockUpPainter extends CustomPainter {
 
     canvas.drawPath(stockLine, linePaint);
 
-    // Crisp upward-right arrowhead
     final Path arrowHead = Path()
       ..moveTo(w * 0.64, h * 0.26)
       ..lineTo(w * 0.88, h * 0.24)

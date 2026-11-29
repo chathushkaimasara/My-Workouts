@@ -48,6 +48,8 @@ dependencies:
   confetti: ^0.8.0
   screenshot: ^3.0.0
   home_widget: ^0.10.0
+  flutter_map: ^8.3.2
+  latlong2: ^0.10.1
 
 dev_dependencies:
   flutter_test:

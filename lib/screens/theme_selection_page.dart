@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart'; 
 import '../state/workout_state.dart';
+import '../widgets/anchored_popup.dart';
 import '../widgets/bouncing_widget.dart';
 
 class ThemeSelectionPage extends StatelessWidget {
@@ -11,42 +12,40 @@ class ThemeSelectionPage extends StatelessWidget {
 
   const ThemeSelectionPage({super.key, required this.appState});
 
-  void _showColorPickerDialog(BuildContext context, bool isDark, Color dialogBg, Color textColor) {
+  void _showColorPickerDialog(
+    BuildContext context,
+    bool isDark,
+    Color dialogBg,
+    Color textColor, {
+    BuildContext? anchorContext,
+  }) {
     Color pickerColor = appState.customThemeColor; 
 
-    showGeneralDialog(
+    showAnchoredGeneralDialog(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.7),
-      barrierDismissible: true,
-      barrierLabel: "Dismiss",
-      transitionDuration: const Duration(milliseconds: 300), 
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
-        return FadeTransition(
-          opacity: animation,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.85, end: 1.0).animate(
-              CurvedAnimation(parent: animation, curve: Curves.easeOutBack)
-            ),
-            child: child,
-          ),
-        );
-      },
-      pageBuilder: (context, animation, secondaryAnimation) {
+      anchorContext: anchorContext,
+      builder: (dialogContext) {
         return AlertDialog(
           backgroundColor: dialogBg,
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: Text('Pick Custom Color', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-          content: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            child: _OptimizedColorPicker(
-              initialColor: pickerColor,
-              onColorChanged: (color) => pickerColor = color,
+          title: PopupStaggerItem(
+            index: 0,
+            child: Text('Pick Custom Color', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+          ),
+          content: PopupStaggerItem(
+            index: 1,
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: _OptimizedColorPicker(
+                initialColor: pickerColor,
+                onColorChanged: (color) => pickerColor = color,
+              ),
             ),
           ),
           actions: [
             BouncingWidget(
-              onTap: () => Navigator.pop(context),
+              onTap: () => Navigator.pop(dialogContext),
               child: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: Text('Cancel', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w600)),
@@ -55,7 +54,7 @@ class ThemeSelectionPage extends StatelessWidget {
             BouncingWidget(
               onTap: () {
                 appState.setCustomThemeColor(pickerColor);
-                Navigator.pop(context);
+                Navigator.pop(dialogContext);
               },
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -106,16 +105,26 @@ class ThemeSelectionPage extends StatelessWidget {
                             Text('Custom Theme', style: TextStyle(color: subTextColor, fontSize: 16, fontWeight: FontWeight.bold)),
                             const SizedBox(height: 10),
                             
-                            CustomThemeCard(
-                              appState: appState,
-                              isDark: isDark,
-                              isPremiumBlack: isPremiumBlack,
-                              scheme: scheme,
-                              cardColor: cardColor,
-                              textColor: textColor,
-                              subTextColor: subTextColor,
-                              dividerColor: dividerColor,
-                              onTap: () => _showColorPickerDialog(context, isDark, dialogBg, textColor),
+                            Builder(
+                              builder: (cardCtx) {
+                                return CustomThemeCard(
+                                  appState: appState,
+                                  isDark: isDark,
+                                  isPremiumBlack: isPremiumBlack,
+                                  scheme: scheme,
+                                  cardColor: cardColor,
+                                  textColor: textColor,
+                                  subTextColor: subTextColor,
+                                  dividerColor: dividerColor,
+                                  onTap: () => _showColorPickerDialog(
+                                    context,
+                                    isDark,
+                                    dialogBg,
+                                    textColor,
+                                    anchorContext: cardCtx,
+                                  ),
+                                );
+                              },
                             ),
 
                             if (appState.customColorHistory.isNotEmpty) ...[
@@ -361,12 +370,12 @@ class _CustomThemeCardState extends State<CustomThemeCard> with TickerProviderSt
           height: 180, 
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: widget.cardColor,
+            color: isCustomSelected
+                ? (widget.isPremiumBlack
+                    ? (widget.isDark ? const Color(0xFF1F1F24) : const Color(0xFFEBEBF0))
+                    : widget.scheme.primary.withValues(alpha: widget.isDark ? 0.16 : 0.10))
+                : widget.cardColor,
             borderRadius: BorderRadius.circular(28), 
-            border: Border.all(
-              color: isCustomSelected ? widget.scheme.primary : Colors.transparent,
-              width: 2,
-            ),
             boxShadow: !widget.isDark && widget.isPremiumBlack && !isCustomSelected
               ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
           ),
@@ -416,7 +425,6 @@ class _CustomThemeCardState extends State<CustomThemeCard> with TickerProviderSt
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: paintColor,
-                        border: Border.all(color: widget.dividerColor, width: 2),
                         boxShadow: [
                           BoxShadow(color: paintColor.withValues(alpha: 0.4), blurRadius: 15, offset: const Offset(0, 5))
                         ],
@@ -521,12 +529,12 @@ class _CuratedPresetCardState extends State<CuratedPresetCard> with TickerProvid
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 250),
           decoration: BoxDecoration(
-            color: widget.cardColor,
+            color: isSelected
+                ? (widget.isPremiumBlack
+                    ? (widget.isDark ? const Color(0xFF1F1F24) : const Color(0xFFEBEBF0))
+                    : widget.scheme.primary.withValues(alpha: widget.isDark ? 0.16 : 0.10))
+                : widget.cardColor,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: isSelected ? widget.scheme.primary : Colors.transparent,
-              width: 2,
-            ),
             boxShadow: !widget.isDark && widget.isPremiumBlack && !isSelected 
               ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
           ),
@@ -677,11 +685,9 @@ class _RecentColorCircleState extends State<RecentColorCircle> with TickerProvid
                 decoration: BoxDecoration(
                   color: widget.historyColor,
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isSelected ? widget.textColor : widget.dividerColor,
-                    width: isSelected ? 2.5 : 1,
-                  ),
-                  boxShadow: isSelected ? [BoxShadow(color: widget.historyColor.withValues(alpha: 0.4), blurRadius: 8, offset: const Offset(0, 3))] : [],
+                  boxShadow: isSelected
+                      ? [BoxShadow(color: widget.historyColor.withValues(alpha: 0.48), blurRadius: 12, offset: const Offset(0, 3))]
+                      : [],
                 ),
                 child: isSelected ? Icon(Icons.check, color: widget.historyColor.computeLuminance() > 0.6 ? Colors.black : Colors.white, size: 20) : null,
               ),

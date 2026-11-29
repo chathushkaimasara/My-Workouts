@@ -8,10 +8,18 @@ import 'package:confetti/confetti.dart';
 import 'package:screenshot/screenshot.dart'; 
 import 'package:path_provider/path_provider.dart'; 
 import 'package:share_plus/share_plus.dart'; 
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import '../data/map_tile_config.dart';
 import '../state/workout_state.dart';
 import '../models/workout_models.dart';
+import '../widgets/anchored_popup.dart';
 import '../widgets/bouncing_widget.dart';
 import '../widgets/liquid_pill_indicator.dart';
+import '../widgets/live_pulse_dot.dart';
+import '../widgets/profile_avatar_button.dart';
+import '../widgets/route_preview_canvas.dart';
+import '../widgets/running_shoe_icon.dart';
 
 class ProgressPage extends StatefulWidget {
   final WorkoutState appState;
@@ -82,16 +90,21 @@ class _ProgressPageState extends State<ProgressPage> {
     _repsController = null;
   }
 
-  void _showAddWeightDialog(BuildContext context, String exerciseName) {
+  void _showAddWeightDialog(
+    BuildContext context,
+    String exerciseName, {
+    BuildContext? anchorContext,
+  }) {
     if (_addWeightOverlayEntry != null) return;
     
     _weightController = TextEditingController();
     _repsController = TextEditingController(text: "1"); 
+    final Alignment originAlignment = computeSourceAlignment(anchorContext);
 
     _addWeightOverlayEntry = OverlayEntry(
-      builder: (context) {
+      builder: (overlayCtx) {
         return Material(
-          color: Colors.black.withValues(alpha: 0.7),
+          color: Colors.black.withValues(alpha: 0.72),
           child: Stack(
             children: [
               Positioned.fill(
@@ -104,11 +117,12 @@ class _ProgressPageState extends State<ProgressPage> {
               Center(
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0.0, end: 1.0),
-                  duration: const Duration(milliseconds: 250),
+                  duration: const Duration(milliseconds: 280),
                   curve: Curves.easeOutBack,
                   builder: (context, value, child) {
                     return Transform.scale(
-                      scale: value,
+                      scale: 0.74 + (0.26 * value),
+                      alignment: originAlignment,
                       child: Opacity(opacity: value.clamp(0.0, 1.0), child: child),
                     );
                   },
@@ -120,11 +134,14 @@ class _ProgressPageState extends State<ProgressPage> {
                         final bool isDark = widget.appState.isDarkMode;
                         final bool useMaterialYou = widget.appState.useMaterialYou;
                         final ColorScheme scheme = Theme.of(this.context).colorScheme;
+                        final bool isPremiumBlack = !useMaterialYou && widget.appState.themePresetId == 'default_black';
 
-                        final Color dialogBg = useMaterialYou ? scheme.surfaceContainerHigh : (isDark ? const Color(0xFF121212) : Colors.white);
-                        final Color textColor = useMaterialYou ? scheme.onSurface : (isDark ? Colors.white : Colors.black);
-                        final Color hintColor = useMaterialYou ? scheme.onSurfaceVariant : Colors.grey;
-                        final Color underlineColor = useMaterialYou ? scheme.outline : Colors.grey.shade600;
+                        final Color dialogBg = isPremiumBlack ? (isDark ? const Color(0xFF121212) : Colors.white) : scheme.surfaceContainerHigh;
+                        final Color textColor = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.onSurface;
+                        final Color hintColor = isPremiumBlack ? Colors.grey : scheme.onSurfaceVariant;
+                        final Color underlineColor = isPremiumBlack ? Colors.grey.shade600 : scheme.outline;
+                        final Color prAccent = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.primary;
+                        final Color onPrAccent = isPremiumBlack ? (isDark ? Colors.black : Colors.white) : scheme.onPrimary;
 
                         final bool isKg = widget.appState.isKg;
                         final String currentUnit = isKg ? "kg" : "lbs";
@@ -133,63 +150,75 @@ class _ProgressPageState extends State<ProgressPage> {
                           backgroundColor: dialogBg,
                           surfaceTintColor: Colors.transparent, 
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                          title: Text('Record Set', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+                          title: PopupStaggerItem(
+                            index: 0,
+                            child: Text('Record Set', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+                          ),
                           content: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Row(
-                                children: [
-                                  // WEIGHT INPUT
-                                  Expanded(
-                                    flex: 2,
-                                    child: TextField(
-                                      controller: _weightController,
-                                      style: TextStyle(color: textColor, fontSize: 20, fontWeight: FontWeight.bold),
-                                      cursorColor: textColor,
-                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))],
-                                      autofocus: true,
-                                      decoration: InputDecoration(
-                                        labelText: 'Weight',
-                                        labelStyle: TextStyle(color: hintColor, fontSize: 14, fontWeight: FontWeight.normal),
-                                        suffixText: currentUnit,
-                                        suffixStyle: TextStyle(color: hintColor),
-                                        enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: underlineColor)),
-                                        focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: textColor, width: 2)),
+                              PopupStaggerItem(
+                                index: 1,
+                                child: Row(
+                                  children: [
+                                    // WEIGHT INPUT
+                                    Expanded(
+                                      flex: 2,
+                                      child: TextField(
+                                        controller: _weightController,
+                                        style: TextStyle(color: textColor, fontSize: 20, fontWeight: FontWeight.bold),
+                                        cursorColor: textColor,
+                                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))],
+                                        autofocus: true,
+                                        decoration: InputDecoration(
+                                          labelText: 'Weight',
+                                          labelStyle: TextStyle(color: hintColor, fontSize: 14, fontWeight: FontWeight.normal),
+                                          suffixText: currentUnit,
+                                          suffixStyle: TextStyle(color: hintColor),
+                                          enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: underlineColor)),
+                                          focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: textColor, width: 2)),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 20),
-                                  // REPS INPUT
-                                  Expanded(
-                                    flex: 1,
-                                    child: TextField(
-                                      controller: _repsController,
-                                      style: TextStyle(color: textColor, fontSize: 20, fontWeight: FontWeight.bold),
-                                      cursorColor: textColor,
-                                      keyboardType: TextInputType.number,
-                                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                                      decoration: InputDecoration(
-                                        labelText: 'Reps',
-                                        labelStyle: TextStyle(color: hintColor, fontSize: 14, fontWeight: FontWeight.normal),
-                                        enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: underlineColor)),
-                                        focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: textColor, width: 2)),
+                                    const SizedBox(width: 20),
+                                    // REPS INPUT
+                                    Expanded(
+                                      flex: 1,
+                                      child: TextField(
+                                        controller: _repsController,
+                                        style: TextStyle(color: textColor, fontSize: 20, fontWeight: FontWeight.bold),
+                                        cursorColor: textColor,
+                                        keyboardType: TextInputType.number,
+                                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                                        decoration: InputDecoration(
+                                          labelText: 'Reps',
+                                          labelStyle: TextStyle(color: hintColor, fontSize: 14, fontWeight: FontWeight.normal),
+                                          enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: underlineColor)),
+                                          focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: textColor, width: 2)),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                               const SizedBox(height: 30),
-                              _buildUnitToggle(isDark, isKg, useMaterialYou, scheme),
+                              PopupStaggerItem(
+                                index: 2,
+                                child: _buildUnitToggle(isDark, isKg, useMaterialYou, scheme),
+                              ),
                             ],
                           ),
                           actions: [
-                            TextButton(
-                              onPressed: _closeAddWeightDialog,
-                              child: Text('Cancel', style: TextStyle(color: hintColor)),
+                            BouncingWidget(
+                              onTap: _closeAddWeightDialog,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                child: Text('Cancel', style: TextStyle(color: hintColor, fontWeight: FontWeight.w600)),
+                              ),
                             ),
-                            TextButton(
-                              onPressed: () {
+                            BouncingWidget(
+                              onTap: () {
                                 if (_weightController != null && _weightController!.text.trim().isNotEmpty) {
                                   double? weight = double.tryParse(_weightController!.text.trim());
                                   int reps = int.tryParse(_repsController?.text.trim() ?? "1") ?? 1;
@@ -203,8 +232,8 @@ class _ProgressPageState extends State<ProgressPage> {
                                       _confettiController.play();
                                       ScaffoldMessenger.of(this.context).showSnackBar(
                                         SnackBar(
-                                          content: Text('🎉 New Personal Record on $exerciseName!', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-                                          backgroundColor: Colors.green.shade600,
+                                          content: Text('🎉 New Personal Record on $exerciseName!', style: TextStyle(fontWeight: FontWeight.bold, color: onPrAccent)),
+                                          backgroundColor: prAccent,
                                           behavior: SnackBarBehavior.floating,
                                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                                           duration: const Duration(seconds: 3),
@@ -215,7 +244,10 @@ class _ProgressPageState extends State<ProgressPage> {
                                 }
                                 _closeAddWeightDialog();
                               },
-                              child: Text('Save', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                child: Text('Save', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+                              ),
                             ),
                           ],
                         );
@@ -233,10 +265,11 @@ class _ProgressPageState extends State<ProgressPage> {
   }
 
   Widget _buildUnitToggle(bool isDark, bool isKg, bool useMaterialYou, ColorScheme scheme) {
-    final Color bg = useMaterialYou ? scheme.surfaceContainerHighest : (isDark ? const Color(0xFF2C2C2E) : Colors.grey.shade200);
-    final Color thumbBg = useMaterialYou ? scheme.primary : (isDark ? const Color(0xFF48484A) : Colors.white);
-    final Color activeText = useMaterialYou ? scheme.onPrimary : (isDark ? Colors.white : Colors.black);
-    final Color inactiveText = useMaterialYou ? scheme.onSurfaceVariant : Colors.grey;
+    final bool isPremiumBlack = !useMaterialYou && widget.appState.themePresetId == 'default_black';
+    final Color bg = !isPremiumBlack ? scheme.surfaceContainerHighest : (isDark ? const Color(0xFF2C2C2E) : Colors.grey.shade200);
+    final Color thumbBg = !isPremiumBlack ? scheme.primary : (isDark ? const Color(0xFF48484A) : Colors.white);
+    final Color activeText = !isPremiumBlack ? scheme.onPrimary : (isDark ? Colors.white : Colors.black);
+    final Color inactiveText = !isPremiumBlack ? scheme.onSurfaceVariant : Colors.grey;
 
     return GestureDetector(
       onTap: () {
@@ -397,37 +430,49 @@ class _ProgressPageState extends State<ProgressPage> {
                                             ),
                                             Row(
                                               children: [
-                                                BouncingWidget(
-                                                  onTap: () => _showAddWeightDialog(context, name),
-                                                  child: CircleAvatar(
-                                                    radius: 20,
-                                                    backgroundColor: btnBg,
-                                                    child: Icon(Icons.add, color: textColor, size: 20),
-                                                  ),
+                                                Builder(
+                                                  builder: (addBtnCtx) {
+                                                    return BouncingWidget(
+                                                      onTap: () => _showAddWeightDialog(
+                                                        context,
+                                                        name,
+                                                        anchorContext: addBtnCtx,
+                                                      ),
+                                                      child: CircleAvatar(
+                                                        radius: 20,
+                                                        backgroundColor: btnBg,
+                                                        child: Icon(Icons.add, color: textColor, size: 20),
+                                                      ),
+                                                    );
+                                                  },
                                                 ),
                                                 const SizedBox(width: 12),
-                                                BouncingWidget(
-                                                  onTap: () {
-                                                    if (records.isNotEmpty) {
-                                                      // THE FIX: Provide instantaneous feedback when tapped
-                                                      HapticFeedback.lightImpact();
-                                                      Navigator.push(
-                                                        context,
-                                                        MaterialPageRoute(
-                                                          builder: (context) => ChartPage(
-                                                            appState: widget.appState,
-                                                            exerciseName: name,
-                                                            globalUnitPreference: globalUnit,
-                                                          ),
-                                                        ),
-                                                      );
-                                                    }
+                                                Builder(
+                                                  builder: (chartBtnCtx) {
+                                                    return BouncingWidget(
+                                                      onTap: () {
+                                                        if (records.isNotEmpty) {
+                                                          HapticFeedback.lightImpact();
+                                                          Navigator.push(
+                                                            context,
+                                                            buildAnchoredPageRoute(
+                                                              anchorContext: chartBtnCtx,
+                                                              builder: (context) => ChartPage(
+                                                                appState: widget.appState,
+                                                                exerciseName: name,
+                                                                globalUnitPreference: globalUnit,
+                                                              ),
+                                                            ),
+                                                          );
+                                                        }
+                                                      },
+                                                      child: CircleAvatar(
+                                                        radius: 20,
+                                                        backgroundColor: btnBg,
+                                                        child: Icon(Icons.show_chart, color: records.isNotEmpty ? textColor : (useMaterialYou ? scheme.outline : Colors.grey), size: 20),
+                                                      ),
+                                                    );
                                                   },
-                                                  child: CircleAvatar(
-                                                    radius: 20,
-                                                    backgroundColor: btnBg,
-                                                    child: Icon(Icons.show_chart, color: records.isNotEmpty ? textColor : (useMaterialYou ? scheme.outline : Colors.grey), size: 20),
-                                                  ),
                                                 ),
                                               ],
                                             )
@@ -452,6 +497,22 @@ class _ProgressPageState extends State<ProgressPage> {
                         cardColor: cardColor,
                         primaryColor: primaryColor,
                         invertedColor: invertedColor,
+                        isDark: isDark,
+                        useMaterialYou: useMaterialYou,
+                        scheme: scheme,
+                      ),
+                    ),
+                    _KeepAliveProgressTab(
+                      child: _buildRunsView(
+                        context: context,
+                        topPadding: sessionsTopPadding,
+                        textColor: textColor,
+                        subTextColor: subTextColor,
+                        cardColor: cardColor,
+                        primaryColor: primaryColor,
+                        dialogBg: isDark
+                            ? (useMaterialYou ? scheme.surfaceContainerHigh : const Color(0xFF141416))
+                            : (useMaterialYou ? scheme.surfaceContainerHigh : Colors.white),
                         isDark: isDark,
                         useMaterialYou: useMaterialYou,
                         scheme: scheme,
@@ -509,24 +570,33 @@ class _ProgressPageState extends State<ProgressPage> {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
+                                if (!widget.showBackButton) ...[
+                                  const SizedBox(width: 12),
+                                  ProfileAvatarButton(
+                                    appState: widget.appState,
+                                    textColor: textColor,
+                                    borderColor: isPremiumBlack
+                                        ? (isDark ? Colors.white24 : Colors.black12)
+                                        : scheme.outlineVariant,
+                                  ),
+                                ],
                               ],
                             ),
                           ),
                           const SizedBox(height: 16),
 
-                          // Tab selector: Exercises vs Sessions (pill with liquid wall-hit indicator)
+                          // Tab selector: Exercises vs Sessions vs Runs (borderless pill with liquid wall-hit indicator)
                           Container(
                             height: 44,
                             padding: const EdgeInsets.all(4),
                             decoration: BoxDecoration(
                               color: unselectedChipBg,
                               borderRadius: BorderRadius.circular(22),
-                              border: Border.all(color: chipBorderColor, width: 0.5),
                             ),
                             child: Stack(
                               children: [
                                 LiquidPillIndicator(
-                                  itemCount: 2,
+                                  itemCount: 3,
                                   selectedIndex: _selectedTab,
                                   borderRadius: BorderRadius.circular(18),
                                   color: primaryColor,
@@ -577,16 +647,30 @@ class _ProgressPageState extends State<ProgressPage> {
                                               ),
                                               if (widget.appState.activeSession != null) ...[
                                                 const SizedBox(width: 6),
-                                                Container(
-                                                  width: 7,
-                                                  height: 7,
-                                                  decoration: const BoxDecoration(
-                                                    color: Colors.green,
-                                                    shape: BoxShape.circle,
-                                                  ),
+                                                LivePulseDot(
+                                                  color: widget.appState.resolveLiveIndicatorColor(context),
+                                                  size: 7,
+                                                  isAnimating: true,
                                                 ),
                                               ],
                                             ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () => _switchTab(2),
+                                        child: Center(
+                                          child: AnimatedDefaultTextStyle(
+                                            duration: const Duration(milliseconds: 220),
+                                            style: TextStyle(
+                                              color: _selectedTab == 2 ? invertedColor : textColor,
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 13,
+                                            ),
+                                            child: const Text('Runs'),
                                           ),
                                         ),
                                       ),
@@ -674,38 +758,50 @@ class _ProgressPageState extends State<ProgressPage> {
     return '${months[dt.month - 1]} ${dt.day}, ${dt.year} • $hour:$min $ampm';
   }
 
-  void _confirmDeleteSession(BuildContext context, WorkoutSession session, bool isDark, bool useMaterialYou, ColorScheme scheme, Color dialogBg, Color textColor) {
-    showGeneralDialog(
+  void _confirmDeleteSession(
+    BuildContext context,
+    WorkoutSession session,
+    bool isDark,
+    bool useMaterialYou,
+    ColorScheme scheme,
+    Color dialogBg,
+    Color textColor, {
+    BuildContext? anchorContext,
+  }) {
+    showAnchoredGeneralDialog(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.7),
-      barrierDismissible: true,
-      barrierLabel: "Dismiss",
-      transitionDuration: const Duration(milliseconds: 350),
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
-        return Transform.scale(
-          scale: CurvedAnimation(parent: animation, curve: Curves.easeOutBack).value,
-          child: FadeTransition(opacity: animation, child: child),
-        );
-      },
-      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+      anchorContext: anchorContext,
+      builder: (dialogContext) {
         return AlertDialog(
           backgroundColor: dialogBg,
           surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text('Delete Session', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-          content: Text('Remove this ${session.dayName} session from your workout history?', style: TextStyle(color: textColor.withValues(alpha: 0.8))),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: PopupStaggerItem(
+            index: 0,
+            child: Text('Delete Session', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+          ),
+          content: PopupStaggerItem(
+            index: 1,
+            child: Text('Remove this ${session.dayName} session from your workout history?', style: TextStyle(color: textColor.withValues(alpha: 0.8))),
+          ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text('Cancel', style: TextStyle(color: Colors.grey.shade500)),
+            BouncingWidget(
+              onTap: () => Navigator.pop(dialogContext),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text('Cancel', style: TextStyle(color: Colors.grey.shade500, fontWeight: FontWeight.w600)),
+              ),
             ),
-            TextButton(
-              onPressed: () {
+            BouncingWidget(
+              onTap: () {
                 widget.appState.deleteSession(session);
                 Navigator.pop(dialogContext);
                 HapticFeedback.mediumImpact();
               },
-              child: const Text('Delete', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text('Delete', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+              ),
             ),
           ],
         );
@@ -807,47 +903,47 @@ class _ProgressPageState extends State<ProgressPage> {
 
         // Live Active Session Banner if active
         if (activeSession != null) ...[
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.green.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.green.withValues(alpha: 0.4), width: 1.5),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: const BoxDecoration(color: Colors.green, shape: BoxShape.circle),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Active Workout: ${activeSession.dayName}', style: TextStyle(color: textColor, fontWeight: FontWeight.bold, fontSize: 15)),
-                      const SizedBox(height: 2),
-                      Text('Duration: ${activeSession.durationFormatted}', style: TextStyle(color: subTextColor, fontSize: 13)),
-                    ],
+          (() {
+            final Color liveColor = widget.appState.resolveLiveIndicatorColor(context);
+            final Color onLive = liveColor.computeLuminance() > 0.55 ? Colors.black : Colors.white;
+            return Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: liveColor.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Row(
+                children: [
+                  LivePulseDot(color: liveColor, size: 10, isAnimating: true),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Active Workout: ${activeSession.dayName}', style: TextStyle(color: textColor, fontWeight: FontWeight.bold, fontSize: 15)),
+                        const SizedBox(height: 2),
+                        Text('Duration: ${activeSession.durationFormatted}', style: TextStyle(color: subTextColor, fontSize: 13)),
+                      ],
+                    ),
                   ),
-                ),
-                TextButton(
-                  onPressed: () {
-                    HapticFeedback.heavyImpact();
-                    widget.appState.endSession();
-                  },
-                  style: TextButton.styleFrom(
-                    backgroundColor: Colors.green,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  BouncingWidget(
+                    onTap: () {
+                      HapticFeedback.heavyImpact();
+                      widget.appState.endSession();
+                    },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: liveColor,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      child: Text('End Session', style: TextStyle(color: onLive, fontSize: 13, fontWeight: FontWeight.bold)),
+                    ),
                   ),
-                  child: const Text('End Session', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                ),
-              ],
-            ),
-          ),
+                ],
+              ),
+            );
+          })(),
           const SizedBox(height: 24),
         ],
 
@@ -924,13 +1020,24 @@ class _ProgressPageState extends State<ProgressPage> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  IconButton(
-                    icon: Icon(Icons.delete_outline, size: 20, color: Colors.red.shade400),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    onPressed: () => _confirmDeleteSession(
-                      context, session, isDark, useMaterialYou, scheme, cardColor, textColor,
-                    ),
+                  Builder(
+                    builder: (delSessCtx) {
+                      return IconButton(
+                        icon: Icon(Icons.delete_outline, size: 20, color: Colors.red.shade400),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () => _confirmDeleteSession(
+                          context,
+                          session,
+                          isDark,
+                          useMaterialYou,
+                          scheme,
+                          cardColor,
+                          textColor,
+                          anchorContext: delSessCtx,
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),
@@ -941,7 +1048,8 @@ class _ProgressPageState extends State<ProgressPage> {
   }
 
   Widget _buildSessionStatCard({
-    required IconData icon,
+    IconData? icon,
+    Widget? iconWidget,
     required String label,
     required String value,
     String? unit,
@@ -964,7 +1072,10 @@ class _ProgressPageState extends State<ProgressPage> {
         children: [
           Row(
             children: [
-              Icon(icon, size: 16, color: subTextColor),
+              if (iconWidget != null)
+                iconWidget
+              else
+                Icon(icon ?? Icons.analytics_outlined, size: 16, color: subTextColor),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -987,6 +1098,558 @@ class _ProgressPageState extends State<ProgressPage> {
               ],
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRunsView({
+    required BuildContext context,
+    required double topPadding,
+    required Color textColor,
+    required Color subTextColor,
+    required Color cardColor,
+    required Color primaryColor,
+    required Color dialogBg,
+    required bool isDark,
+    required bool useMaterialYou,
+    required ColorScheme scheme,
+  }) {
+    final bool inMiles = widget.appState.runUseMiles;
+    final double unitDiv = inMiles ? 1609.344 : 1000.0;
+    final String unitLabel = inMiles ? 'mi' : 'km';
+
+    final runs = widget.appState.runHistory.reversed.toList();
+    final double weeklyDist = widget.appState.getWeeklyRunDistanceMeters() / unitDiv;
+    final double monthlyDist = widget.appState.getMonthlyRunDistanceMeters() / unitDiv;
+    final double totalDist = widget.appState.getTotalRunDistanceMeters() / unitDiv;
+    final double avgPaceSecPerKm = widget.appState.getAverageRunPaceSecPerKm();
+    final double avgPaceUnit = inMiles ? avgPaceSecPerKm * 1.609344 : avgPaceSecPerKm;
+
+    String avgPaceStr = '--:--';
+    if (avgPaceUnit > 0) {
+      final totalSec = avgPaceUnit.round().clamp(0, 5999);
+      avgPaceStr = '${totalSec ~/ 60}:${(totalSec % 60).toString().padLeft(2, '0')}';
+    }
+
+    final Color routeColor = (!useMaterialYou && widget.appState.themePresetId == 'default_black')
+        ? (isDark ? Colors.white : Colors.black)
+        : primaryColor;
+
+    final recentRuns = widget.appState.runHistory.length > 7
+        ? widget.appState.runHistory.sublist(widget.appState.runHistory.length - 7)
+        : widget.appState.runHistory;
+
+    return ListView(
+      physics: const BouncingScrollPhysics(),
+      padding: EdgeInsets.only(
+        top: topPadding,
+        bottom: widget.showBackButton ? 40 : 120,
+        left: 20,
+        right: 20,
+      ),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _buildSessionStatCard(
+                icon: Icons.calendar_today,
+                label: 'This Week',
+                value: weeklyDist.toStringAsFixed(1),
+                unit: unitLabel,
+                cardColor: cardColor,
+                textColor: textColor,
+                subTextColor: subTextColor,
+                primaryColor: primaryColor,
+                isDark: isDark,
+                useMaterialYou: useMaterialYou,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _buildSessionStatCard(
+                icon: Icons.speed_rounded,
+                label: 'Avg Pace',
+                value: avgPaceStr,
+                unit: '/$unitLabel',
+                cardColor: cardColor,
+                textColor: textColor,
+                subTextColor: subTextColor,
+                primaryColor: primaryColor,
+                isDark: isDark,
+                useMaterialYou: useMaterialYou,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _buildSessionStatCard(
+                icon: Icons.event_note,
+                label: 'This Month',
+                value: monthlyDist.toStringAsFixed(1),
+                unit: unitLabel,
+                cardColor: cardColor,
+                textColor: textColor,
+                subTextColor: subTextColor,
+                primaryColor: primaryColor,
+                isDark: isDark,
+                useMaterialYou: useMaterialYou,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _buildSessionStatCard(
+                iconWidget: RunningShoeIcon(size: 18, color: subTextColor),
+                label: 'Total (${runs.length})',
+                value: totalDist.toStringAsFixed(1),
+                unit: unitLabel,
+                cardColor: cardColor,
+                textColor: textColor,
+                subTextColor: subTextColor,
+                primaryColor: primaryColor,
+                isDark: isDark,
+                useMaterialYou: useMaterialYou,
+              ),
+            ),
+          ],
+        ),
+        if (recentRuns.length >= 2) ...[
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: !isDark && !useMaterialYou
+                  ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]
+                  : [],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Recent Distance ($unitLabel)',
+                  style: TextStyle(color: textColor, fontSize: 15, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  height: 130,
+                  child: BarChart(
+                    BarChartData(
+                      gridData: const FlGridData(show: false),
+                      borderData: FlBorderData(show: false),
+                      titlesData: FlTitlesData(
+                        leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                        rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                        topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                        bottomTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            getTitlesWidget: (val, _) {
+                              final i = val.toInt();
+                              if (i < 0 || i >= recentRuns.length) return const SizedBox.shrink();
+                              final d = recentRuns[i].startTime;
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  '${d.month}/${d.day}',
+                                  style: TextStyle(color: subTextColor, fontSize: 10),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                      barGroups: recentRuns.asMap().entries.map((entry) {
+                        final double dist = entry.value.distanceMeters / unitDiv;
+                        return BarChartGroupData(
+                          x: entry.key,
+                          barRods: [
+                            BarChartRodData(
+                              toY: dist > 0 ? dist : 0.05,
+                              width: 18,
+                              color: routeColor,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ],
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 24),
+        Text(
+          'Run History',
+          style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 12),
+        if (runs.isEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: !isDark && !useMaterialYou
+                  ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]
+                  : [],
+            ),
+            child: Column(
+              children: [
+                RunningShoeIcon(size: 48, color: subTextColor),
+                const SizedBox(height: 12),
+                Text(
+                  'No Runs Tracked Yet',
+                  style: TextStyle(color: textColor, fontSize: 17, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Head to the Running tab and tap RUN to track distance, pace, route, and time.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: subTextColor, fontSize: 14),
+                ),
+              ],
+            ),
+          )
+        else
+          ...runs.map((run) {
+            return Builder(
+              builder: (runCardCtx) {
+                return BouncingWidget(
+                  onTap: () => _showRunDetailDialog(
+                    context: context,
+                    run: run,
+                    inMiles: inMiles,
+                    textColor: textColor,
+                    subTextColor: subTextColor,
+                    dialogBg: dialogBg,
+                    routeColor: routeColor,
+                    isDark: isDark,
+                    anchorContext: runCardCtx,
+                  ),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: cardColor,
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: !isDark && !useMaterialYou
+                          ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]
+                          : [],
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            color: isDark ? Colors.black : const Color(0xFFF2F2F7),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: run.routePoints.length >= 2
+                              ? ClipRRect(
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: RoutePreviewCanvas(
+                                    points: run.routePoints,
+                                    routeColor: routeColor,
+                                    gridColor: Colors.transparent,
+                                    showGrid: false,
+                                    strokeWidth: 2.2,
+                                    padding: const EdgeInsets.all(8),
+                                  ),
+                                )
+                              : RunningShoeIcon(color: routeColor, size: 24),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                run.title,
+                                style: TextStyle(
+                                  color: textColor,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                _formatDateTime(run.startTime),
+                                style: TextStyle(color: subTextColor, fontSize: 12),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                run.usedGps
+                                    ? '${run.formattedDistance(inMiles: inMiles)} • ${run.formattedDuration()} • ${run.formattedPace(inMiles: inMiles)}'
+                                    : '${run.formattedDuration()} • Timer Mode • ${run.calories} kcal',
+                                style: TextStyle(
+                                  color: routeColor,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Builder(
+                          builder: (delRunCtx) {
+                            return BouncingWidget(
+                              onTap: () => _confirmDeleteRun(
+                                context,
+                                run,
+                                dialogBg,
+                                textColor,
+                                anchorContext: delRunCtx,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: Icon(Icons.delete_outline, color: subTextColor, size: 20),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            );
+          }),
+      ],
+    );
+  }
+
+  void _confirmDeleteRun(
+    BuildContext context,
+    RunSession run,
+    Color dialogBg,
+    Color textColor, {
+    BuildContext? anchorContext,
+  }) {
+    showAnchoredGeneralDialog(
+      context: context,
+      anchorContext: anchorContext,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: dialogBg,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: PopupStaggerItem(
+            index: 0,
+            child: Text('Delete Run', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+          ),
+          content: PopupStaggerItem(
+            index: 1,
+            child: Text(
+              'Remove this ${run.title} from your run history?',
+              style: TextStyle(color: textColor.withValues(alpha: 0.8)),
+            ),
+          ),
+          actions: [
+            BouncingWidget(
+              onTap: () => Navigator.pop(dialogContext),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text('Cancel', style: TextStyle(color: Colors.grey.shade500, fontWeight: FontWeight.w600)),
+              ),
+            ),
+            BouncingWidget(
+              onTap: () {
+                widget.appState.deleteRunSession(run);
+                Navigator.pop(dialogContext);
+                HapticFeedback.mediumImpact();
+              },
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text('Delete', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showRunDetailDialog({
+    required BuildContext context,
+    required RunSession run,
+    required bool inMiles,
+    required Color textColor,
+    required Color subTextColor,
+    required Color dialogBg,
+    required Color routeColor,
+    required bool isDark,
+    BuildContext? anchorContext,
+  }) {
+    final bool canUseLiveMap = widget.appState.runMapEnabled &&
+        widget.appState.runMapConsentAccepted &&
+        run.routePoints.length >= 2;
+    final List<LatLng> mapPoints =
+        run.routePoints.map((p) => LatLng(p.lat, p.lng)).toList();
+
+    showAnchoredGeneralDialog(
+      context: context,
+      anchorContext: anchorContext,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: dialogBg,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: PopupStaggerItem(
+            index: 0,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(run.title, style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 2),
+                Text(_formatDateTime(run.startTime), style: TextStyle(color: subTextColor, fontSize: 12)),
+              ],
+            ),
+          ),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (run.routePoints.length >= 2)
+                  PopupStaggerItem(
+                    index: 1,
+                    child: Container(
+                      height: 190,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.black : const Color(0xFFF2F2F7),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: canUseLiveMap
+                            ? (() {
+                                final providerId = widget.appState.runMapProvider;
+                                final mapColorId = widget.appState.runMapColorId;
+                                final customMapColor = widget.appState.runMapCustomColorValue;
+                                final tileUrl = MapTileConfig.buildTileUrl(
+                                  providerId: providerId,
+                                  isDark: isDark,
+                                  cartoApiKey: widget.appState.runCartoApiKey,
+                                  mapColorId: mapColorId,
+                                );
+                                final subdomains = MapTileConfig.getSubdomains(providerId);
+                                Widget layer = TileLayer(
+                                  urlTemplate: tileUrl,
+                                  subdomains: subdomains,
+                                  tileProvider: NetworkTileProvider(
+                                    headers: MapTileConfig.buildHeaders(),
+                                  ),
+                                  userAgentPackageName: 'com.chathushka.workouts',
+                                  evictErrorTileStrategy: EvictErrorTileStrategy.dispose,
+                                );
+                                final ColorFilter? colorFilter = MapTileConfig.resolveColorFilter(
+                                  providerId: providerId,
+                                  isDark: isDark,
+                                  mapColorId: mapColorId,
+                                  customColorValue: customMapColor,
+                                );
+                                if (colorFilter != null) {
+                                  layer = ColorFiltered(
+                                    colorFilter: colorFilter,
+                                    child: layer,
+                                  );
+                                }
+                                return FlutterMap(
+                                  options: MapOptions(
+                                    initialCameraFit: CameraFit.bounds(
+                                      bounds: LatLngBounds.fromPoints(mapPoints),
+                                      padding: const EdgeInsets.all(24),
+                                    ),
+                                  ),
+                                  children: [
+                                    layer,
+                                    PolylineLayer(
+                                      polylines: [
+                                        Polyline(points: mapPoints, strokeWidth: 4.5, color: routeColor),
+                                      ],
+                                    ),
+                                  ],
+                                );
+                              })()
+                            : RoutePreviewCanvas(
+                                points: run.routePoints,
+                                routeColor: routeColor,
+                                gridColor: isDark
+                                    ? Colors.white.withValues(alpha: 0.05)
+                                    : Colors.black.withValues(alpha: 0.05),
+                              ),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                PopupStaggerItem(
+                  index: 2,
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          _runDetailMetric('Time', run.formattedDuration(), textColor, subTextColor),
+                          _runDetailMetric(
+                            'Distance',
+                            run.usedGps ? run.formattedDistance(inMiles: inMiles) : 'Timer',
+                            textColor,
+                            subTextColor,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          _runDetailMetric(
+                            'Avg Pace',
+                            run.usedGps ? run.formattedPace(inMiles: inMiles) : '--',
+                            textColor,
+                            subTextColor,
+                          ),
+                          _runDetailMetric('Calories', '${run.calories} kcal', textColor, subTextColor),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            BouncingWidget(
+              onTap: () => Navigator.pop(dialogContext),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text('Close', style: TextStyle(color: routeColor, fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _runDetailMetric(String label, String val, Color textColor, Color subTextColor) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(color: subTextColor, fontSize: 12)),
+          const SizedBox(height: 2),
+          Text(val, style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.bold)),
         ],
       ),
     );
@@ -1055,7 +1718,6 @@ class _FilterChip extends StatelessWidget {
             decoration: BoxDecoration(
               color: isSelected ? primaryColor : unselectedBg,
               borderRadius: BorderRadius.circular(20),
-              border: isSelected ? null : Border.all(color: borderColor, width: 0.5),
               boxShadow: !isDark && !useMaterialYou && !isSelected ? [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)] : [],
             ),
             child: Center(
@@ -1220,13 +1882,14 @@ class _ChartPageState extends State<ChartPage> {
         final bool useMaterialYou = widget.appState.useMaterialYou;
         final ColorScheme scheme = Theme.of(context).colorScheme;
 
-        final Color bgColor = useMaterialYou ? scheme.surface : (isDark ? Colors.black : const Color(0xFFF2F2F7));
-        final Color textColor = useMaterialYou ? scheme.onSurface : (isDark ? Colors.white : Colors.black);
-        final Color subTextColor = useMaterialYou ? scheme.onSurfaceVariant : (isDark ? Colors.grey : Colors.grey.shade600);
-        final Color cardColor = useMaterialYou ? scheme.surfaceContainer : (isDark ? const Color(0xFF1C1C1E) : Colors.white);
-        final Color frostedBg = useMaterialYou ? scheme.surface.withValues(alpha: 0.6) : (isDark ? Colors.black.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.6));
+        final bool isPremiumBlack = !useMaterialYou && widget.appState.themePresetId == 'default_black';
+        final Color bgColor = isPremiumBlack ? (isDark ? Colors.black : const Color(0xFFF2F2F7)) : scheme.surface;
+        final Color textColor = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.onSurface;
+        final Color subTextColor = isPremiumBlack ? (isDark ? Colors.grey : Colors.grey.shade600) : scheme.onSurfaceVariant;
+        final Color cardColor = isPremiumBlack ? (isDark ? const Color(0xFF1C1C1E) : Colors.white) : scheme.surfaceContainer;
+        final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.6)) : scheme.surface.withValues(alpha: 0.6);
         
-        final Color chartLineColor = useMaterialYou ? scheme.primary : textColor;
+        final Color chartLineColor = !isPremiumBlack ? scheme.primary : textColor;
         final Color tooltipBgColor = useMaterialYou ? scheme.inverseSurface : (isDark ? Colors.white : Colors.black);
         final Color tooltipTextColor = useMaterialYou ? scheme.onInverseSurface : (isDark ? Colors.black : Colors.white);
 
@@ -1275,12 +1938,17 @@ class _ChartPageState extends State<ChartPage> {
                                           child: Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                                             decoration: BoxDecoration(
-                                              color: _show1RM ? chartLineColor : Colors.transparent,
-                                              borderRadius: BorderRadius.circular(12),
-                                              border: Border.all(color: _show1RM ? Colors.transparent : subTextColor.withValues(alpha: 0.5)),
+                                              color: _show1RM
+                                                  ? chartLineColor
+                                                  : (!isPremiumBlack
+                                                      ? scheme.surfaceContainerHighest
+                                                      : (isDark ? const Color(0xFF2C2C2E) : Colors.grey.shade200)),
+                                              borderRadius: BorderRadius.circular(20),
                                             ),
                                             child: Text('Est. 1RM', style: TextStyle(
-                                              color: _show1RM ? (useMaterialYou ? scheme.onPrimary : (isDark ? Colors.black : Colors.white)) : subTextColor, 
+                                              color: _show1RM
+                                                  ? (!isPremiumBlack ? scheme.onPrimary : (isDark ? Colors.black : Colors.white))
+                                                  : subTextColor, 
                                               fontSize: 12, fontWeight: FontWeight.bold)
                                             ),
                                           ),
@@ -1436,8 +2104,8 @@ class _ChartPageState extends State<ChartPage> {
                             onTap: _captureAndShare,
                             child: CircleAvatar(
                               radius: 20, 
-                              backgroundColor: useMaterialYou ? scheme.primaryContainer : (isDark ? const Color(0xFF1C1C1E) : Colors.grey.shade200), 
-                              child: Icon(Icons.ios_share_rounded, color: useMaterialYou ? scheme.onPrimaryContainer : textColor, size: 18)
+                              backgroundColor: (!useMaterialYou && widget.appState.themePresetId == 'default_black') ? (isDark ? const Color(0xFF1C1C1E) : Colors.grey.shade200) : scheme.primaryContainer, 
+                              child: Icon(Icons.ios_share_rounded, color: (!useMaterialYou && widget.appState.themePresetId == 'default_black') ? textColor : scheme.onPrimaryContainer, size: 18)
                             ),
                           ),
                         ],

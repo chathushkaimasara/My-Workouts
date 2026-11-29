@@ -113,35 +113,91 @@ class _WorkoutAppState extends State<WorkoutApp> {
             if (customPresetId == 'default_black') {
               lightScheme = const ColorScheme.light(primary: Colors.black, surface: Color(0xFFF2F2F7));
               darkScheme = const ColorScheme.dark(primary: Colors.white, surface: Colors.black);
-            } else if (customPresetId == 'custom_color') {
-              Color customColor = appState.customThemeColor;
-              HSVColor hsv = HSVColor.fromColor(customColor);
-              Color darkPrimary = hsv.value < 0.3 ? Colors.grey.shade400 : customColor;
-              
-              lightScheme = ColorScheme.fromSeed(seedColor: customColor, primary: customColor, brightness: Brightness.light);
-              darkScheme = ColorScheme.fromSeed(seedColor: customColor, primary: darkPrimary, brightness: Brightness.dark);
             } else {
-              final AppThemePreset preset = appThemePresets.firstWhere((p) => p.id == customPresetId, orElse: () => appThemePresets.first);
-              Color primary = preset.colors[0];
-              Color secondary = preset.colors.length > 1 ? preset.colors[1] : primary;
-              Color tertiary = preset.colors.length > 2 ? preset.colors[2] : secondary;
+              late Color accentBase;
+              Color? secondaryColor;
+              Color? tertiaryColor;
 
-              lightScheme = ColorScheme.fromSeed(seedColor: primary, primary: primary, secondary: secondary, tertiary: tertiary, brightness: Brightness.light);
-              darkScheme = ColorScheme.fromSeed(seedColor: primary, primary: primary, secondary: secondary, tertiary: tertiary, brightness: Brightness.dark);
+              if (customPresetId == 'custom_color') {
+                accentBase = appState.customThemeColor;
+              } else {
+                final AppThemePreset preset = appThemePresets.firstWhere(
+                  (p) => p.id == customPresetId,
+                  orElse: () => appThemePresets.first,
+                );
+                accentBase = preset.colors[0];
+                secondaryColor = preset.colors.length > 1 ? preset.colors[1] : accentBase;
+                tertiaryColor = preset.colors.length > 2 ? preset.colors[2] : secondaryColor;
+              }
+
+              // Keep chosen accent vivid & readable against pure black / crisp white
+              final HSVColor hsv = HSVColor.fromColor(accentBase);
+              final Color darkAccent = hsv.value < 0.38
+                  ? hsv.withValue(0.68).withSaturation((hsv.saturation * 0.85).clamp(0.0, 1.0)).toColor()
+                  : accentBase;
+              final Color lightAccent = hsv.value > 0.82 && hsv.saturation < 0.35
+                  ? hsv.withValue(0.55).toColor()
+                  : (hsv.value > 0.85 ? hsv.withValue(0.68).toColor() : accentBase);
+
+              final Color darkOnAccent = darkAccent.computeLuminance() > 0.45 ? Colors.black : Colors.white;
+              final Color lightOnAccent = lightAccent.computeLuminance() > 0.45 ? Colors.black : Colors.white;
+
+              lightScheme = ColorScheme.fromSeed(
+                seedColor: lightAccent,
+                primary: lightAccent,
+                secondary: secondaryColor ?? lightAccent,
+                tertiary: tertiaryColor ?? lightAccent,
+                brightness: Brightness.light,
+              ).copyWith(
+                primary: lightAccent,
+                onPrimary: lightOnAccent,
+                primaryContainer: lightAccent.withValues(alpha: 0.16),
+                onPrimaryContainer: lightAccent,
+                surface: const Color(0xFFF2F2F7),
+                surfaceContainerLowest: Colors.white,
+                surfaceContainerLow: Colors.white,
+                surfaceContainer: Colors.white,
+                surfaceContainerHigh: Colors.white,
+                surfaceContainerHighest: const Color(0xFFE5E5EA),
+                onSurface: Colors.black,
+                onSurfaceVariant: const Color(0xFF6E6E73),
+                outline: Colors.black26,
+                outlineVariant: Colors.black12,
+              );
+
+              darkScheme = ColorScheme.fromSeed(
+                seedColor: darkAccent,
+                primary: darkAccent,
+                secondary: secondaryColor ?? darkAccent,
+                tertiary: tertiaryColor ?? darkAccent,
+                brightness: Brightness.dark,
+              ).copyWith(
+                primary: darkAccent,
+                onPrimary: darkOnAccent,
+                primaryContainer: darkAccent.withValues(alpha: 0.20),
+                onPrimaryContainer: darkAccent,
+                surface: Colors.black,
+                surfaceContainerLowest: Colors.black,
+                surfaceContainerLow: const Color(0xFF101012),
+                surfaceContainer: const Color(0xFF151518),
+                surfaceContainerHigh: const Color(0xFF1E1E22),
+                surfaceContainerHighest: const Color(0xFF2A2A30),
+                onSurface: Colors.white,
+                onSurfaceVariant: const Color(0xFF9E9EA6),
+                outline: Colors.white24,
+                outlineVariant: Colors.white12,
+              );
             }
 
-            // ------------------------------------------------------------------
-            // 2. THE VITAL FIX: STRIP OUT THE MUDDY M3 BACKGROUND TINTS!
-            // This guarantees that all custom colors pop beautifully against 
-            // a premium, pure black or clean white background across the app.
-            // ------------------------------------------------------------------
-            lightScheme = lightScheme.copyWith(
-              surface: const Color(0xFFF2F2F7),
-              surfaceContainerLow: Colors.white,
-              surfaceContainer: Colors.white,
-              surfaceContainerHigh: Colors.white,
-              surfaceContainerHighest: Colors.grey.shade200,
-            );
+            if (customPresetId == 'default_black') {
+              lightScheme = lightScheme.copyWith(
+                surface: const Color(0xFFF2F2F7),
+                surfaceContainerLow: Colors.white,
+                surfaceContainer: Colors.white,
+                surfaceContainerHigh: Colors.white,
+                surfaceContainerHighest: Colors.grey.shade200,
+              );
+            }
 
 
 
