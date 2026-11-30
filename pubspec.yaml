@@ -46,6 +46,8 @@ dependencies:
   home_widget: ^0.10.0
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
+  health: ^13.3.2
+  google_sign_in: ^7.2.0
 
 dev_dependencies:
   flutter_test:

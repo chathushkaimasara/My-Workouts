@@ -13,6 +13,12 @@
 # Keep Jetpack Glance / WorkManager constructors used by system AppWidgetManager
 -keep class androidx.glance.** { *; }
 -dontwarn androidx.glance.**
+
+# Keep Google Health Connect plugin & AndroidX client classes
+-keep class cachet.plugins.health.** { *; }
+-keep class androidx.health.connect.** { *; }
+-dontwarn cachet.plugins.health.**
+
 -dontwarn org.apache.tika.**
 -dontwarn javax.annotation.**
 -dontwarn com.google.errorprone.annotations.**

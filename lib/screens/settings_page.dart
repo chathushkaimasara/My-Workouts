@@ -3,7 +3,8 @@ import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/foundation.dart'; 
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart'; 
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:url_launcher/url_launcher.dart'; 
@@ -13,9 +14,11 @@ import '../state/workout_state.dart';
 import '../widgets/anchored_popup.dart';
 import '../widgets/body_profile_dialog.dart';
 import '../widgets/bouncing_widget.dart';
+import '../widgets/health_heart_icon.dart';
 import '../widgets/live_pulse_dot.dart';
 import 'theme_selection_page.dart';
 import 'measurements_page.dart';
+import 'google_health_page.dart';
 import '../widgets/animated_entrance.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -138,6 +141,47 @@ class _SettingsPageState extends State<SettingsPage> {
       hintColor: hintColor,
       underlineColor: underlineColor,
       onConfirm: (name) => widget.appState.updateUserName(name),
+    );
+  }
+
+  String _formatBackupAgo(DateTime dt) {
+    final diff = DateTime.now().difference(dt);
+    if (diff.inSeconds < 60) return 'Just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
+  }
+
+  void _showGoogleDriveDialog({
+    required BuildContext context,
+    required bool isDark,
+    required bool useMaterialYou,
+    required ColorScheme scheme,
+    required Color dialogBg,
+    required Color cardColor,
+    required Color textColor,
+    required Color subTextColor,
+    BuildContext? anchorContext,
+  }) {
+    final bool isPremiumBlack =
+        !useMaterialYou && widget.appState.themePresetId == 'default_black';
+    final Color primaryColor =
+        isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.primary;
+    final Color invertedColor =
+        isPremiumBlack ? (isDark ? Colors.black : Colors.white) : scheme.onPrimary;
+
+    showAnchoredGeneralDialog(
+      context: context,
+      anchorContext: anchorContext,
+      builder: (dialogCtx) => _GoogleDriveBackupDialog(
+        appState: widget.appState,
+        dialogBg: dialogBg,
+        cardColor: cardColor,
+        textColor: textColor,
+        subTextColor: subTextColor,
+        primaryColor: primaryColor,
+        invertedColor: invertedColor,
+      ),
     );
   }
 
@@ -657,7 +701,13 @@ class _SettingsPageState extends State<SettingsPage> {
         final Color activeThumbColor = isPremiumBlack ? (isDark ? Colors.black : Colors.white) : scheme.onPrimary;
         final Color inactiveTrackColor = isDark ? const Color(0xFF2C2C2E) : Colors.grey.shade300;
 
-        bool hasProfileImage = widget.appState.profileImagePath != null && widget.appState.profileImagePath!.isNotEmpty;
+        final String? avatarPath = widget.appState.effectiveProfileImagePath;
+        final String? remotePhoto = widget.appState.googleAccountPhotoUrl;
+        final bool hasLocalAvatar = avatarPath != null && avatarPath.isNotEmpty;
+        final bool hasRemoteAvatar =
+            !hasLocalAvatar && remotePhoto != null && remotePhoto.isNotEmpty;
+        final String displayName = widget.appState.effectiveDisplayName;
+        final String? gmailEmail = widget.appState.googleAccountEmail;
         final double topPadding = MediaQuery.of(context).padding.top + 80.0;
 
         return Scaffold(
@@ -669,7 +719,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   physics: const BouncingScrollPhysics(),
                   padding: EdgeInsets.only(top: topPadding, bottom: 40, left: 20, right: 20),
                   children: [
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
 
                     Center(
                       child: Column(
@@ -678,32 +728,34 @@ class _SettingsPageState extends State<SettingsPage> {
                             delay: const Duration(milliseconds: 100),
                             duration: const Duration(milliseconds: 500),
                             child: BouncingWidget(
-                            onTap: () => _pickAndCropProfileImage(isDark),
-                            child: Stack(
-                              alignment: Alignment.bottomRight,
-                              children: [
-                                CircleAvatar(
-                                  radius: 60,
-                                  backgroundColor: cardColor,
-                                  backgroundImage: hasProfileImage 
-                                    ? ResizeImage(FileImage(File(widget.appState.profileImagePath!)), width: 250) 
-                                    : null,
-                                  child: !hasProfileImage ? Icon(Icons.person, color: subTextColor, size: 60) : null,
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.primaryContainer,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(color: bgColor, width: 4),
+                              onTap: () => _pickAndCropProfileImage(isDark),
+                              child: Stack(
+                                alignment: Alignment.bottomRight,
+                                children: [
+                                  CircleAvatar(
+                                    radius: 58,
+                                    backgroundColor: cardColor,
+                                    backgroundImage: hasLocalAvatar
+                                        ? ResizeImage(FileImage(File(avatarPath)), width: 250)
+                                        : (hasRemoteAvatar ? NetworkImage(remotePhoto) as ImageProvider : null),
+                                    child: (!hasLocalAvatar && !hasRemoteAvatar)
+                                        ? Icon(Icons.person, color: subTextColor, size: 58)
+                                        : null,
                                   ),
-                                  child: Icon(Icons.camera_alt, color: isPremiumBlack ? (isDark ? Colors.black : Colors.white) : scheme.onPrimaryContainer, size: 16),
-                                ),
-                              ],
+                                  Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.primaryContainer,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: bgColor, width: 4),
+                                    ),
+                                    child: Icon(Icons.camera_alt, color: isPremiumBlack ? (isDark ? Colors.black : Colors.white) : scheme.onPrimaryContainer, size: 16),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                          ),
-                          const SizedBox(height: 15),
+                          const SizedBox(height: 14),
                           Builder(
                             builder: (nameBtnCtx) {
                               return BouncingWidget(
@@ -720,8 +772,8 @@ class _SettingsPageState extends State<SettingsPage> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      widget.appState.userName, 
-                                      style: TextStyle(color: textColor, fontSize: 22, fontWeight: FontWeight.bold)
+                                      displayName,
+                                      style: TextStyle(color: textColor, fontSize: 22, fontWeight: FontWeight.bold),
                                     ),
                                     const SizedBox(width: 8),
                                     Icon(Icons.edit, color: subTextColor, size: 16),
@@ -730,60 +782,18 @@ class _SettingsPageState extends State<SettingsPage> {
                               );
                             },
                           ),
-                          Divider(height: 1, color: dividerColor, indent: 60),
-                          Builder(
-                            builder: (bodyProfCtx) {
-                              final String profileSummary = widget.appState.hasCalorieProfile
-                                  ? '${widget.appState.effectiveWeightKg.round()} kg • ${widget.appState.effectiveHeightCm.round()} cm'
-                                  : 'Set weight & height';
-                              return BouncingWidget(
-                                onTap: () => showBodyProfileDialog(
-                                  context: context,
-                                  appState: widget.appState,
-                                  anchorContext: bodyProfCtx,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                                  child: Row(
-                                    children: [
-                                      SizedBox(
-                                        width: 24,
-                                        height: 24,
-                                        child: Icon(
-                                          Icons.monitor_weight_outlined,
-                                          color: textColor,
-                                          size: 21,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 15),
-                                      Expanded(
-                                        child: Text(
-                                          'Calorie Profile',
-                                          style: TextStyle(
-                                            color: textColor,
-                                            fontSize: 18,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Text(
-                                        profileSummary,
-                                        style: TextStyle(color: subTextColor, fontSize: 14),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
+                          if (gmailEmail != null && gmailEmail.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              gmailEmail,
+                              style: TextStyle(color: subTextColor, fontSize: 13),
+                            ),
+                          ],
                         ],
                       ),
                     ),
 
-                    const SizedBox(height: 50),
+                    const SizedBox(height: 36),
 
                     AnimatedSlide(
                       offset: _isContentReady ? Offset.zero : const Offset(0, 0.04),
@@ -812,13 +822,23 @@ class _SettingsPageState extends State<SettingsPage> {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Row(
-                                  children: [
-                                    Icon(Icons.dark_mode, color: textColor, size: 24),
-                                    const SizedBox(width: 15),
-                                    Text('Dark Mode', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
-                                  ],
+                                Expanded(
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.dark_mode, color: textColor, size: 24),
+                                      const SizedBox(width: 15),
+                                      Expanded(
+                                        child: Text(
+                                          'Dark Mode',
+                                          style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
+                                const SizedBox(width: 12),
                                 CupertinoSwitch(
                                   value: widget.appState.isDarkMode,
                                   activeTrackColor: activeToggleColor,
@@ -836,19 +856,34 @@ class _SettingsPageState extends State<SettingsPage> {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Row(
-                                  children: [
-                                    Icon(Icons.color_lens, color: textColor, size: 24),
-                                    const SizedBox(width: 15),
-                                    Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text('Material You', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
-                                        Text('Use system wallpaper colors', style: TextStyle(color: subTextColor, fontSize: 12)),
-                                      ],
-                                    ),
-                                  ],
+                                Expanded(
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.color_lens, color: textColor, size: 24),
+                                      const SizedBox(width: 15),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Material You',
+                                              style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            Text(
+                                              'Use system wallpaper colors',
+                                              style: TextStyle(color: subTextColor, fontSize: 12),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
+                                const SizedBox(width: 12),
                                 CupertinoSwitch(
                                   value: useMaterialYou,
                                   activeTrackColor: activeToggleColor,
@@ -956,55 +991,6 @@ class _SettingsPageState extends State<SettingsPage> {
                               );
                             },
                           ),
-                          Divider(height: 1, color: dividerColor, indent: 60),
-                          Builder(
-                            builder: (bodyProfCtx) {
-                              final String profileSummary = widget.appState.hasCalorieProfile
-                                  ? '${widget.appState.effectiveWeightKg.round()} kg • ${widget.appState.effectiveHeightCm.round()} cm'
-                                  : 'Set weight & height';
-                              return BouncingWidget(
-                                onTap: () => showBodyProfileDialog(
-                                  context: context,
-                                  appState: widget.appState,
-                                  anchorContext: bodyProfCtx,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                                  child: Row(
-                                    children: [
-                                      SizedBox(
-                                        width: 24,
-                                        height: 24,
-                                        child: Icon(
-                                          Icons.monitor_weight_outlined,
-                                          color: textColor,
-                                          size: 21,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 15),
-                                      Expanded(
-                                        child: Text(
-                                          'Calorie Profile',
-                                          style: TextStyle(
-                                            color: textColor,
-                                            fontSize: 18,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Text(
-                                        profileSummary,
-                                        style: TextStyle(color: subTextColor, fontSize: 14),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
                         ],
                       ),
                     ),
@@ -1028,13 +1014,23 @@ class _SettingsPageState extends State<SettingsPage> {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Row(
-                                  children: [
-                                    Icon(Icons.format_quote, color: textColor, size: 24),
-                                    const SizedBox(width: 15),
-                                    Text('Motivational Quote', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
-                                  ],
+                                Expanded(
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.format_quote, color: textColor, size: 24),
+                                      const SizedBox(width: 15),
+                                      Expanded(
+                                        child: Text(
+                                          'Motivational Quote',
+                                          style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
+                                const SizedBox(width: 12),
                                 CupertinoSwitch(
                                   value: widget.appState.showQuote,
                                   activeTrackColor: activeToggleColor,
@@ -1052,13 +1048,23 @@ class _SettingsPageState extends State<SettingsPage> {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Row(
-                                  children: [
-                                    Icon(Icons.calendar_month, color: textColor, size: 24),
-                                    const SizedBox(width: 15),
-                                    Text('Calendar', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
-                                  ],
+                                Expanded(
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.calendar_month, color: textColor, size: 24),
+                                      const SizedBox(width: 15),
+                                      Expanded(
+                                        child: Text(
+                                          'Calendar',
+                                          style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
+                                const SizedBox(width: 12),
                                 CupertinoSwitch(
                                   value: widget.appState.showCalendar,
                                   activeTrackColor: activeToggleColor,
@@ -1076,13 +1082,23 @@ class _SettingsPageState extends State<SettingsPage> {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Row(
-                                  children: [
-                                    Icon(Icons.timer_outlined, color: textColor, size: 24),
-                                    const SizedBox(width: 15),
-                                    Text('Rest Timer', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
-                                  ],
+                                Expanded(
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.timer_outlined, color: textColor, size: 24),
+                                      const SizedBox(width: 15),
+                                      Expanded(
+                                        child: Text(
+                                          'Rest Timer',
+                                          style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
+                                const SizedBox(width: 12),
                                 CupertinoSwitch(
                                   value: widget.appState.showTimer,
                                   activeTrackColor: activeToggleColor,
@@ -1180,8 +1196,8 @@ class _SettingsPageState extends State<SettingsPage> {
                           Builder(
                             builder: (bodyProfCtx) {
                               final String profileSummary = widget.appState.hasCalorieProfile
-                                  ? '${widget.appState.effectiveWeightKg.round()} kg • ${widget.appState.effectiveHeightCm.round()} cm'
-                                  : 'Set weight & height';
+                                  ? '${widget.appState.effectiveWeightKg.round()} kg · ${widget.appState.effectiveHeightCm.round()} cm'
+                                  : 'Set up';
                               return BouncingWidget(
                                 onTap: () => showBodyProfileDialog(
                                   context: context,
@@ -1189,17 +1205,13 @@ class _SettingsPageState extends State<SettingsPage> {
                                   anchorContext: bodyProfCtx,
                                 ),
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                                  padding: const EdgeInsets.all(20),
                                   child: Row(
                                     children: [
-                                      SizedBox(
-                                        width: 24,
-                                        height: 24,
-                                        child: Icon(
-                                          Icons.monitor_weight_outlined,
-                                          color: textColor,
-                                          size: 21,
-                                        ),
+                                      Icon(
+                                        Icons.monitor_weight_outlined,
+                                        color: textColor,
+                                        size: 24,
                                       ),
                                       const SizedBox(width: 15),
                                       Expanded(
@@ -1210,13 +1222,74 @@ class _SettingsPageState extends State<SettingsPage> {
                                             fontSize: 18,
                                             fontWeight: FontWeight.w600,
                                           ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
-                                      const SizedBox(width: 10),
+                                      const SizedBox(width: 8),
                                       Text(
                                         profileSummary,
                                         style: TextStyle(color: subTextColor, fontSize: 14),
                                       ),
+                                      const SizedBox(width: 8),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          Divider(height: 1, color: dividerColor, indent: 60),
+                          Builder(
+                            builder: (healthCtx) {
+                              final bool hcOn = widget.appState.healthConnectEnabled;
+                              final Color liveColor = widget.appState.resolveLiveIndicatorColor(context);
+                              return BouncingWidget(
+                                onTap: () => Navigator.push(
+                                  context,
+                                  buildAnchoredPageRoute(
+                                    anchorContext: healthCtx,
+                                    builder: (context) => GoogleHealthPage(appState: widget.appState),
+                                  ),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Row(
+                                    children: [
+                                      HealthHeartIcon(size: 24, color: textColor),
+                                      const SizedBox(width: 15),
+                                      Expanded(
+                                        child: Text(
+                                          'Google Health',
+                                          style: TextStyle(
+                                            color: textColor,
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      if (hcOn) ...[
+                                        LivePulseDot(
+                                          color: liveColor,
+                                          size: 6.5,
+                                          isAnimating: true,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          'Connected',
+                                          style: TextStyle(
+                                            color: liveColor,
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ] else
+                                        Text(
+                                          'Connect',
+                                          style: TextStyle(color: subTextColor, fontSize: 14),
+                                        ),
                                       const SizedBox(width: 8),
                                       Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
                                     ],
@@ -1314,6 +1387,60 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                       child: Column(
                         children: [
+                          Builder(
+                            builder: (driveCtx) {
+                              final bool isSignedIn = widget.appState.isGoogleSignedIn;
+                              final Color liveColor = widget.appState.resolveLiveIndicatorColor(context);
+                              final String driveSub = isSignedIn
+                                  ? (widget.appState.lastDriveBackupTime != null
+                                      ? '${widget.appState.googleAccountEmail} • ${_formatBackupAgo(widget.appState.lastDriveBackupTime!)}'
+                                      : widget.appState.googleAccountEmail!)
+                                  : 'Sign in with Gmail for cloud backup & profile';
+                              return BouncingWidget(
+                                onTap: () => _showGoogleDriveDialog(
+                                  context: context,
+                                  isDark: isDark,
+                                  useMaterialYou: useMaterialYou,
+                                  scheme: scheme,
+                                  dialogBg: dialogBg,
+                                  cardColor: cardColor,
+                                  textColor: textColor,
+                                  subTextColor: subTextColor,
+                                  anchorContext: driveCtx,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        isSignedIn ? Icons.cloud_done_outlined : Icons.cloud_outlined,
+                                        color: isSignedIn ? liveColor : textColor,
+                                        size: 24,
+                                      ),
+                                      const SizedBox(width: 15),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text('Google Drive Backup', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              driveSub,
+                                              style: TextStyle(color: subTextColor, fontSize: 13.5),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          Divider(height: 1, color: dividerColor, indent: 60),
                           BouncingWidget(
                             onTap: () => widget.appState.exportData(),
                             child: Padding(
@@ -1328,7 +1455,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                       children: [
                                         Text('Export Data', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
                                         const SizedBox(height: 4),
-                                        Text('Save workouts, runs, measurements & settings', style: TextStyle(color: subTextColor, fontSize: 14)),
+                                        Text('Full .json including images, runs, routes & watch data', style: TextStyle(color: subTextColor, fontSize: 14)),
                                       ],
                                     ),
                                   ),
@@ -1352,7 +1479,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                       children: [
                                         Text('Import Data', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
                                         const SizedBox(height: 4),
-                                        Text('Restore workouts, runs, and settings from backup', style: TextStyle(color: subTextColor, fontSize: 14)),
+                                        Text('Restore workouts, photos, runs, and settings from .json', style: TextStyle(color: subTextColor, fontSize: 14)),
                                       ],
                                     ),
                                   ),
@@ -1983,6 +2110,425 @@ class _EditNameDialogContentState extends State<_EditNameDialogContent> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _GoogleDriveBackupDialog extends StatefulWidget {
+  final WorkoutState appState;
+  final Color dialogBg;
+  final Color cardColor;
+  final Color textColor;
+  final Color subTextColor;
+  final Color primaryColor;
+  final Color invertedColor;
+
+  const _GoogleDriveBackupDialog({
+    required this.appState,
+    required this.dialogBg,
+    required this.cardColor,
+    required this.textColor,
+    required this.subTextColor,
+    required this.primaryColor,
+    required this.invertedColor,
+  });
+
+  @override
+  State<_GoogleDriveBackupDialog> createState() =>
+      _GoogleDriveBackupDialogState();
+}
+
+class _GoogleDriveBackupDialogState extends State<_GoogleDriveBackupDialog> {
+  late final TextEditingController _clientIdCtrl;
+  bool _showOAuthSetup = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _clientIdCtrl =
+        TextEditingController(text: widget.appState.googleCustomWebClientId);
+  }
+
+  @override
+  void dispose() {
+    _clientIdCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.appState,
+      builder: (context, _) {
+        final bool signedIn = widget.appState.isGoogleSignedIn;
+        final bool busy = widget.appState.isBackingUpToDrive;
+        final String? avatarPath = widget.appState.googleLocalAvatarPath;
+        final String? photoUrl = widget.appState.googleAccountPhotoUrl;
+        final bool hasLocal =
+            avatarPath != null && avatarPath.isNotEmpty && File(avatarPath).existsSync();
+        final bool hasNet = !hasLocal && photoUrl != null && photoUrl.isNotEmpty;
+
+        return AlertDialog(
+          backgroundColor: widget.dialogBg,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: PopupStaggerItem(
+            index: 0,
+            child: Row(
+              children: [
+                Icon(
+                  signedIn ? Icons.cloud_done_outlined : Icons.cloud_outlined,
+                  color: widget.primaryColor,
+                  size: 24,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Google Drive Backup',
+                    style: TextStyle(
+                      color: widget.textColor,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 19,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PopupStaggerItem(
+                    index: 1,
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: widget.textColor.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 22,
+                            backgroundColor: widget.primaryColor.withValues(alpha: 0.14),
+                            backgroundImage: hasLocal
+                                ? ResizeImage(FileImage(File(avatarPath)), width: 100)
+                                : (hasNet ? NetworkImage(photoUrl) as ImageProvider : null),
+                            child: (!hasLocal && !hasNet)
+                                ? Icon(Icons.person_rounded, color: widget.textColor, size: 22)
+                                : null,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  signedIn
+                                      ? (widget.appState.googleAccountName ??
+                                          widget.appState.effectiveDisplayName)
+                                      : 'Not signed in',
+                                  style: TextStyle(
+                                    color: widget.textColor,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  signedIn
+                                      ? widget.appState.googleAccountEmail!
+                                      : 'Sign in with Gmail to sync Drive backups & profile',
+                                  style: TextStyle(
+                                    color: widget.subTextColor,
+                                    fontSize: 12,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  PopupStaggerItem(
+                    index: 2,
+                    child: signedIn
+                        ? Row(
+                            children: [
+                              Expanded(
+                                child: BouncingWidget(
+                                  pressedScale: 0.95,
+                                  onTap: busy
+                                      ? null
+                                      : () async {
+                                          HapticFeedback.mediumImpact();
+                                          final res = await widget.appState
+                                              .backupToGoogleDrive();
+                                          if (res.needsOAuthConfig && mounted) {
+                                            setState(() => _showOAuthSetup = true);
+                                          }
+                                        },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 12),
+                                    decoration: BoxDecoration(
+                                      color: widget.primaryColor,
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        busy ? 'Working...' : 'Back Up',
+                                        style: TextStyle(
+                                          color: widget.invertedColor,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13.5,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: BouncingWidget(
+                                  pressedScale: 0.95,
+                                  onTap: busy
+                                      ? null
+                                      : () async {
+                                          HapticFeedback.mediumImpact();
+                                          final res = await widget.appState
+                                              .restoreFromGoogleDrive();
+                                          if (res.needsOAuthConfig && mounted) {
+                                            setState(() => _showOAuthSetup = true);
+                                          }
+                                        },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 12),
+                                    decoration: BoxDecoration(
+                                      color: widget.textColor.withValues(alpha: 0.08),
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        'Restore',
+                                        style: TextStyle(
+                                          color: widget.textColor,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13.5,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : BouncingWidget(
+                            pressedScale: 0.96,
+                            onTap: busy
+                                ? null
+                                : () async {
+                                    HapticFeedback.mediumImpact();
+                                    final auth = await widget.appState
+                                        .signInWithGoogle();
+                                    if (auth.needsOAuthConfig && mounted) {
+                                      setState(() => _showOAuthSetup = true);
+                                    }
+                                  },
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(vertical: 13),
+                              decoration: BoxDecoration(
+                                color: widget.primaryColor,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  busy ? 'Signing in...' : 'Sign in with Google',
+                                  style: TextStyle(
+                                    color: widget.invertedColor,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                  ),
+                  if (signedIn) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: BouncingWidget(
+                            pressedScale: 0.95,
+                            onTap: busy
+                                ? null
+                                : () => widget.appState.signInWithGoogle(
+                                      forceAccountChooser: true,
+                                    ),
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 6),
+                                child: Text(
+                                  'Switch Gmail',
+                                  style: TextStyle(
+                                    color: widget.textColor,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: BouncingWidget(
+                            pressedScale: 0.95,
+                            onTap: busy
+                                ? null
+                                : () => widget.appState.signOutGoogleAccount(),
+                            child: const Center(
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(vertical: 6),
+                                child: Text(
+                                  'Sign Out',
+                                  style: TextStyle(
+                                    color: Colors.redAccent,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (widget.appState.googleDriveStatus.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      widget.appState.googleDriveStatus,
+                      style: TextStyle(color: widget.subTextColor, fontSize: 12),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  BouncingWidget(
+                    onTap: () =>
+                        setState(() => _showOAuthSetup = !_showOAuthSetup),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _showOAuthSetup
+                                ? Icons.expand_less_rounded
+                                : Icons.settings_outlined,
+                            size: 15,
+                            color: widget.subTextColor,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Google Cloud OAuth Client Setup',
+                            style: TextStyle(
+                              color: widget.subTextColor,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    child: _showOAuthSetup
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(height: 6),
+                              Text(
+                                'For builds without google-services.json, paste your Google Cloud Web OAuth Client ID:',
+                                style: TextStyle(
+                                  color: widget.subTextColor,
+                                  fontSize: 11.5,
+                                  height: 1.3,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: _clientIdCtrl,
+                                style: TextStyle(
+                                  color: widget.textColor,
+                                  fontSize: 12.5,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: 'xxxx.apps.googleusercontent.com',
+                                  hintStyle: TextStyle(
+                                    color: widget.subTextColor.withValues(alpha: 0.6),
+                                  ),
+                                  isDense: true,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: BouncingWidget(
+                                  onTap: () async {
+                                    FocusManager.instance.primaryFocus?.unfocus();
+                                    await widget.appState.saveGoogleWebClientId(
+                                      _clientIdCtrl.text,
+                                    );
+                                    if (mounted) {
+                                      setState(() => _showOAuthSetup = false);
+                                    }
+                                  },
+                                  child: Text(
+                                    'Save Client ID',
+                                    style: TextStyle(
+                                      color: widget.primaryColor,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            BouncingWidget(
+              onTap: () => Navigator.pop(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text(
+                  'Close',
+                  style: TextStyle(
+                    color: widget.textColor,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -8,6 +9,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/workout_models.dart';
+import '../data/google_drive_service.dart';
+import '../data/health_sync_service.dart';
 import '../data/home_widget_service.dart';
 
 class AppThemePreset {
@@ -101,6 +104,66 @@ class WorkoutState extends ChangeNotifier {
   int runMapCustomColorValue = 0xFF0A4DA2;
   double runTargetDistanceKm = 0.0;
 
+  // ─── GOOGLE HEALTH CONNECT SYNC ───
+  bool healthConnectEnabled = false;
+  bool autoSyncRunsToHealth = false;
+  DateTime? lastHealthSyncTime;
+  TodayHealthOverview? todayHealthOverview;
+  bool isSyncingHealth = false;
+  String healthSyncStatus = '';
+  Set<String> _exportedRunIds = <String>{};
+  Timer? _autoHealthSyncTimer;
+
+  // ─── GOOGLE ACCOUNT & GOOGLE DRIVE BACKUP ───
+  String? googleAccountName;
+  String? googleAccountEmail;
+  String? googleAccountPhotoUrl;
+  String? googleLocalAvatarPath;
+  String googleCustomWebClientId = '';
+  DateTime? lastDriveBackupTime;
+  bool isBackingUpToDrive = false;
+  String googleDriveStatus = '';
+
+  bool get isGoogleSignedIn =>
+      googleAccountEmail != null && googleAccountEmail!.trim().isNotEmpty;
+
+  /// Shows the user's explicit app name when customized, otherwise Gmail account name.
+  String get effectiveDisplayName {
+    final trimmed = userName.trim();
+    if (trimmed.isNotEmpty && trimmed != 'My Name') {
+      return userName;
+    }
+    if (googleAccountName != null && googleAccountName!.trim().isNotEmpty) {
+      return googleAccountName!.trim();
+    }
+    return trimmed.isNotEmpty ? userName : 'My Name';
+  }
+
+  /// Shows the user's local custom avatar when set, otherwise falls back to downloaded Gmail avatar.
+  String? get effectiveProfileImagePath {
+    if (profileImagePath != null &&
+        profileImagePath!.trim().isNotEmpty &&
+        File(profileImagePath!).existsSync()) {
+      return profileImagePath;
+    }
+    if (googleLocalAvatarPath != null &&
+        googleLocalAvatarPath!.trim().isNotEmpty &&
+        File(googleLocalAvatarPath!).existsSync()) {
+      return googleLocalAvatarPath;
+    }
+    return null;
+  }
+
+  int get totalWorkoutCaloriesBurned => sessionHistory.fold<int>(
+        0,
+        (sum, s) => sum + (s.healthData?.displayCalories ?? 0),
+      );
+
+  int get totalRunCaloriesBurned => runHistory.fold<int>(
+        0,
+        (sum, r) => sum + (r.healthData?.displayCalories ?? r.calories),
+      );
+
   // Body metrics used for accurate GPS run calorie estimation
   double? profileWeightKg;
   double? profileHeightCm;
@@ -161,6 +224,8 @@ class WorkoutState extends ChangeNotifier {
     _liveIndicatorColorValue = colorValue;
     _saveData();
   }
+
+  Future<void>? _activeLoadFuture;
 
   WorkoutState() {
     loadData();
@@ -346,9 +411,11 @@ class WorkoutState extends ChangeNotifier {
   void endSession() {
     if (activeSession != null) {
       activeSession!.endTime = DateTime.now();
-      sessionHistory.add(activeSession!);
+      final finished = activeSession!;
+      sessionHistory.add(finished);
       activeSession = null;
       _saveData();
+      _scheduleAutoHealthSync();
     }
   }
 
@@ -524,6 +591,21 @@ class WorkoutState extends ChangeNotifier {
     if (runHistory.any((r) => r.id == session.id)) return;
     runHistory.add(session);
     _saveData();
+    if (healthConnectEnabled &&
+        autoSyncRunsToHealth &&
+        !session.id.startsWith('hc_run_')) {
+      unawaited(_pushSingleRunToHealthConnect(session));
+    }
+    _scheduleAutoHealthSync();
+  }
+
+  Future<void> _pushSingleRunToHealthConnect(RunSession run) async {
+    if (_exportedRunIds.contains(run.id)) return;
+    final ok = await HealthSyncService.instance.writeRunSessionToHealthConnect(run);
+    if (ok) {
+      _exportedRunIds.add(run.id);
+      await _saveData();
+    }
   }
 
   void deleteRunSession(RunSession session) {
@@ -630,73 +712,894 @@ class WorkoutState extends ChangeNotifier {
     return totalDistKm > 0 ? totalSec / totalDistKm : 0.0;
   }
 
-  // ─── EXPORT/IMPORT ───
+  // ─── GOOGLE HEALTH CONNECT SYNC ───
+
+  void _scheduleAutoHealthSync() {
+    if (!healthConnectEnabled) return;
+    _autoHealthSyncTimer?.cancel();
+    _autoHealthSyncTimer = Timer(const Duration(seconds: 2), () {
+      syncHealthData(silentOnly: true, importWatchRuns: true);
+    });
+  }
+
+  void setHealthConnectEnabled(bool enabled) {
+    if (healthConnectEnabled == enabled) return;
+    healthConnectEnabled = enabled;
+    if (!enabled) {
+      _autoHealthSyncTimer?.cancel();
+    } else {
+      healthSyncStatus = '';
+    }
+    _saveData();
+  }
+
+  Future<void> setAutoSyncRunsToHealth(bool enabled) async {
+    if (enabled) {
+      final bool granted =
+          await HealthSyncService.instance.requestRunningWritePermissions();
+      if (!granted) {
+        healthSyncStatus =
+            'Grant Health Connect write permissions to export runs';
+        notifyListeners();
+        return;
+      }
+    }
+    autoSyncRunsToHealth = enabled;
+    await _saveData();
+  }
+
+  Future<HealthIntegrationAvailability> checkGoogleHealthAvailability() =>
+      HealthSyncService.instance.checkAvailability();
+
+  Future<bool> hasGoogleHealthPermissions() =>
+      HealthSyncService.instance.hasPermissions();
+
+  /// Verifies real OS availability + live OS Health Connect permissions so UI state stays 100% accurate.
+  Future<bool> verifyGoogleHealthConnectivity() async {
+    final avail = await HealthSyncService.instance.checkAvailability();
+    if (avail != HealthIntegrationAvailability.available) {
+      if (healthConnectEnabled) {
+        healthConnectEnabled = false;
+        await _saveData();
+      }
+      return false;
+    }
+    final bool hasPerm = await HealthSyncService.instance.hasPermissions();
+    if (!hasPerm && healthConnectEnabled) {
+      healthConnectEnabled = false;
+      healthSyncStatus = 'Permissions revoked in Health Connect settings';
+      await _saveData();
+    }
+    return hasPerm && healthConnectEnabled;
+  }
+
+  Future<bool> connectGoogleHealth({bool requestRunWrite = false}) async {
+    final availability = await HealthSyncService.instance.checkAvailability();
+    if (availability == HealthIntegrationAvailability.needsHealthConnectInstall) {
+      healthSyncStatus = 'Install Google Health Connect from Play Store';
+      notifyListeners();
+      await HealthSyncService.instance.installHealthConnect();
+      return false;
+    }
+    if (availability != HealthIntegrationAvailability.available) {
+      healthSyncStatus = 'Google Health Connect is unavailable on this device';
+      notifyListeners();
+      return false;
+    }
+
+    final bool granted = await HealthSyncService.instance.requestPermissions();
+    if (granted) {
+      if (requestRunWrite) {
+        await HealthSyncService.instance.requestRunningWritePermissions();
+      }
+      healthConnectEnabled = true;
+      healthSyncStatus = 'Connected to Google Health Connect';
+      await _saveData();
+      await syncHealthData(silentOnly: true, importWatchRuns: true);
+      return true;
+    } else {
+      healthConnectEnabled = false;
+      healthSyncStatus = 'Health permissions not granted';
+      await _saveData();
+      return false;
+    }
+  }
+
+  Future<void> disconnectGoogleHealth({bool revokePermissions = false}) async {
+    _autoHealthSyncTimer?.cancel();
+    healthConnectEnabled = false;
+    todayHealthOverview = null;
+    healthSyncStatus = revokePermissions
+        ? 'Permissions revoked & disconnected'
+        : 'Disconnected from Google Health';
+    if (revokePermissions) {
+      await HealthSyncService.instance.revokePermissions();
+    }
+    await _saveData();
+  }
+
+  /// Signs out active Google session + revokes Health Connect permissions and opens
+  /// system Health Connect settings so user can switch Google account cleanly.
+  Future<bool> signOutAndSwitchHealthAccount({
+    bool openSystemHealthSettings = true,
+  }) async {
+    _autoHealthSyncTimer?.cancel();
+    healthConnectEnabled = false;
+    autoSyncRunsToHealth = false;
+    todayHealthOverview = null;
+    lastHealthSyncTime = null;
+    await HealthSyncService.instance.revokePermissions();
+    await signOutGoogleAccount(revokeAccess: true);
+    healthSyncStatus =
+        'Signed out — switch Google account in Health Connect and tap Reconnect';
+    await _saveData();
+    if (openSystemHealthSettings) {
+      await HealthSyncService.instance.openHealthConnectSettings();
+    }
+    return true;
+  }
+
+  Future<bool> openHealthConnectSystemSettings() =>
+      HealthSyncService.instance.openHealthConnectSettings();
+
+  /// Fetch recent Google Health Connect records and map Heart Rate, Calories,
+  /// Active Minutes, Steps, Distance, and Device Source onto logged sessions & runs.
+  Future<HealthSyncBatchResult> syncHealthData({
+    bool importUnmatchedWorkouts = false,
+    bool importWatchRuns = true,
+    bool syncBodyMetrics = true,
+    bool silentOnly = false,
+  }) async {
+    if (isSyncingHealth) {
+      return const HealthSyncBatchResult(
+        authorized: false,
+        message: 'Sync already in progress',
+      );
+    }
+
+    isSyncingHealth = true;
+    if (!silentOnly) {
+      healthSyncStatus = 'Syncing with Google Health...';
+    }
+    notifyListeners();
+
+    try {
+      final avail = await HealthSyncService.instance.checkAvailability();
+      if (avail != HealthIntegrationAvailability.available) {
+        healthConnectEnabled = false;
+        healthSyncStatus = 'Google Health Connect is unavailable';
+        await _saveData();
+        return HealthSyncBatchResult(
+          authorized: false,
+          message: healthSyncStatus,
+        );
+      }
+
+      final bool granted = silentOnly
+          ? await HealthSyncService.instance.hasPermissions()
+          : await HealthSyncService.instance.requestPermissions();
+
+      if (!granted) {
+        healthConnectEnabled = false;
+        healthSyncStatus = 'Health permissions required to sync watch data';
+        await _saveData();
+        return HealthSyncBatchResult(
+          authorized: false,
+          message: healthSyncStatus,
+        );
+      }
+
+      if (!healthConnectEnabled) {
+        healthConnectEnabled = true;
+      }
+
+      // Optionally push any unsynced app runs to Google Health Connect
+      int exportedRuns = 0;
+      if (autoSyncRunsToHealth) {
+        final bool canWrite =
+            await HealthSyncService.instance.hasRunningWritePermissions();
+        if (canWrite) {
+          for (final run in runHistory) {
+            if (run.id.startsWith('hc_run_') || _exportedRunIds.contains(run.id)) {
+              continue;
+            }
+            if (run.durationSeconds < 20) continue;
+            final ok =
+                await HealthSyncService.instance.writeRunSessionToHealthConnect(run);
+            if (ok) {
+              _exportedRunIds.add(run.id);
+              exportedRuns++;
+            }
+          }
+        }
+      }
+
+      final DateTime now = DateTime.now();
+      DateTime earliestNeeded = now.subtract(const Duration(days: 14));
+      final DateTime oldestAllowed = now.subtract(const Duration(days: 30));
+
+      for (final s in sessionHistory) {
+        if (s.endTime != null &&
+            s.healthData == null &&
+            s.startTime.isAfter(oldestAllowed) &&
+            s.startTime.isBefore(earliestNeeded)) {
+          earliestNeeded = s.startTime.subtract(const Duration(minutes: 10));
+        }
+      }
+      for (final r in runHistory) {
+        if (r.healthData == null &&
+            r.startTime.isAfter(oldestAllowed) &&
+            r.startTime.isBefore(earliestNeeded)) {
+          earliestNeeded = r.startTime.subtract(const Duration(minutes: 10));
+        }
+      }
+
+      final List<HealthSyncSample> samples =
+          await HealthSyncService.instance.fetchSamples(
+        start: earliestNeeded,
+        end: now,
+      );
+
+      final result = applyHealthSamplesToHistory(
+        samples,
+        importUnmatchedWorkouts: importUnmatchedWorkouts,
+        importWatchRuns: importWatchRuns,
+        syncBodyMetrics: syncBodyMetrics,
+        exportedRunsCount: exportedRuns,
+        referenceNow: now,
+      );
+      return result;
+    } catch (e) {
+      healthSyncStatus = 'Health sync error: $e';
+      notifyListeners();
+      return HealthSyncBatchResult(authorized: false, message: healthSyncStatus);
+    } finally {
+      isSyncingHealth = false;
+      notifyListeners();
+    }
+  }
+
+  /// Sync Health Connect telemetry for a single specific logged [WorkoutSession].
+  Future<HealthSessionMetrics?> syncSingleWorkoutSession(
+    WorkoutSession session,
+  ) async {
+    final DateTime end = session.endTime ?? DateTime.now();
+    final bool granted = await HealthSyncService.instance.requestPermissions();
+    if (!granted) {
+      healthSyncStatus = 'Health permissions required';
+      notifyListeners();
+      return null;
+    }
+    isSyncingHealth = true;
+    notifyListeners();
+    try {
+      final List<HealthSyncSample> samples =
+          await HealthSyncService.instance.fetchSamples(
+        start: session.startTime.subtract(const Duration(minutes: 10)),
+        end: end.add(const Duration(minutes: 10)),
+      );
+      final HealthSessionMetrics metrics =
+          HealthSyncService.aggregateSessionMetrics(
+        samples: samples,
+        windowStart: session.startTime,
+        windowEnd: end,
+      );
+      if (metrics.hasMetrics) {
+        session.healthData = metrics;
+        lastHealthSyncTime = DateTime.now();
+        healthSyncStatus = 'Synced ${session.dayName}';
+        await _saveData();
+        return metrics;
+      }
+      healthSyncStatus = 'No smartwatch metrics recorded in this time window';
+      return null;
+    } finally {
+      isSyncingHealth = false;
+      notifyListeners();
+    }
+  }
+
+  /// Pure-Dart mapper that enriches [sessionHistory], [runHistory], imports
+  /// watch-recorded runs/workouts, and updates optional body metrics from [samples].
+  HealthSyncBatchResult applyHealthSamplesToHistory(
+    List<HealthSyncSample> samples, {
+    bool importUnmatchedWorkouts = false,
+    bool importWatchRuns = true,
+    bool syncBodyMetrics = true,
+    int exportedRunsCount = 0,
+    DateTime? referenceNow,
+  }) {
+    final DateTime now = referenceNow ?? DateTime.now();
+    final TodayHealthOverview overview = HealthSyncService.buildTodayOverview(
+      samples,
+      referenceNow: now,
+    );
+    todayHealthOverview = overview;
+
+    int updatedSessions = 0;
+    final List<HealthTimeWindow> mappedSessionWindows = <HealthTimeWindow>[];
+
+    for (final session in sessionHistory) {
+      final DateTime winEnd = session.endTime ?? now;
+      mappedSessionWindows
+          .add(HealthTimeWindow(start: session.startTime, end: winEnd));
+      if (session.endTime == null) continue;
+      if (now.difference(session.startTime).inDays > 30) continue;
+
+      final HealthSessionMetrics metrics =
+          HealthSyncService.aggregateSessionMetrics(
+        samples: samples,
+        windowStart: session.startTime,
+        windowEnd: winEnd,
+      );
+      if (metrics.hasMetrics) {
+        session.healthData = metrics;
+        updatedSessions++;
+      }
+    }
+
+    int updatedRuns = 0;
+    final List<HealthTimeWindow> mappedRunWindows = <HealthTimeWindow>[];
+    for (int i = 0; i < runHistory.length; i++) {
+      final RunSession run = runHistory[i];
+      mappedRunWindows
+          .add(HealthTimeWindow(start: run.startTime, end: run.endTime));
+      if (now.difference(run.startTime).inDays > 30) continue;
+
+      final HealthSessionMetrics metrics =
+          HealthSyncService.aggregateSessionMetrics(
+        samples: samples,
+        windowStart: run.startTime,
+        windowEnd: run.endTime,
+      );
+      if (metrics.hasMetrics) {
+        runHistory[i] = run.copyWithHealthData(metrics);
+        updatedRuns++;
+      }
+    }
+
+    // Import watch-tracked Running / Walking workouts cleanly into Run History
+    final List<RunSession> unmatchedRuns =
+        HealthSyncService.extractUnmatchedWatchRuns(
+      samples: samples,
+      existingRunWindows: mappedRunWindows,
+    );
+    int importedRunsCount = 0;
+    if (importWatchRuns && unmatchedRuns.isNotEmpty) {
+      for (final r in unmatchedRuns) {
+        if (runHistory.any((existing) => existing.id == r.id)) continue;
+        runHistory.add(r);
+        importedRunsCount++;
+      }
+      if (importedRunsCount > 0) {
+        runHistory.sort((a, b) => b.startTime.compareTo(a.startTime));
+      }
+    }
+
+    final List<WatchWorkoutCandidate> unmatched =
+        HealthSyncService.extractUnmatchedWatchWorkouts(
+      samples: samples,
+      existingSessionWindows: [...mappedSessionWindows, ...mappedRunWindows],
+    );
+
+    int importedCount = 0;
+    if (importUnmatchedWorkouts && unmatched.isNotEmpty) {
+      for (final cand in unmatched) {
+        if (sessionHistory.any((s) => s.id == cand.id)) continue;
+        sessionHistory.add(
+          WorkoutSession(
+            id: cand.id,
+            dayId: 'health_connect',
+            dayName: cand.activityTitle,
+            startTime: cand.startTime,
+            endTime: cand.endTime,
+            healthData: cand.metrics,
+          ),
+        );
+        importedCount++;
+      }
+      if (importedCount > 0) {
+        sessionHistory.sort((a, b) => a.startTime.compareTo(b.startTime));
+      }
+    }
+
+    if (syncBodyMetrics) {
+      if (overview.latestWeightKg != null) {
+        profileWeightKg = overview.latestWeightKg!.clamp(25.0, 250.0);
+      }
+      if (overview.latestHeightCm != null) {
+        profileHeightCm = overview.latestHeightCm!.clamp(100.0, 250.0);
+      }
+    }
+
+    lastHealthSyncTime = now;
+    final int totalChanged =
+        updatedSessions + updatedRuns + importedCount + importedRunsCount + exportedRunsCount;
+    healthSyncStatus = totalChanged > 0
+        ? 'Synced $updatedSessions workout(s) • ${updatedRuns + importedRunsCount} run(s)'
+            '${exportedRunsCount > 0 ? " • Exported $exportedRunsCount" : ""}'
+        : (samples.isEmpty
+            ? 'Connected • No wearable records found in last 14 days'
+            : 'Up to date • Today: ${overview.todaySteps} steps');
+
+    _saveData();
+
+    return HealthSyncBatchResult(
+      authorized: true,
+      updatedWorkoutSessions: updatedSessions,
+      updatedRunSessions: updatedRuns,
+      unmatchedWorkouts: unmatched,
+      importedWatchRuns: unmatchedRuns,
+      exportedRunsCount: exportedRunsCount,
+      overview: overview,
+      message: healthSyncStatus,
+    );
+  }
+
+  // ─── GOOGLE SIGN-IN & GOOGLE DRIVE BACKUP ───
+
+  Future<void> saveGoogleWebClientId(String clientId) async {
+    googleCustomWebClientId = clientId.trim();
+    await _saveData();
+  }
+
+  Future<GoogleAuthResult> signInWithGoogle({
+    bool forceAccountChooser = false,
+  }) async {
+    isBackingUpToDrive = true;
+    googleDriveStatus = 'Signing in with Google...';
+    notifyListeners();
+    try {
+      final result = await GoogleDriveService.instance.signIn(
+        customWebClientId: googleCustomWebClientId,
+        forceAccountChooser: forceAccountChooser,
+      );
+      if (result.success && result.profile != null) {
+        final prof = result.profile!;
+        googleAccountName = prof.displayName;
+        googleAccountEmail = prof.email;
+        googleAccountPhotoUrl = prof.photoUrl;
+        if (prof.localAvatarPath != null) {
+          googleLocalAvatarPath = prof.localAvatarPath;
+        }
+        // Populate profile name automatically if the user has not set one yet
+        if ((userName.trim().isEmpty || userName.trim() == 'My Name') &&
+            prof.displayName != null &&
+            prof.displayName!.trim().isNotEmpty) {
+          userName = prof.displayName!.trim();
+        }
+        // Populate profile image automatically if the user has not set a custom avatar yet
+        if ((profileImagePath == null ||
+                profileImagePath!.trim().isEmpty ||
+                !File(profileImagePath!).existsSync()) &&
+            prof.localAvatarPath != null &&
+            File(prof.localAvatarPath!).existsSync()) {
+          profileImagePath = prof.localAvatarPath;
+        }
+        googleDriveStatus = 'Signed in as ${prof.email}';
+        await _saveData();
+      } else {
+        googleDriveStatus = result.message;
+      }
+      return result;
+    } finally {
+      isBackingUpToDrive = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> signOutGoogleAccount({bool revokeAccess = false}) async {
+    await GoogleDriveService.instance.signOut(disconnectTokens: revokeAccess);
+    googleAccountName = null;
+    googleAccountEmail = null;
+    googleAccountPhotoUrl = null;
+    if (profileImagePath != null && profileImagePath == googleLocalAvatarPath) {
+      profileImagePath = null;
+    }
+    googleLocalAvatarPath = null;
+    googleDriveStatus = 'Signed out of Google';
+    await _saveData();
+  }
+
+  Future<GoogleDriveOpResult> backupToGoogleDrive() async {
+    if (isBackingUpToDrive) {
+      return const GoogleDriveOpResult(
+        success: false,
+        message: 'Google Drive sync already in progress',
+      );
+    }
+    isBackingUpToDrive = true;
+    googleDriveStatus = 'Preparing full backup...';
+    notifyListeners();
+    try {
+      if (!isGoogleSignedIn) {
+        final auth = await GoogleDriveService.instance.signIn(
+          customWebClientId: googleCustomWebClientId,
+        );
+        if (!auth.success) {
+          googleDriveStatus = auth.message;
+          return GoogleDriveOpResult(
+            success: false,
+            needsOAuthConfig: auth.needsOAuthConfig,
+            message: auth.message,
+          );
+        }
+        if (auth.profile != null) {
+          googleAccountName = auth.profile!.displayName;
+          googleAccountEmail = auth.profile!.email;
+          googleAccountPhotoUrl = auth.profile!.photoUrl;
+          googleLocalAvatarPath = auth.profile!.localAvatarPath;
+        }
+      }
+
+      googleDriveStatus = 'Uploading to Google Drive...';
+      notifyListeners();
+      final Map<String, dynamic> payload = await buildFullBackupPayload();
+      final res = await GoogleDriveService.instance.uploadBackup(
+        jsonPayload: jsonEncode(payload),
+        customWebClientId: googleCustomWebClientId,
+      );
+      if (res.success) {
+        lastDriveBackupTime = res.info?.modifiedTime ?? DateTime.now();
+        googleDriveStatus = 'Backed up all workouts, runs & images to Drive';
+        await _saveData();
+      } else {
+        googleDriveStatus = res.message;
+      }
+      return res;
+    } finally {
+      isBackingUpToDrive = false;
+      notifyListeners();
+    }
+  }
+
+  Future<GoogleDriveOpResult> restoreFromGoogleDrive() async {
+    if (isBackingUpToDrive) {
+      return const GoogleDriveOpResult(
+        success: false,
+        message: 'Google Drive sync already in progress',
+      );
+    }
+    isBackingUpToDrive = true;
+    googleDriveStatus = 'Downloading backup from Google Drive...';
+    notifyListeners();
+    try {
+      if (!isGoogleSignedIn) {
+        final auth = await GoogleDriveService.instance.signIn(
+          customWebClientId: googleCustomWebClientId,
+        );
+        if (!auth.success) {
+          googleDriveStatus = auth.message;
+          return GoogleDriveOpResult(
+            success: false,
+            needsOAuthConfig: auth.needsOAuthConfig,
+            message: auth.message,
+          );
+        }
+        if (auth.profile != null) {
+          googleAccountName = auth.profile!.displayName;
+          googleAccountEmail = auth.profile!.email;
+          googleAccountPhotoUrl = auth.profile!.photoUrl;
+          googleLocalAvatarPath = auth.profile!.localAvatarPath;
+        }
+      }
+
+      final res = await GoogleDriveService.instance.downloadLatestBackup(
+        customWebClientId: googleCustomWebClientId,
+      );
+      if (!res.success || res.payloadJson == null) {
+        googleDriveStatus = res.message;
+        return res;
+      }
+
+      final dynamic decoded = jsonDecode(res.payloadJson!);
+      if (decoded is! Map<String, dynamic>) {
+        googleDriveStatus = 'Invalid Drive backup file format';
+        return GoogleDriveOpResult(success: false, message: googleDriveStatus);
+      }
+
+      await restoreFullBackupPayload(decoded);
+      lastDriveBackupTime = res.info?.modifiedTime ?? DateTime.now();
+      googleDriveStatus = 'Restored all workouts, runs & images from Drive';
+      await _saveData();
+      return res;
+    } catch (e) {
+      googleDriveStatus = 'Restore failed: $e';
+      return GoogleDriveOpResult(success: false, message: googleDriveStatus);
+    } finally {
+      isBackingUpToDrive = false;
+      notifyListeners();
+    }
+  }
+
+  // ─── EXPORT/IMPORT (LOSSLESS LOCAL + CLOUD SHARED PAYLOAD) ───
+
+  Future<Map<String, dynamic>> buildFullBackupPayload() async {
+    final Map<String, dynamic> backup = {
+      'backupVersion': 2,
+      'exportedAt': DateTime.now().toIso8601String(),
+      'userName': userName,
+      'isDarkMode': isDarkMode,
+      'isKg': isKg,
+      'isFirstLaunch': isFirstLaunch,
+      'useMaterialYou': _useMaterialYou,
+      'themePresetId': _themePresetId,
+      'customThemeColor': _customThemeColor.toARGB32(),
+      'customColorHistory': _customColorHistory,
+      'liveIndicatorColorValue': _liveIndicatorColorValue,
+      'exerciseProgress': exerciseProgress.map(
+        (k, v) => MapEntry(k, v.map((e) => e.toJson()).toList()),
+      ),
+      'showCalendar': showCalendar,
+      'showTimer': showTimer,
+      'showQuote': showQuote,
+      'customQuote': customQuote,
+      'homeWidgetOrder': homeWidgetOrder,
+      'sessionHistory': sessionHistory.map((s) => s.toJson()).toList(),
+      if (activeSession != null) 'activeSession': activeSession!.toJson(),
+      'measurementCategories':
+          measurementCategories.map((c) => c.toJson()).toList(),
+      'measurementHistory': measurementHistory.map(
+        (k, v) => MapEntry(k, v.map((r) => r.toJson()).toList()),
+      ),
+      'measurementReminderDays': measurementReminderDays,
+      if (lastMeasurementDate != null)
+        'lastMeasurementDate': lastMeasurementDate!.toIso8601String(),
+      'runHistory': runHistory.map((r) => r.toJson()).toList(),
+      'runUseMiles': runUseMiles,
+      'runMapConsentAccepted': runMapConsentAccepted,
+      'runMapEnabled': runMapEnabled,
+      'runLocationEnabled': runLocationEnabled,
+      'runMapProvider': runMapProvider,
+      'runMapColorId': runMapColorId,
+      'runMapCustomColorValue': runMapCustomColorValue,
+      'runTargetDistanceKm': runTargetDistanceKm,
+      if (profileWeightKg != null) 'profileWeightKg': profileWeightKg,
+      if (profileHeightCm != null) 'profileHeightCm': profileHeightCm,
+      if (profileAge != null) 'profileAge': profileAge,
+      'profileSex': profileSex,
+      'healthConnectEnabled': healthConnectEnabled,
+      'autoSyncRunsToHealth': autoSyncRunsToHealth,
+      if (lastHealthSyncTime != null)
+        'lastHealthSyncTime': lastHealthSyncTime!.toIso8601String(),
+      if (googleAccountName != null) 'googleAccountName': googleAccountName,
+      if (googleAccountEmail != null) 'googleAccountEmail': googleAccountEmail,
+      if (googleAccountPhotoUrl != null)
+        'googleAccountPhotoUrl': googleAccountPhotoUrl,
+      if (runCartoApiKey.isNotEmpty) 'runCartoApiKey': runCartoApiKey,
+    };
+
+    final String? avatarPath = effectiveProfileImagePath;
+    if (avatarPath != null && File(avatarPath).existsSync()) {
+      backup['profileImageBase64'] =
+          base64Encode(await File(avatarPath).readAsBytes());
+    }
+
+    final List<Map<String, dynamic>> daysBackup = <Map<String, dynamic>>[];
+    for (final day in days) {
+      final dayJson = day.toJson();
+      if (day.imagePath != null && File(day.imagePath!).existsSync()) {
+        dayJson['imageBase64'] =
+            base64Encode(await File(day.imagePath!).readAsBytes());
+      }
+      daysBackup.add(dayJson);
+    }
+    backup['days'] = daysBackup;
+    return backup;
+  }
+
+  Future<bool> restoreFullBackupPayload(
+    Map<String, dynamic> backup, {
+    String? overrideDocumentsDir,
+  }) async {
+    final String docsPath =
+        overrideDocumentsDir ?? (await getApplicationDocumentsDirectory()).path;
+
+    userName = backup['userName']?.toString() ?? 'My Name';
+    isDarkMode = backup['isDarkMode'] as bool? ?? true;
+    isKg = backup['isKg'] as bool? ?? false;
+    isFirstLaunch = backup['isFirstLaunch'] as bool? ?? false;
+    _useMaterialYou = backup['useMaterialYou'] as bool? ?? false;
+
+    showCalendar = backup['showCalendar'] as bool? ?? true;
+    showTimer = backup['showTimer'] as bool? ?? true;
+    showQuote = backup['showQuote'] as bool? ?? false;
+    customQuote = backup['customQuote']?.toString() ??
+        'Push harder than yesterday.';
+    homeWidgetOrder = backup['homeWidgetOrder'] != null
+        ? List<String>.from(backup['homeWidgetOrder'] as List)
+        : ['calendar', 'timer', 'quote'];
+
+    if (backup['themePresetId'] is String) {
+      _themePresetId = backup['themePresetId'] as String;
+    } else {
+      _themePresetId = 'default_black';
+    }
+    if (backup['customThemeColor'] != null) {
+      _customThemeColor = Color((backup['customThemeColor'] as num).toInt());
+    }
+    if (backup['customColorHistory'] != null) {
+      _customColorHistory = (backup['customColorHistory'] as List)
+          .map((e) => (e as num).toInt())
+          .toList();
+    }
+    if (backup['liveIndicatorColorValue'] != null) {
+      _liveIndicatorColorValue =
+          (backup['liveIndicatorColorValue'] as num).toInt();
+    }
+
+    if (backup['exerciseProgress'] is Map) {
+      final Map<String, dynamic> epMap =
+          Map<String, dynamic>.from(backup['exerciseProgress'] as Map);
+      exerciseProgress = epMap.map(
+        (k, v) => MapEntry(
+          k,
+          (v as List)
+              .map((e) => WeightRecord.fromJson(Map<String, dynamic>.from(e as Map)))
+              .toList(),
+        ),
+      );
+    }
+
+    if (backup['sessionHistory'] is List) {
+      sessionHistory = (backup['sessionHistory'] as List)
+          .map((s) => WorkoutSession.fromJson(Map<String, dynamic>.from(s as Map)))
+          .toList();
+    }
+    if (backup['activeSession'] is Map) {
+      activeSession = WorkoutSession.fromJson(
+        Map<String, dynamic>.from(backup['activeSession'] as Map),
+      );
+    }
+
+    if (backup['measurementCategories'] is List) {
+      measurementCategories = (backup['measurementCategories'] as List)
+          .map((c) =>
+              MeasurementCategory.fromJson(Map<String, dynamic>.from(c as Map)))
+          .toList();
+    }
+    if (backup['measurementHistory'] is Map) {
+      final Map<String, dynamic> mhMap =
+          Map<String, dynamic>.from(backup['measurementHistory'] as Map);
+      measurementHistory = mhMap.map(
+        (k, v) => MapEntry(
+          k,
+          (v as List)
+              .map((r) =>
+                  MeasurementRecord.fromJson(Map<String, dynamic>.from(r as Map)))
+              .toList(),
+        ),
+      );
+    }
+    if (backup['measurementReminderDays'] != null) {
+      measurementReminderDays =
+          (backup['measurementReminderDays'] as num).toInt();
+    }
+    if (backup['lastMeasurementDate'] != null) {
+      lastMeasurementDate =
+          DateTime.tryParse(backup['lastMeasurementDate'].toString());
+    }
+    measurementRevision++;
+
+    if (backup['runHistory'] is List) {
+      runHistory = (backup['runHistory'] as List)
+          .map((r) => RunSession.fromJson(Map<String, dynamic>.from(r as Map)))
+          .toList();
+    }
+    if (backup['runUseMiles'] != null) {
+      runUseMiles = backup['runUseMiles'] as bool;
+    }
+    if (backup['runMapConsentAccepted'] != null) {
+      runMapConsentAccepted = backup['runMapConsentAccepted'] as bool;
+    }
+    if (backup['runMapEnabled'] != null) {
+      runMapEnabled = backup['runMapEnabled'] as bool;
+    }
+    if (backup['runLocationEnabled'] != null) {
+      runLocationEnabled = backup['runLocationEnabled'] as bool;
+    }
+    if (backup['runMapProvider'] != null) {
+      runMapProvider = backup['runMapProvider'].toString();
+    }
+    if (backup['runCartoApiKey'] != null) {
+      runCartoApiKey = backup['runCartoApiKey'].toString();
+    }
+    if (backup['runMapColorId'] != null) {
+      runMapColorId = backup['runMapColorId'].toString();
+    }
+    if (backup['runMapCustomColorValue'] != null) {
+      runMapCustomColorValue =
+          (backup['runMapCustomColorValue'] as num).toInt();
+    }
+    if (backup['runTargetDistanceKm'] != null) {
+      runTargetDistanceKm =
+          (backup['runTargetDistanceKm'] as num).toDouble();
+    }
+    if (backup['profileWeightKg'] != null) {
+      profileWeightKg = (backup['profileWeightKg'] as num).toDouble();
+    }
+    if (backup['profileHeightCm'] != null) {
+      profileHeightCm = (backup['profileHeightCm'] as num).toDouble();
+    }
+    if (backup['profileAge'] != null) {
+      profileAge = (backup['profileAge'] as num).toInt();
+    }
+    if (backup['profileSex'] != null) {
+      profileSex = backup['profileSex'].toString();
+    }
+    if (backup['healthConnectEnabled'] != null) {
+      healthConnectEnabled = backup['healthConnectEnabled'] as bool;
+    }
+    if (backup['autoSyncRunsToHealth'] != null) {
+      autoSyncRunsToHealth = backup['autoSyncRunsToHealth'] as bool;
+    }
+    if (backup['lastHealthSyncTime'] != null) {
+      lastHealthSyncTime =
+          DateTime.tryParse(backup['lastHealthSyncTime'].toString());
+    }
+    if (backup['googleAccountName'] != null) {
+      googleAccountName = backup['googleAccountName']?.toString();
+    }
+    if (backup['googleAccountEmail'] != null) {
+      googleAccountEmail = backup['googleAccountEmail']?.toString();
+    }
+    if (backup['googleAccountPhotoUrl'] != null) {
+      googleAccountPhotoUrl = backup['googleAccountPhotoUrl']?.toString();
+    }
+
+    if (backup['profileImageBase64'] is String &&
+        (backup['profileImageBase64'] as String).isNotEmpty) {
+      final File imgFile =
+          File('$docsPath/profile_${DateTime.now().millisecondsSinceEpoch}.jpg');
+      await imgFile.writeAsBytes(
+        base64Decode(backup['profileImageBase64'] as String),
+      );
+      profileImagePath = imgFile.path;
+    }
+
+    if (backup['days'] is List) {
+      final List<WorkoutDay> importedDays = <WorkoutDay>[];
+      int daySeq = 0;
+      for (final raw in backup['days'] as List) {
+        final Map<String, dynamic> d =
+            Map<String, dynamic>.from(raw as Map);
+        if (d['imageBase64'] is String &&
+            (d['imageBase64'] as String).isNotEmpty) {
+          final String safeId =
+              (d['id']?.toString() ?? 'day_$daySeq').replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+          final File imgFile = File(
+            '$docsPath/day_${safeId}_${DateTime.now().millisecondsSinceEpoch}_$daySeq.jpg',
+          );
+          await imgFile.writeAsBytes(base64Decode(d['imageBase64'] as String));
+          d['imagePath'] = imgFile.path;
+        }
+        importedDays.add(WorkoutDay.fromJson(d));
+        daySeq++;
+      }
+      days = importedDays;
+    }
+
+    _sortDays();
+    await _saveData();
+    return true;
+  }
 
   Future<void> exportData() async {
     try {
-      Map<String, dynamic> backup = {
-        'userName': userName,
-        'isDarkMode': isDarkMode,
-        'isKg': isKg, 
-        'isFirstLaunch': isFirstLaunch,
-        'useMaterialYou': _useMaterialYou,
-        'themePresetId': _themePresetId, 
-        'customThemeColor': _customThemeColor.toARGB32(),
-        'customColorHistory': _customColorHistory,
-        'liveIndicatorColorValue': _liveIndicatorColorValue,
-        'exerciseProgress': exerciseProgress.map((k, v) => MapEntry(k, v.map((e) => e.toJson()).toList())), 
-        'showCalendar': showCalendar,
-        'showTimer': showTimer,
-        'showQuote': showQuote,
-        'customQuote': customQuote,
-        'homeWidgetOrder': homeWidgetOrder,
-        'sessionHistory': sessionHistory.map((s) => s.toJson()).toList(),
-        'measurementCategories': measurementCategories.map((c) => c.toJson()).toList(),
-        'measurementHistory': measurementHistory.map((k, v) => MapEntry(k, v.map((r) => r.toJson()).toList())),
-        'measurementReminderDays': measurementReminderDays,
-        'lastMeasurementDate': lastMeasurementDate?.toIso8601String(),
-        'runHistory': runHistory.map((r) => r.toJson()).toList(),
-        'runUseMiles': runUseMiles,
-        'runMapConsentAccepted': runMapConsentAccepted,
-        'runMapEnabled': runMapEnabled,
-        'runMapProvider': runMapProvider,
-        'runMapColorId': runMapColorId,
-        'runMapCustomColorValue': runMapCustomColorValue,
-        'runTargetDistanceKm': runTargetDistanceKm,
-        if (profileWeightKg != null) 'profileWeightKg': profileWeightKg,
-        if (profileHeightCm != null) 'profileHeightCm': profileHeightCm,
-        if (profileAge != null) 'profileAge': profileAge,
-        'profileSex': profileSex,
-        if (runCartoApiKey.isNotEmpty) 'runCartoApiKey': runCartoApiKey,
-      };
-
-      if (profileImagePath != null && File(profileImagePath!).existsSync()) {
-        backup['profileImageBase64'] = base64Encode(File(profileImagePath!).readAsBytesSync());
-      }
-
-      List<Map<String, dynamic>> daysBackup = [];
-      for (var day in days) {
-        var dayJson = day.toJson();
-        if (day.imagePath != null && File(day.imagePath!).existsSync()) {
-          dayJson['imageBase64'] = base64Encode(File(day.imagePath!).readAsBytesSync());
-        }
-        daysBackup.add(dayJson);
-      }
-      backup['days'] = daysBackup;
-
-      String backupData = jsonEncode(backup);
+      final Map<String, dynamic> backup = await buildFullBackupPayload();
+      final String backupData = jsonEncode(backup);
 
       try {
-        Uint8List fileBytes = Uint8List.fromList(utf8.encode(backupData));
-        String? outputFile = await FilePicker.saveFile(
+        final Uint8List fileBytes = Uint8List.fromList(utf8.encode(backupData));
+        final String? outputFile = await FilePicker.saveFile(
           dialogTitle: 'Save Workout Backup',
           fileName: 'WorkoutBackup.json',
-          bytes: fileBytes, 
+          bytes: fileBytes,
         );
 
         if (outputFile != null) {
           try {
-            File file = File(outputFile);
+            final File file = File(outputFile);
             if (!file.existsSync() || file.lengthSync() == 0) {
               await file.writeAsString(backupData);
             }
@@ -711,145 +1614,24 @@ class WorkoutState extends ChangeNotifier {
         );
       }
     } catch (e) {
-      debugPrint("Error exporting data: $e");
+      debugPrint('Error exporting data: $e');
     }
   }
 
   Future<void> importData() async {
     try {
-      FilePickerResult? result = await FilePicker.pickFiles(type: FileType.any);
-      
+      final FilePickerResult? result =
+          await FilePicker.pickFiles(type: FileType.any);
+
       if (result != null && result.files.single.path != null) {
-        File file = File(result.files.single.path!);
-        String content = await file.readAsString();
-        Map<String, dynamic> backup = jsonDecode(content);
-
-        final dir = await getApplicationDocumentsDirectory();
-
-        userName = backup['userName'] ?? "My Name";
-        isDarkMode = backup['isDarkMode'] ?? true;
-        isKg = backup['isKg'] ?? false; 
-        isFirstLaunch = backup['isFirstLaunch'] ?? false;
-        _useMaterialYou = backup['useMaterialYou'] ?? false;
-        
-        // THE FIX: Set fallback settings identically
-        showCalendar = backup['showCalendar'] ?? true;
-        showTimer = backup['showTimer'] ?? true;
-        showQuote = backup['showQuote'] ?? false;
-        customQuote = backup['customQuote'] ?? "Push harder than yesterday.";
-        homeWidgetOrder = backup['homeWidgetOrder'] != null ? List<String>.from(backup['homeWidgetOrder']) : ['calendar', 'timer', 'quote'];
-
-        if (backup['themePresetId'] != null && backup['themePresetId'] is String) {
-          _themePresetId = backup['themePresetId'];
-        } else {
-          _themePresetId = 'default_black';
-        }
-
-        if (backup['customThemeColor'] != null) {
-          _customThemeColor = Color(backup['customThemeColor']);
-        }
-
-        if (backup['customColorHistory'] != null) {
-          _customColorHistory = List<int>.from(backup['customColorHistory']);
-        }
-
-        if (backup['liveIndicatorColorValue'] != null) {
-          _liveIndicatorColorValue = backup['liveIndicatorColorValue'] as int;
-        }
-
-        if (backup['exerciseProgress'] != null) {
-          Map<String, dynamic> epMap = backup['exerciseProgress'];
-          exerciseProgress = epMap.map((k, v) => MapEntry(k, (v as List).map((e) => WeightRecord.fromJson(e)).toList()));
-        }
-
-        // Import session history
-        if (backup['sessionHistory'] != null) {
-          sessionHistory = (backup['sessionHistory'] as List).map((s) => WorkoutSession.fromJson(s)).toList();
-        }
-
-        // Import measurement categories and history
-        if (backup['measurementCategories'] != null) {
-          measurementCategories = (backup['measurementCategories'] as List).map((c) => MeasurementCategory.fromJson(c)).toList();
-        }
-        if (backup['measurementHistory'] != null) {
-          Map<String, dynamic> mhMap = backup['measurementHistory'];
-          measurementHistory = mhMap.map((k, v) => MapEntry(k, (v as List).map((r) => MeasurementRecord.fromJson(r)).toList()));
-        }
-        if (backup['measurementReminderDays'] != null) {
-          measurementReminderDays = backup['measurementReminderDays'];
-        }
-        if (backup['lastMeasurementDate'] != null) {
-          lastMeasurementDate = DateTime.parse(backup['lastMeasurementDate']);
-        }
-        measurementRevision++;
-
-        // Import running history & settings
-        if (backup['runHistory'] != null) {
-          runHistory = (backup['runHistory'] as List)
-              .map((r) => RunSession.fromJson(Map<String, dynamic>.from(r as Map)))
-              .toList();
-        }
-        if (backup['runUseMiles'] != null) {
-          runUseMiles = backup['runUseMiles'] as bool;
-        }
-        if (backup['runMapConsentAccepted'] != null) {
-          runMapConsentAccepted = backup['runMapConsentAccepted'] as bool;
-        }
-        if (backup['runMapEnabled'] != null) {
-          runMapEnabled = backup['runMapEnabled'] as bool;
-        }
-        if (backup['runMapProvider'] != null) {
-          runMapProvider = backup['runMapProvider'].toString();
-        }
-        if (backup['runCartoApiKey'] != null) {
-          runCartoApiKey = backup['runCartoApiKey'].toString();
-        }
-        if (backup['runMapColorId'] != null) {
-          runMapColorId = backup['runMapColorId'].toString();
-        }
-        if (backup['runMapCustomColorValue'] != null) {
-          runMapCustomColorValue = backup['runMapCustomColorValue'] as int;
-        }
-        if (backup['runTargetDistanceKm'] != null) {
-          runTargetDistanceKm = (backup['runTargetDistanceKm'] as num).toDouble();
-        }
-        if (backup['profileWeightKg'] != null) {
-          profileWeightKg = (backup['profileWeightKg'] as num).toDouble();
-        }
-        if (backup['profileHeightCm'] != null) {
-          profileHeightCm = (backup['profileHeightCm'] as num).toDouble();
-        }
-        if (backup['profileAge'] != null) {
-          profileAge = (backup['profileAge'] as num).toInt();
-        }
-        if (backup['profileSex'] != null) {
-          profileSex = backup['profileSex'].toString();
-        }
-
-        if (backup['profileImageBase64'] != null) {
-          File imgFile = File('${dir.path}/profile_${DateTime.now().millisecondsSinceEpoch}.jpg');
-          await imgFile.writeAsBytes(base64Decode(backup['profileImageBase64']));
-          profileImagePath = imgFile.path;
-        }
-
-        if (backup['days'] != null) {
-          List<WorkoutDay> importedDays = [];
-          for (var d in backup['days']) {
-            if (d['imageBase64'] != null) {
-              File imgFile = File('${dir.path}/day_${d['id']}_${DateTime.now().millisecondsSinceEpoch}.jpg');
-              await imgFile.writeAsBytes(base64Decode(d['imageBase64']));
-              d['imagePath'] = imgFile.path;
-            }
-            importedDays.add(WorkoutDay.fromJson(d));
-          }
-          days = importedDays;
-        }
-
-        _sortDays();
-        await _saveData();
+        final File file = File(result.files.single.path!);
+        final String content = await file.readAsString();
+        final Map<String, dynamic> backup =
+            Map<String, dynamic>.from(jsonDecode(content) as Map);
+        await restoreFullBackupPayload(backup);
       }
     } catch (e) {
-      debugPrint("Error importing data: $e");
+      debugPrint('Error importing data: $e');
     }
   }
 
@@ -1076,12 +1858,60 @@ class WorkoutState extends ChangeNotifier {
       await prefs.remove('profile_age');
     }
     await prefs.setString('profile_sex', profileSex);
+    await prefs.setBool('health_connect_enabled', healthConnectEnabled);
+    await prefs.setBool('auto_sync_runs_to_health', autoSyncRunsToHealth);
+    await prefs.setStringList('exported_hc_run_ids', _exportedRunIds.toList());
+    if (lastHealthSyncTime != null) {
+      await prefs.setString('last_health_sync_time', lastHealthSyncTime!.toIso8601String());
+    } else {
+      await prefs.remove('last_health_sync_time');
+    }
+
+    if (googleAccountName != null) {
+      await prefs.setString('google_account_name', googleAccountName!);
+    } else {
+      await prefs.remove('google_account_name');
+    }
+    if (googleAccountEmail != null) {
+      await prefs.setString('google_account_email', googleAccountEmail!);
+    } else {
+      await prefs.remove('google_account_email');
+    }
+    if (googleAccountPhotoUrl != null) {
+      await prefs.setString('google_account_photo_url', googleAccountPhotoUrl!);
+    } else {
+      await prefs.remove('google_account_photo_url');
+    }
+    if (googleLocalAvatarPath != null) {
+      await prefs.setString('google_local_avatar_path', googleLocalAvatarPath!);
+    } else {
+      await prefs.remove('google_local_avatar_path');
+    }
+    await prefs.setString('google_custom_web_client_id', googleCustomWebClientId);
+    if (lastDriveBackupTime != null) {
+      await prefs.setString('last_drive_backup_time', lastDriveBackupTime!.toIso8601String());
+    } else {
+      await prefs.remove('last_drive_backup_time');
+    }
 
     // Update Android home screen widgets with latest data
     HomeWidgetService.updateAllWidgets(this);
   }
 
-  Future<void> loadData() async {
+  Future<void> loadData() {
+    final inFlight = _activeLoadFuture;
+    if (inFlight != null) return inFlight;
+    final future = _loadDataImpl();
+    _activeLoadFuture = future;
+    future.whenComplete(() {
+      if (identical(_activeLoadFuture, future)) {
+        _activeLoadFuture = null;
+      }
+    });
+    return future;
+  }
+
+  Future<void> _loadDataImpl() async {
     final prefs = await SharedPreferences.getInstance();
     
     isFirstLaunch = prefs.getBool('is_first_launch') ?? true; 
@@ -1172,10 +2002,33 @@ class WorkoutState extends ChangeNotifier {
     profileHeightCm = prefs.getDouble('profile_height_cm');
     profileAge = prefs.getInt('profile_age');
     profileSex = prefs.getString('profile_sex') ?? 'unspecified';
+    healthConnectEnabled = prefs.getBool('health_connect_enabled') ?? false;
+    autoSyncRunsToHealth = prefs.getBool('auto_sync_runs_to_health') ?? false;
+    _exportedRunIds = (prefs.getStringList('exported_hc_run_ids') ?? []).toSet();
+    final String? lastSyncStr = prefs.getString('last_health_sync_time');
+    if (lastSyncStr != null) {
+      lastHealthSyncTime = DateTime.tryParse(lastSyncStr);
+    }
+
+    googleAccountName = prefs.getString('google_account_name');
+    googleAccountEmail = prefs.getString('google_account_email');
+    googleAccountPhotoUrl = prefs.getString('google_account_photo_url');
+    googleLocalAvatarPath = prefs.getString('google_local_avatar_path');
+    googleCustomWebClientId = prefs.getString('google_custom_web_client_id') ?? '';
+    final String? lastDriveStr = prefs.getString('last_drive_backup_time');
+    if (lastDriveStr != null) {
+      lastDriveBackupTime = DateTime.tryParse(lastDriveStr);
+    }
 
     notifyListeners();
 
     // Sync data to Android home screen widgets on load
     HomeWidgetService.updateAllWidgets(this);
+  }
+
+  @override
+  void dispose() {
+    _autoHealthSyncTimer?.cancel();
+    super.dispose();
   }
 }

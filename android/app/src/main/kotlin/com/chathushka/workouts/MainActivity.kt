@@ -14,14 +14,14 @@ import android.os.Bundle
 import android.os.CancellationSignal
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterFragmentActivity() {
     companion object {
         private const val METHOD_CHANNEL = "com.chathushka.workouts/run_tracker"
         private const val EVENT_CHANNEL = "com.chathushka.workouts/run_tracker_events"
@@ -206,6 +206,34 @@ class MainActivity : FlutterActivity() {
             "clearLastSnapshot" -> {
                 RunTrackingService.lastSnapshot = null
                 result.success(true)
+            }
+            "openHealthConnectSettings" -> {
+                try {
+                    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        Intent("android.health.connect.action.MANAGE_HEALTH_PERMISSIONS").apply {
+                            putExtra(Intent.EXTRA_PACKAGE_NAME, packageName)
+                        }
+                    } else {
+                        Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS")
+                    }
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(intent)
+                    result.success(true)
+                } catch (_: Exception) {
+                    try {
+                        val fallback = Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS").apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(fallback)
+                        result.success(true)
+                    } catch (_: Exception) {
+                        result.success(false)
+                    }
+                }
+            }
+            "hasGoogleServicesConfig" -> {
+                val resId = resources.getIdentifier("default_web_client_id", "string", packageName)
+                result.success(resId != 0)
             }
             else -> result.notImplemented()
         }

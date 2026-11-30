@@ -20,8 +20,10 @@ class ProfileAvatarButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool hasProfileImage =
-        appState.profileImagePath != null && appState.profileImagePath!.isNotEmpty;
+    final String? localAvatar = appState.effectiveProfileImagePath;
+    final String? remotePhoto = appState.googleAccountPhotoUrl;
+    final bool hasLocal = localAvatar != null && localAvatar.isNotEmpty;
+    final bool hasRemote = !hasLocal && remotePhoto != null && remotePhoto.isNotEmpty;
 
     return BouncingWidget(
       onTap: () {
@@ -41,18 +43,29 @@ class ProfileAvatarButton extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: Border.all(color: borderColor, width: 0.5),
-          color: hasProfileImage ? null : Colors.transparent,
+          color: (hasLocal || hasRemote) ? null : Colors.transparent,
         ),
-        child: hasProfileImage
+        child: hasLocal
             ? ClipOval(
                 child: Image.file(
-                  File(appState.profileImagePath!),
+                  File(localAvatar),
                   fit: BoxFit.cover,
                   cacheWidth: 100,
                   gaplessPlayback: true,
                 ),
               )
-            : Icon(Icons.person, color: textColor, size: 24),
+            : (hasRemote
+                ? ClipOval(
+                    child: Image.network(
+                      remotePhoto,
+                      fit: BoxFit.cover,
+                      cacheWidth: 100,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, _, _) =>
+                          Icon(Icons.person, color: textColor, size: 24),
+                    ),
+                  )
+                : Icon(Icons.person, color: textColor, size: 24)),
       ),
     );
   }

@@ -153,12 +153,88 @@ class WeightRecord {
   );
 }
 
+class HealthSessionMetrics {
+  final int? avgHeartRate;
+  final int? minHeartRate;
+  final int? maxHeartRate;
+  final List<int> heartRateSamples;
+  final int? activeCalories;
+  final int? totalCalories;
+  final int? activeMinutes;
+  final int? steps;
+  final double? distanceMeters;
+  final String? sourceName;
+  final String? activityType;
+  final DateTime syncedAt;
+
+  HealthSessionMetrics({
+    this.avgHeartRate,
+    this.minHeartRate,
+    this.maxHeartRate,
+    this.heartRateSamples = const [],
+    this.activeCalories,
+    this.totalCalories,
+    this.activeMinutes,
+    this.steps,
+    this.distanceMeters,
+    this.sourceName,
+    this.activityType,
+    DateTime? syncedAt,
+  }) : syncedAt = syncedAt ?? DateTime.now();
+
+  bool get hasMetrics =>
+      avgHeartRate != null ||
+      activeCalories != null ||
+      totalCalories != null ||
+      activeMinutes != null ||
+      steps != null ||
+      (distanceMeters != null && distanceMeters! > 0);
+
+  int? get displayCalories => activeCalories ?? totalCalories;
+
+  Map<String, dynamic> toJson() => {
+        if (avgHeartRate != null) 'avgHeartRate': avgHeartRate,
+        if (minHeartRate != null) 'minHeartRate': minHeartRate,
+        if (maxHeartRate != null) 'maxHeartRate': maxHeartRate,
+        if (heartRateSamples.isNotEmpty) 'heartRateSamples': heartRateSamples,
+        if (activeCalories != null) 'activeCalories': activeCalories,
+        if (totalCalories != null) 'totalCalories': totalCalories,
+        if (activeMinutes != null) 'activeMinutes': activeMinutes,
+        if (steps != null) 'steps': steps,
+        if (distanceMeters != null) 'distanceMeters': distanceMeters,
+        if (sourceName != null) 'sourceName': sourceName,
+        if (activityType != null) 'activityType': activityType,
+        'syncedAt': syncedAt.toIso8601String(),
+      };
+
+  factory HealthSessionMetrics.fromJson(Map<String, dynamic> json) =>
+      HealthSessionMetrics(
+        avgHeartRate: (json['avgHeartRate'] as num?)?.toInt(),
+        minHeartRate: (json['minHeartRate'] as num?)?.toInt(),
+        maxHeartRate: (json['maxHeartRate'] as num?)?.toInt(),
+        heartRateSamples: (json['heartRateSamples'] as List? ?? [])
+            .map((e) => (e as num).toInt())
+            .toList(),
+        activeCalories: (json['activeCalories'] as num?)?.toInt(),
+        totalCalories: (json['totalCalories'] as num?)?.toInt(),
+        activeMinutes: (json['activeMinutes'] as num?)?.toInt(),
+        steps: (json['steps'] as num?)?.toInt(),
+        distanceMeters: (json['distanceMeters'] as num?)?.toDouble(),
+        sourceName: json['sourceName']?.toString(),
+        activityType: json['activityType']?.toString(),
+        syncedAt: json['syncedAt'] != null
+            ? DateTime.parse(json['syncedAt'].toString())
+            : DateTime.now(),
+      );
+}
+
 class WorkoutSession {
   final String id;
   final String dayId;
   final String dayName;
   final DateTime startTime;
   DateTime? endTime;
+  HealthSessionMetrics? healthData;
 
   WorkoutSession({
     required this.id,
@@ -166,6 +242,7 @@ class WorkoutSession {
     required this.dayName,
     required this.startTime,
     this.endTime,
+    this.healthData,
   });
 
   Duration get duration {
@@ -186,20 +263,27 @@ class WorkoutSession {
   bool get isActive => endTime == null;
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'dayId': dayId,
-    'dayName': dayName,
-    'startTime': startTime.toIso8601String(),
-    'endTime': endTime?.toIso8601String(),
-  };
+        'id': id,
+        'dayId': dayId,
+        'dayName': dayName,
+        'startTime': startTime.toIso8601String(),
+        'endTime': endTime?.toIso8601String(),
+        if (healthData != null) 'healthData': healthData!.toJson(),
+      };
 
   factory WorkoutSession.fromJson(Map<String, dynamic> json) => WorkoutSession(
-    id: json['id'],
-    dayId: json['dayId'],
-    dayName: json['dayName'],
-    startTime: DateTime.parse(json['startTime']),
-    endTime: json['endTime'] != null ? DateTime.parse(json['endTime']) : null,
-  );
+        id: json['id'],
+        dayId: json['dayId'],
+        dayName: json['dayName'],
+        startTime: DateTime.parse(json['startTime']),
+        endTime:
+            json['endTime'] != null ? DateTime.parse(json['endTime']) : null,
+        healthData: json['healthData'] is Map
+            ? HealthSessionMetrics.fromJson(
+                Map<String, dynamic>.from(json['healthData'] as Map),
+              )
+            : null,
+      );
 }
 
 class MeasurementCategory {
@@ -294,6 +378,7 @@ class RunSession {
   final bool usedGps;
   final List<RunPoint> routePoints;
   final String? locationLabel;
+  final HealthSessionMetrics? healthData;
 
   const RunSession({
     required this.id,
@@ -306,7 +391,22 @@ class RunSession {
     required this.usedGps,
     required this.routePoints,
     this.locationLabel,
+    this.healthData,
   });
+
+  RunSession copyWithHealthData(HealthSessionMetrics? healthData) => RunSession(
+        id: id,
+        title: title,
+        startTime: startTime,
+        endTime: endTime,
+        durationSeconds: durationSeconds,
+        distanceMeters: distanceMeters,
+        calories: calories,
+        usedGps: usedGps,
+        routePoints: routePoints,
+        locationLabel: locationLabel,
+        healthData: healthData,
+      );
 
   double get distanceKm => distanceMeters / 1000.0;
   double get distanceMiles => distanceMeters / 1609.344;
@@ -353,6 +453,7 @@ class RunSession {
         'usedGps': usedGps,
         'routePoints': routePoints.map((p) => p.toJson()).toList(),
         if (locationLabel != null) 'locationLabel': locationLabel,
+        if (healthData != null) 'healthData': healthData!.toJson(),
       };
 
   factory RunSession.fromJson(Map<String, dynamic> json) => RunSession(
@@ -368,5 +469,10 @@ class RunSession {
             .map((p) => RunPoint.fromJson(Map<String, dynamic>.from(p as Map)))
             .toList(),
         locationLabel: json['locationLabel']?.toString(),
+        healthData: json['healthData'] is Map
+            ? HealthSessionMetrics.fromJson(
+                Map<String, dynamic>.from(json['healthData'] as Map),
+              )
+            : null,
       );
 }
