@@ -784,7 +784,7 @@ class _HomeCalendarWidgetState extends State<_HomeCalendarWidget> {
                     bool isToday = date.day == today.day && date.month == today.month && date.year == today.year;
                     
                     final Color unselectedChipBg = widget.useMaterialYou
-                        ? widget.scheme.surfaceContainerLow
+                        ? widget.scheme.surfaceContainerHigh
                         : (widget.isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.05));
           
                     return AnimatedBuilder(

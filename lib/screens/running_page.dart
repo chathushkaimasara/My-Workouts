@@ -779,9 +779,9 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
             ? (isDark ? Colors.grey.shade400 : Colors.grey.shade600)
             : scheme.onSurfaceVariant;
         // High-alpha solid/translucent surfaces avoid multi-layer GPU BackdropFilter lag over FlutterMap
-        final Color hudBg = isDark
-            ? const Color(0xEC16161A)
-            : const Color(0xF5FFFFFF);
+        final Color hudBg = useMaterialYou
+            ? scheme.surfaceContainerHigh.withValues(alpha: isDark ? 0.94 : 0.96)
+            : (isDark ? const Color(0xEC16161A) : const Color(0xF5FFFFFF));
         final Color topBtnBg = !isPremiumBlack
             ? scheme.surfaceContainerHigh
             : (isDark ? const Color(0xFF1C1C1E) : Colors.white);

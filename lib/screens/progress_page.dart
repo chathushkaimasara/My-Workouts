@@ -358,7 +358,7 @@ class _ProgressPageState extends State<ProgressPage> {
         final Color invertedColor = isPremiumBlack ? (isDark ? Colors.black : Colors.white) : scheme.onPrimary;
         final Color btnBg = isPremiumBlack ? (isDark ? const Color(0xFF2C2C2E) : Colors.grey.shade200) : scheme.surfaceContainerHigh;
 
-        final Color unselectedChipBg = isPremiumBlack ? (isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.05)) : scheme.surfaceContainerLow;
+        final Color unselectedChipBg = isPremiumBlack ? (isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.05)) : scheme.surfaceContainerHigh;
         final Color chipBorderColor = isPremiumBlack ? (isDark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.08)) : scheme.outlineVariant.withValues(alpha: 0.5);
         final Color subTextColor = isPremiumBlack ? (isDark ? Colors.grey : Colors.grey.shade600) : scheme.onSurfaceVariant;
 

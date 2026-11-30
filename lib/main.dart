@@ -4,7 +4,8 @@ import 'package:flutter/services.dart';
 import 'data/app_legal_notices.dart';
 import 'state/workout_state.dart';
 import 'screens/splash_screen.dart';
-import 'package:dynamic_color/dynamic_color.dart'; 
+import 'package:dynamic_color/dynamic_color.dart';
+import 'data/theme_helper.dart'; 
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -207,9 +208,15 @@ class _WorkoutAppState extends State<WorkoutApp> {
 
 
             // 3. Apply Material You ONLY if the user explicitly turned it on
-            if (useMaterialYou && lightDynamic != null && darkDynamic != null) {
-              lightScheme = lightDynamic.harmonized();
-              darkScheme = darkDynamic.harmonized();
+            if (useMaterialYou) {
+              lightScheme = normalizeMaterialYouScheme(
+                dynamicScheme: lightDynamic,
+                brightness: Brightness.light,
+              );
+              darkScheme = normalizeMaterialYouScheme(
+                dynamicScheme: darkDynamic,
+                brightness: Brightness.dark,
+              );
             }
 
             return MaterialApp(
@@ -221,6 +228,11 @@ class _WorkoutAppState extends State<WorkoutApp> {
                 colorScheme: darkScheme,
                 scaffoldBackgroundColor: useMaterialYou ? darkScheme.surface : (customPresetId == 'default_black' ? Colors.black : darkScheme.surface),
                 primaryColor: useMaterialYou ? darkScheme.primary : (customPresetId == 'default_black' ? Colors.white : darkScheme.primary),
+                cardColor: darkScheme.surfaceContainer,
+                dialogTheme: DialogThemeData(
+                  backgroundColor: darkScheme.surfaceContainerHigh,
+                  surfaceTintColor: Colors.transparent,
+                ),
                 textSelectionTheme: TextSelectionThemeData(
                   cursorColor: darkScheme.primary,
                   selectionColor: darkScheme.primary.withValues(alpha: 0.3),
@@ -232,6 +244,11 @@ class _WorkoutAppState extends State<WorkoutApp> {
                 colorScheme: lightScheme,
                 scaffoldBackgroundColor: useMaterialYou ? lightScheme.surface : (customPresetId == 'default_black' ? const Color(0xFFF2F2F7) : lightScheme.surface),
                 primaryColor: useMaterialYou ? lightScheme.primary : (customPresetId == 'default_black' ? Colors.black : lightScheme.primary),
+                cardColor: lightScheme.surfaceContainer,
+                dialogTheme: DialogThemeData(
+                  backgroundColor: lightScheme.surfaceContainerHigh,
+                  surfaceTintColor: Colors.transparent,
+                ),
                 textSelectionTheme: TextSelectionThemeData(
                   cursorColor: lightScheme.primary,
                   selectionColor: lightScheme.primary.withValues(alpha: 0.3),
