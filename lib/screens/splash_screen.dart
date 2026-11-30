@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../state/workout_state.dart';
+import '../widgets/anchored_popup.dart';
 import 'welcome_page.dart';
 import 'main_shell_page.dart';
 
@@ -14,12 +15,11 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _scaleAnimation;
-  late Animation<double> _opacityAnimation;
-  
-  // THE FIX: Safety flag to prevent navigating twice if tapped at the very end
-  bool _isNavigating = false; 
+  late final AnimationController _controller;
+  late final Animation<double> _scaleAnimation;
+  late final Animation<double> _opacityAnimation;
+
+  bool _isNavigating = false;
 
   @override
   void initState() {
@@ -32,7 +32,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2400),
+      duration: const Duration(milliseconds: 2200),
     );
 
     _scaleAnimation = TweenSequence([
@@ -48,34 +48,22 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     ]).animate(_controller);
 
     _controller.forward().then((_) {
-      _navigateToNextScreen();
+      if (mounted) _navigateToNextScreen();
     });
   }
 
   void _navigateToNextScreen() {
-    // Check flag to prevent double-pushing the route
-    if (_isNavigating) return; 
+    if (_isNavigating || !mounted) return;
     _isNavigating = true;
 
     Navigator.pushReplacement(
       context,
-      PageRouteBuilder(
-        transitionDuration: const Duration(milliseconds: 800),
-        pageBuilder: (context, animation, secondaryAnimation) => 
-            widget.appState.isFirstLaunch 
-                ? WelcomePage(appState: widget.appState) 
-                : MainShellPage(appState: widget.appState),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return FadeTransition(
-            opacity: animation,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.95, end: 1.0).animate(
-                CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)
-              ),
-              child: child,
-            ),
-          );
-        },
+      buildAnchoredPageRoute(
+        transitionDuration: const Duration(milliseconds: 520),
+        alignment: Alignment.center,
+        builder: (_) => widget.appState.isFirstLaunch
+            ? WelcomePage(appState: widget.appState)
+            : MainShellPage(appState: widget.appState),
       ),
     );
   }

@@ -7,6 +7,9 @@ import 'package:dynamic_color/dynamic_color.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Cap decoded image memory cache to keep scrolling smooth without heap growth
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 64 << 20;
+  PaintingBinding.instance.imageCache.maximumSize = 120;
 
   // Lock the app to portrait mode for a consistent UI experience
   SystemChrome.setPreferredOrientations([

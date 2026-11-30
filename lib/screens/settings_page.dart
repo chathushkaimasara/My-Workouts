@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 import 'package:flutter/foundation.dart'; 
@@ -15,6 +16,7 @@ import '../widgets/bouncing_widget.dart';
 import '../widgets/live_pulse_dot.dart';
 import 'theme_selection_page.dart';
 import 'measurements_page.dart';
+import '../widgets/animated_entrance.dart';
 
 class SettingsPage extends StatefulWidget {
   final WorkoutState appState;
@@ -28,14 +30,21 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   String _appVersion = 'Loading...';
   bool _isContentReady = false;
+  Timer? _contentTimer;
 
   @override
   void initState() {
     super.initState();
     _loadAppVersion();
-    Future.delayed(const Duration(milliseconds: 140), () {
+    _contentTimer = Timer(const Duration(milliseconds: 140), () {
       if (mounted) setState(() => _isContentReady = true);
     });
+  }
+
+  @override
+  void dispose() {
+    _contentTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadAppVersion() async {
@@ -118,66 +127,18 @@ class _SettingsPageState extends State<SettingsPage> {
     Color underlineColor, {
     BuildContext? anchorContext,
   }) {
-    final TextEditingController nameController = TextEditingController(text: widget.appState.userName);
-    showAnchoredGeneralDialog(
+    showAnchoredTextPrompt(
       context: context,
       anchorContext: anchorContext,
-      builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: dialogBg, 
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: PopupStaggerItem(
-            index: 0,
-            child: Text('Edit Name', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-          ),
-          content: PopupStaggerItem(
-            index: 1,
-            child: TextField(
-              controller: nameController,
-              style: TextStyle(color: textColor),
-              cursorColor: textColor,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: 'Your Name',
-                hintStyle: TextStyle(color: hintColor),
-                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: underlineColor)),
-                focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: textColor)),
-              ),
-            ),
-          ),
-          actions: [
-            BouncingWidget(
-              onTap: () {
-                FocusManager.instance.primaryFocus?.unfocus();
-                Navigator.pop(dialogContext);
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                child: Text('Cancel', style: TextStyle(color: hintColor, fontWeight: FontWeight.w600)),
-              ),
-            ),
-            BouncingWidget(
-              onTap: () {
-                FocusManager.instance.primaryFocus?.unfocus();
-                if (nameController.text.trim().isNotEmpty) {
-                  widget.appState.updateUserName(nameController.text.trim());
-                }
-                Navigator.pop(dialogContext);
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                child: Text('Save', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ],
-        );
-      },
-    ).then((_) {
-      Future.delayed(const Duration(milliseconds: 350), () {
-        nameController.dispose();
-      });
-    });
+      title: 'Edit Name',
+      hint: 'Your Name',
+      initialValue: widget.appState.userName,
+      dialogBg: dialogBg,
+      textColor: textColor,
+      hintColor: hintColor,
+      underlineColor: underlineColor,
+      onConfirm: (name) => widget.appState.updateUserName(name),
+    );
   }
 
   void _showLiveIndicatorColorDialog(
@@ -713,7 +674,10 @@ class _SettingsPageState extends State<SettingsPage> {
                     Center(
                       child: Column(
                         children: [
-                          BouncingWidget(
+                          SpringScaleIn(
+                            delay: const Duration(milliseconds: 100),
+                            duration: const Duration(milliseconds: 500),
+                            child: BouncingWidget(
                             onTap: () => _pickAndCropProfileImage(isDark),
                             child: Stack(
                               alignment: Alignment.bottomRight,
@@ -737,6 +701,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                 ),
                               ],
                             ),
+                          ),
                           ),
                           const SizedBox(height: 15),
                           Builder(
@@ -820,7 +785,11 @@ class _SettingsPageState extends State<SettingsPage> {
 
                     const SizedBox(height: 50),
 
-                    AnimatedOpacity(
+                    AnimatedSlide(
+                      offset: _isContentReady ? Offset.zero : const Offset(0, 0.04),
+                      duration: const Duration(milliseconds: 350),
+                      curve: Curves.easeOutCubic,
+                      child: AnimatedOpacity(
                       opacity: _isContentReady ? 1.0 : 0.0,
                       duration: const Duration(milliseconds: 220),
                       curve: Curves.easeOutCubic,
@@ -1418,17 +1387,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                   CircleAvatar(
                                     radius: 26,
                                     backgroundColor: isDark ? Colors.white12 : Colors.black12,
-                                    child: ClipOval(
-                                      child: Image.asset(
-                                        'assets/developer.png', 
-                                        width: 52,
-                                        height: 52,
-                                        fit: BoxFit.cover,
-                                        cacheWidth: 104,
-                                        gaplessPlayback: true,
-                                        errorBuilder: (context, error, stackTrace) => Icon(Icons.code_rounded, color: subTextColor, size: 28),
-                                      ),
-                                    ),
+                                    child: Icon(Icons.code_rounded, color: subTextColor, size: 28),
                                   ),
                                   const SizedBox(width: 15),
                                   Expanded(
@@ -1627,6 +1586,7 @@ class _SettingsPageState extends State<SettingsPage> {
                               ],
                             )
                           : const SizedBox(height: 400),
+                      ),
                     ),
                   ],
                 ),
@@ -1929,6 +1889,100 @@ class _AppLicensesPageState extends State<AppLicensesPage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _EditNameDialogContent extends StatefulWidget {
+  final String initialName;
+  final Color dialogBg;
+  final Color textColor;
+  final Color hintColor;
+  final Color underlineColor;
+  final ValueChanged<String> onSave;
+
+  const _EditNameDialogContent({
+    required this.initialName,
+    required this.dialogBg,
+    required this.textColor,
+    required this.hintColor,
+    required this.underlineColor,
+    required this.onSave,
+  });
+
+  @override
+  State<_EditNameDialogContent> createState() => _EditNameDialogContentState();
+}
+
+class _EditNameDialogContentState extends State<_EditNameDialogContent> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialName);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: widget.dialogBg,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: PopupStaggerItem(
+        index: 0,
+        child: Text(
+          'Edit Name',
+          style: TextStyle(color: widget.textColor, fontWeight: FontWeight.bold),
+        ),
+      ),
+      content: PopupStaggerItem(
+        index: 1,
+        child: TextField(
+          controller: _controller,
+          style: TextStyle(color: widget.textColor),
+          cursorColor: widget.textColor,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: 'Your Name',
+            hintStyle: TextStyle(color: widget.hintColor),
+            enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: widget.underlineColor)),
+            focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: widget.textColor)),
+          ),
+        ),
+      ),
+      actions: [
+        BouncingWidget(
+          onTap: () {
+            FocusManager.instance.primaryFocus?.unfocus();
+            Navigator.pop(context);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Text('Cancel', style: TextStyle(color: widget.hintColor, fontWeight: FontWeight.w600)),
+          ),
+        ),
+        BouncingWidget(
+          onTap: () {
+            FocusManager.instance.primaryFocus?.unfocus();
+            final String trimmed = _controller.text.trim();
+            if (trimmed.isNotEmpty) {
+              widget.onSave(trimmed);
+            }
+            Navigator.pop(context);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Text('Save', style: TextStyle(color: widget.textColor, fontWeight: FontWeight.bold)),
+          ),
+        ),
+      ],
     );
   }
 }

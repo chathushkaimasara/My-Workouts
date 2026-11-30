@@ -6,6 +6,7 @@ class BouncingWidget extends StatefulWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final GestureTapDownCallback? onTapDown;
+  final double pressedScale;
 
   const BouncingWidget({
     super.key,
@@ -13,6 +14,7 @@ class BouncingWidget extends StatefulWidget {
     this.onTap,
     this.onLongPress,
     this.onTapDown,
+    this.pressedScale = 0.86,
   });
 
   @override
@@ -23,7 +25,7 @@ class _BouncingWidgetState extends State<BouncingWidget>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final CurvedAnimation _curvedAnimation;
-  late final Animation<double> _scaleAnimation;
+  late Animation<double> _scaleAnimation;
   Timer? _tapTimer;
   bool _isTapped = false;
 
@@ -40,7 +42,17 @@ class _BouncingWidgetState extends State<BouncingWidget>
       curve: Curves.easeOut,
       reverseCurve: Curves.easeOutBack,
     );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.86).animate(_curvedAnimation);
+    _scaleAnimation = Tween<double>(begin: 1.0, end: widget.pressedScale)
+        .animate(_curvedAnimation);
+  }
+
+  @override
+  void didUpdateWidget(covariant BouncingWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pressedScale != widget.pressedScale) {
+      _scaleAnimation = Tween<double>(begin: 1.0, end: widget.pressedScale)
+          .animate(_curvedAnimation);
+    }
   }
 
   @override

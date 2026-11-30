@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import '../state/workout_state.dart';
+import '../widgets/anchored_popup.dart';
 import '../widgets/bouncing_widget.dart';
+import '../widgets/animated_entrance.dart';
 import 'main_shell_page.dart';
 
 class WelcomePage extends StatefulWidget {
@@ -20,9 +23,10 @@ class _WelcomePageState extends State<WelcomePage> {
   final PageController _pageController = PageController();
   final TextEditingController _nameController = TextEditingController();
   int _currentPage = 0;
-  
-  bool _isPickingImage = false; 
-  bool _isFinishing = false; 
+
+  bool _isPickingImage = false;
+  bool _isFinishing = false;
+  Timer? _finishTimer;
 
   @override
   void initState() {
@@ -32,6 +36,7 @@ class _WelcomePageState extends State<WelcomePage> {
 
   @override
   void dispose() {
+    _finishTimer?.cancel();
     _pageController.dispose();
     _nameController.dispose();
     super.dispose();
@@ -40,7 +45,7 @@ class _WelcomePageState extends State<WelcomePage> {
   void _nextPage() {
     HapticFeedback.lightImpact();
     _pageController.nextPage(
-      duration: const Duration(milliseconds: 600),
+      duration: const Duration(milliseconds: 520),
       curve: Curves.easeInOutCubic,
     );
   }
@@ -48,15 +53,15 @@ class _WelcomePageState extends State<WelcomePage> {
   void _prevPage() {
     HapticFeedback.lightImpact();
     _pageController.previousPage(
-      duration: const Duration(milliseconds: 600),
+      duration: const Duration(milliseconds: 520),
       curve: Curves.easeInOutCubic,
     );
   }
 
   void _finishOnboarding() {
-    if (_isFinishing) return; 
+    if (_isFinishing) return;
     HapticFeedback.heavyImpact();
-    
+
     if (_nameController.text.trim().isNotEmpty) {
       widget.appState.updateUserName(_nameController.text.trim());
     }
@@ -65,27 +70,16 @@ class _WelcomePageState extends State<WelcomePage> {
       _isFinishing = true;
     });
 
-    Future.delayed(const Duration(milliseconds: 300), () {
+    _finishTimer?.cancel();
+    _finishTimer = Timer(const Duration(milliseconds: 280), () {
       if (!mounted) return;
-      
       widget.appState.completeFirstLaunch();
-
       Navigator.pushReplacement(
         context,
-        PageRouteBuilder(
-          transitionDuration: const Duration(milliseconds: 500), 
-          pageBuilder: (context, animation, secondaryAnimation) => MainShellPage(appState: widget.appState),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            return FadeTransition(
-              opacity: animation,
-              child: ScaleTransition(
-                scale: Tween<double>(begin: 0.97, end: 1.0).animate(
-                  CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)
-                ),
-                child: child,
-              ),
-            );
-          },
+        buildAnchoredPageRoute(
+          transitionDuration: const Duration(milliseconds: 480),
+          alignment: Alignment.center,
+          builder: (_) => MainShellPage(appState: widget.appState),
         ),
       );
     });
@@ -255,25 +249,51 @@ class _WelcomePageState extends State<WelcomePage> {
                   ],
                 ),
 
-                // Floating Nav Buttons
+                // Floating Nav Buttons + Animated Page Dots
                 Align(
                   alignment: Alignment.bottomCenter,
                   child: SafeArea(
                     child: Padding(
-                      padding: const EdgeInsets.only(left: 24.0, right: 24.0, bottom: 30.0),
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 400),
-                        transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
-                        child: _currentPage == 0
-                            ? IosSlideToStart(
-                                key: const ValueKey('slider'),
-                                onComplete: _nextPage,
-                              )
-                            : _buildNavPill(
-                                key: const ValueKey('pill'),
-                                text: _currentPage == 4 ? 'Let\'s Go!' : 'Continue',
-                                isLast: _currentPage == 4,
-                              ),
+                      padding: const EdgeInsets.only(left: 24.0, right: 24.0, bottom: 26.0),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: List.generate(5, (dotIdx) {
+                              final bool active = _currentPage == dotIdx;
+                              return AnimatedContainer(
+                                duration: const Duration(milliseconds: 280),
+                                curve: Curves.easeOutCubic,
+                                margin: const EdgeInsets.symmetric(horizontal: 4),
+                                width: active ? 22 : 7,
+                                height: 7,
+                                decoration: BoxDecoration(
+                                  color: active
+                                      ? const Color(0xFFE8F54F)
+                                      : Colors.white.withValues(alpha: 0.28),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                              );
+                            }),
+                          ),
+                          const SizedBox(height: 16),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 400),
+                            transitionBuilder: (child, animation) =>
+                                FadeTransition(opacity: animation, child: child),
+                            child: _currentPage == 0
+                                ? IosSlideToStart(
+                                    key: const ValueKey('slider'),
+                                    onComplete: _nextPage,
+                                  )
+                                : _buildNavPill(
+                                    key: const ValueKey('pill'),
+                                    text: _currentPage == 4 ? 'Let\'s Go!' : 'Continue',
+                                    isLast: _currentPage == 4,
+                                  ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -315,10 +335,14 @@ class _WelcomePageState extends State<WelcomePage> {
         _buildDarkGradient(),
         SafeArea(
           child: Padding(
-            padding: const EdgeInsets.only(left: 24.0, right: 24.0, bottom: 130.0), 
+            padding: const EdgeInsets.only(left: 24.0, right: 24.0, bottom: 130.0),
             child: Align(
               alignment: isCenter ? Alignment.bottomCenter : Alignment.bottomLeft,
-              child: content,
+              child: AnimatedEntrance(
+                slideOffset: 18,
+                duration: const Duration(milliseconds: 420),
+                child: content,
+              ),
             ),
           ),
         ),
@@ -418,18 +442,23 @@ class _IosSlideToStartState extends State<IosSlideToStart> with TickerProviderSt
   double _dragPosition = 0.0;
   bool _isCompleted = false;
 
-  late AnimationController _snapController;
+  late final AnimationController _snapController;
+  late final CurvedAnimation _snapCurve;
   late Animation<double> _snapAnimation;
-  late AnimationController _shimmerController;
+  late final AnimationController _shimmerController;
 
   @override
   void initState() {
     super.initState();
     _snapController = AnimationController(vsync: this, duration: const Duration(milliseconds: 300));
+    _snapCurve = CurvedAnimation(parent: _snapController, curve: Curves.easeOutBack);
+    _snapAnimation = ConstantTween<double>(0.0).animate(_snapCurve);
     _snapController.addListener(() {
-      setState(() {
-        _dragPosition = _snapAnimation.value;
-      });
+      if (mounted) {
+        setState(() {
+          _dragPosition = _snapAnimation.value;
+        });
+      }
     });
 
     _shimmerController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..repeat(reverse: true);
@@ -437,6 +466,7 @@ class _IosSlideToStartState extends State<IosSlideToStart> with TickerProviderSt
 
   @override
   void dispose() {
+    _snapCurve.dispose();
     _snapController.dispose();
     _shimmerController.dispose();
     super.dispose();
@@ -447,7 +477,7 @@ class _IosSlideToStartState extends State<IosSlideToStart> with TickerProviderSt
     setState(() {
       _dragPosition += details.delta.dx;
       if (_dragPosition < 0) _dragPosition = 0;
-      final maxDrag = maxWidth - 70; 
+      final maxDrag = maxWidth - 70;
       if (_dragPosition > maxDrag) _dragPosition = maxDrag;
     });
   }
@@ -455,7 +485,7 @@ class _IosSlideToStartState extends State<IosSlideToStart> with TickerProviderSt
   void _onDragEnd(DragEndDetails details, double maxWidth) {
     if (_isCompleted) return;
     final maxDrag = maxWidth - 70;
-    
+
     if (_dragPosition > maxDrag * 0.8) {
       setState(() {
         _dragPosition = maxDrag;
@@ -463,9 +493,7 @@ class _IosSlideToStartState extends State<IosSlideToStart> with TickerProviderSt
       });
       widget.onComplete();
     } else {
-      _snapAnimation = Tween<double>(begin: _dragPosition, end: 0.0).animate(
-        CurvedAnimation(parent: _snapController, curve: Curves.easeOutBack),
-      );
+      _snapAnimation = Tween<double>(begin: _dragPosition, end: 0.0).animate(_snapCurve);
       _snapController.forward(from: 0.0);
     }
   }

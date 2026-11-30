@@ -4,46 +4,63 @@ class SketchCompletionText extends StatelessWidget {
   final String text;
   final bool isCompleted;
   final TextStyle style;
+  final Color? strikeColor;
 
   const SketchCompletionText({
     super.key,
     required this.text,
     required this.isCompleted,
     required this.style,
+    this.strikeColor,
   });
 
   @override
   Widget build(BuildContext context) {
+    final Color effectiveStrike = strikeColor ?? style.color ?? Colors.white;
+
     return AnimatedScale(
-      scale: isCompleted ? 1.05 : 1.0,
+      scale: isCompleted ? 1.04 : 1.0,
+      alignment: Alignment.centerLeft,
       duration: const Duration(milliseconds: 300),
-      curve: Curves.elasticOut, // Gives it that bouncing pop
+      curve: Curves.easeOutBack,
       child: Stack(
         alignment: Alignment.centerLeft,
         children: [
-          Text(text, style: style),
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeOutCubic,
-            height: 2,
-            // If completed, width covers the text. If not, width is 0.
-            width: isCompleted ? _getTextWidth(text, style) : 0,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(1),
+          AnimatedDefaultTextStyle(
+            duration: const Duration(milliseconds: 220),
+            style: style,
+            child: Text(text),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: isCompleted ? 1.0 : 0.0),
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                builder: (context, progress, child) {
+                  return Align(
+                    alignment: Alignment.centerLeft,
+                    child: FractionallySizedBox(
+                      widthFactor: progress.clamp(0.0, 1.0),
+                      child: child,
+                    ),
+                  );
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  height: 2,
+                  decoration: BoxDecoration(
+                    color: effectiveStrike,
+                    borderRadius: BorderRadius.circular(1),
+                  ),
+                ),
+              ),
             ),
           ),
         ],
       ),
     );
-  }
-
-  double _getTextWidth(String text, TextStyle style) {
-    final TextPainter textPainter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      maxLines: 1,
-      textDirection: TextDirection.ltr,
-    )..layout(minWidth: 0, maxWidth: double.infinity);
-    return textPainter.size.width + 10; // Added padding for the strike
   }
 }

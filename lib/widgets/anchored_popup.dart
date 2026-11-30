@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'bouncing_widget.dart';
 
 /// Computes normalized [Alignment] in `[-1, 1]` corresponding to the center
 /// of [sourceContext] within the current viewport so dialogs and pushed routes
@@ -176,6 +177,164 @@ class _AnchoredPopTransitionState extends State<_AnchoredPopTransition> {
         scale: _scaleAnimation,
         child: RepaintBoundary(child: widget.child),
       ),
+    );
+  }
+}
+
+/// Shows an anchored single-field text input dialog whose [TextEditingController]
+/// is safely owned and disposed by dialog state when unmounted.
+Future<void> showAnchoredTextPrompt({
+  required BuildContext context,
+  required String title,
+  required String hint,
+  String initialValue = '',
+  String confirmLabel = 'Save',
+  bool multiline = false,
+  Color? cursorColor,
+  Color? focusedBorderColor,
+  required Color dialogBg,
+  required Color textColor,
+  required Color hintColor,
+  required Color underlineColor,
+  required ValueChanged<String> onConfirm,
+  BuildContext? anchorContext,
+  Alignment? alignment,
+}) {
+  return showAnchoredGeneralDialog<void>(
+    context: context,
+    anchorContext: anchorContext,
+    alignment: alignment,
+    builder: (_) => _AnchoredTextPromptDialog(
+      title: title,
+      hint: hint,
+      initialValue: initialValue,
+      confirmLabel: confirmLabel,
+      multiline: multiline,
+      cursorColor: cursorColor ?? textColor,
+      focusedBorderColor: focusedBorderColor ?? textColor,
+      dialogBg: dialogBg,
+      textColor: textColor,
+      hintColor: hintColor,
+      underlineColor: underlineColor,
+      onConfirm: onConfirm,
+    ),
+  );
+}
+
+class _AnchoredTextPromptDialog extends StatefulWidget {
+  final String title;
+  final String hint;
+  final String initialValue;
+  final String confirmLabel;
+  final bool multiline;
+  final Color cursorColor;
+  final Color focusedBorderColor;
+  final Color dialogBg;
+  final Color textColor;
+  final Color hintColor;
+  final Color underlineColor;
+  final ValueChanged<String> onConfirm;
+
+  const _AnchoredTextPromptDialog({
+    required this.title,
+    required this.hint,
+    required this.initialValue,
+    required this.confirmLabel,
+    required this.multiline,
+    required this.cursorColor,
+    required this.focusedBorderColor,
+    required this.dialogBg,
+    required this.textColor,
+    required this.hintColor,
+    required this.underlineColor,
+    required this.onConfirm,
+  });
+
+  @override
+  State<_AnchoredTextPromptDialog> createState() =>
+      _AnchoredTextPromptDialogState();
+}
+
+class _AnchoredTextPromptDialogState extends State<_AnchoredTextPromptDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialValue);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: widget.dialogBg,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: PopupStaggerItem(
+        index: 0,
+        child: Text(
+          widget.title,
+          style: TextStyle(color: widget.textColor, fontWeight: FontWeight.bold),
+        ),
+      ),
+      content: PopupStaggerItem(
+        index: 1,
+        child: TextField(
+          controller: _controller,
+          style: TextStyle(color: widget.textColor),
+          cursorColor: widget.cursorColor,
+          autofocus: true,
+          maxLines: widget.multiline ? null : 1,
+          decoration: InputDecoration(
+            hintText: widget.hint,
+            hintStyle: TextStyle(color: widget.hintColor),
+            enabledBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: widget.underlineColor),
+            ),
+            focusedBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: widget.focusedBorderColor),
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        BouncingWidget(
+          onTap: () {
+            FocusManager.instance.primaryFocus?.unfocus();
+            Navigator.pop(context);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Text(
+              'Cancel',
+              style: TextStyle(color: widget.hintColor, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+        BouncingWidget(
+          onTap: () {
+            FocusManager.instance.primaryFocus?.unfocus();
+            final String trimmed = _controller.text.trim();
+            if (trimmed.isNotEmpty) {
+              widget.onConfirm(trimmed);
+            }
+            Navigator.pop(context);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Text(
+              widget.confirmLabel,
+              style: TextStyle(color: widget.textColor, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

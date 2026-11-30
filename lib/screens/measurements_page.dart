@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../state/workout_state.dart';
 import '../models/workout_models.dart';
 import '../widgets/anchored_popup.dart';
+import '../widgets/animated_entrance.dart';
 import '../widgets/body_anatomy_map.dart';
 import '../widgets/bouncing_widget.dart';
 import '../widgets/measurement_progress_chart.dart';
@@ -578,13 +579,26 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text(
-                            latestText,
-                            style: TextStyle(
-                              color: textColor,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 220),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            transitionBuilder: (child, anim) => FadeTransition(
+                              opacity: anim,
+                              child: ScaleTransition(
+                                scale: anim.drive(Tween<double>(begin: 0.92, end: 1.0)),
+                                child: child,
+                              ),
+                            ),
+                            child: Text(
+                              latestText,
+                              key: ValueKey('atlas_val_${activeZone.id}_$latestText'),
+                              style: TextStyle(
+                                color: textColor,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: const [FontFeature.tabularFigures()],
+                              ),
                             ),
                           ),
                           if (deltaText.isNotEmpty)
@@ -861,36 +875,39 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
       backgroundColor: bgColor,
       floatingActionButton: Padding(
         padding: EdgeInsets.only(bottom: widget.showBackButton ? 0 : 74),
-        child: Builder(
-          builder: (fabCtx) {
-            return BouncingWidget(
-              onTap: () => _showAddCategoryDialog(
-                context,
-                isDark,
-                useMaterialYou,
-                scheme,
-                dialogBg,
-                textColor,
-                anchorContext: fabCtx,
-              ),
-              child: Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: primaryColor,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.3),
-                      blurRadius: 10,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
+        child: SpringScaleIn(
+          delay: const Duration(milliseconds: 180),
+          child: Builder(
+            builder: (fabCtx) {
+              return BouncingWidget(
+                onTap: () => _showAddCategoryDialog(
+                  context,
+                  isDark,
+                  useMaterialYou,
+                  scheme,
+                  dialogBg,
+                  textColor,
+                  anchorContext: fabCtx,
                 ),
-                child: Icon(Icons.add, color: invertedColor, size: 30),
-              ),
-            );
-          },
+                child: Container(
+                  width: 60,
+                  height: 60,
+                  decoration: BoxDecoration(
+                    color: primaryColor,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.3),
+                        blurRadius: 10,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: Icon(Icons.add, color: invertedColor, size: 30),
+                ),
+              );
+            },
+          ),
         ),
       ),
       body: Stack(

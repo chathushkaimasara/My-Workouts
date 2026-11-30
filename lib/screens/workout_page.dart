@@ -9,6 +9,8 @@ import '../models/workout_models.dart';
 import '../data/exercise_database.dart';
 import '../widgets/anchored_popup.dart';
 import '../widgets/bouncing_widget.dart';
+import '../widgets/animated_entrance.dart';
+import '../widgets/live_pulse_dot.dart';
 
 class WorkoutPage extends StatefulWidget {
   final WorkoutState appState;
@@ -143,7 +145,9 @@ class _WorkoutPageState extends State<WorkoutPage> {
 
   void _shareWorkout(WorkoutDay day) {
     if (day.workouts.isEmpty) {
-      Share.share("I'm getting ready for my ${day.name} workout!");
+      SharePlus.instance.share(
+        ShareParams(text: "I'm getting ready for my ${day.name} workout!"),
+      );
       return;
     }
     String shareText = '🏋️‍♂️ ${day.name}\n\n';
@@ -154,15 +158,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
         shareText += '${item.isCompleted ? '✅' : '⚪'} ${item.name} - ${item.displayReps}\n';
       }
     }
-    Share.share(shareText.trim());
-  }
-
-  void _safeCloseDialog(BuildContext dialogContext, VoidCallback action) {
-    FocusManager.instance.primaryFocus?.unfocus();
-    action();
-    Future.delayed(const Duration(milliseconds: 100), () {
-      if (dialogContext.mounted) Navigator.pop(dialogContext);
-    });
+    SharePlus.instance.share(ShareParams(text: shareText.trim()));
   }
 
   void _showScheduleDialog(
@@ -476,252 +472,74 @@ class _WorkoutPageState extends State<WorkoutPage> {
   }
 
   void _showAddWorkoutDialog(BuildContext context, bool isDark, bool useMaterialYou, ColorScheme scheme, Color dialogBg, Color textColor) {
-    final TextEditingController nameController = TextEditingController();
-    final TextEditingController setsController = TextEditingController(text: '3');
-    final TextEditingController repsController = TextEditingController(text: '10');
-    final TextEditingController rpeController = TextEditingController(); 
-    
-    final Color hintColor = useMaterialYou ? scheme.onSurfaceVariant : Colors.grey;
-    final Color underlineColor = useMaterialYou ? scheme.outline : Colors.grey.shade600;
-
     showAnchoredGeneralDialog(
       context: context,
       anchorContext: _plusButtonKey.currentContext,
-      builder: (dialogContext) { 
-        return AlertDialog(
-          backgroundColor: dialogBg,
-          surfaceTintColor: Colors.transparent, 
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: PopupStaggerItem(
-            index: 0,
-            child: Text('Add Exercise', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-          ),
-          content: PopupStaggerItem(
-            index: 1,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildThemedTextField(controller: nameController, hint: 'e.g., Bench Press', textColor: textColor, hintColor: hintColor, underlineColor: underlineColor),
-                    ),
-                    const SizedBox(width: 8),
-                    Builder(
-                      builder: (searchBtnCtx) {
-                        return BouncingWidget(
-                          onTap: () {
-                            _showExerciseDatabasePicker(
-                              this.context,
-                              isDark,
-                              useMaterialYou,
-                              scheme,
-                              dialogBg,
-                              textColor,
-                              onPicked: (name) => nameController.text = name,
-                              anchorContext: searchBtnCtx,
-                            );
-                          },
-                          child: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: textColor.withValues(alpha: 0.1),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(Icons.search, color: textColor, size: 20),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 15),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildThemedTextField(
-                        controller: setsController, 
-                        hint: 'Sets', 
-                        textColor: textColor, 
-                        hintColor: hintColor, 
-                        underlineColor: underlineColor,
-                        keyboardType: TextInputType.number,
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Text('×', style: TextStyle(color: textColor, fontSize: 22, fontWeight: FontWeight.bold)),
-                    ),
-                    Expanded(
-                      child: _buildThemedTextField(
-                        controller: repsController, 
-                        hint: 'Reps', 
-                        textColor: textColor, 
-                        hintColor: hintColor, 
-                        underlineColor: underlineColor,
-                        keyboardType: TextInputType.number,
-                      ),
-                    ),
-                    const SizedBox(width: 15),
-                    Expanded(
-                      child: _buildThemedTextField(controller: rpeController, hint: 'RPE', textColor: textColor, hintColor: hintColor, underlineColor: underlineColor),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            BouncingWidget(
-              onTap: () => _safeCloseDialog(dialogContext, () {}),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                child: Text('Cancel', style: TextStyle(color: hintColor, fontWeight: FontWeight.w600)),
-              ),
-            ),
-            BouncingWidget(
-              onTap: () {
-                _safeCloseDialog(dialogContext, () {
-                  if (nameController.text.trim().isNotEmpty) {
-                    int sets = int.tryParse(setsController.text.trim()) ?? 3;
-                    int reps = int.tryParse(repsController.text.trim()) ?? 10;
-                    String? rpe = rpeController.text.trim().isNotEmpty ? rpeController.text.trim() : null;
-                    widget.appState.addWorkout(widget.dayId, nameController.text.trim(), sets: sets, reps: reps, rpe: rpe);
-                  }
-                });
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                child: Text('Add', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ],
-        );
-      },
-    ).then((_) {
-      Future.delayed(const Duration(milliseconds: 400), () {
-        nameController.dispose();
-        setsController.dispose();
-        repsController.dispose();
-        rpeController.dispose();
-      });
-    });
+      builder: (_) => _WorkoutFormDialog(
+        title: 'Add Exercise',
+        nameHint: 'e.g., Bench Press',
+        confirmLabel: 'Add',
+        initialSets: '3',
+        initialReps: '10',
+        dialogBg: dialogBg,
+        textColor: textColor,
+        hintColor: useMaterialYou ? scheme.onSurfaceVariant : Colors.grey,
+        underlineColor: useMaterialYou ? scheme.outline : Colors.grey.shade600,
+        onPickExercise: (btnCtx, onPicked) {
+          _showExerciseDatabasePicker(
+            context,
+            isDark,
+            useMaterialYou,
+            scheme,
+            dialogBg,
+            textColor,
+            onPicked: onPicked,
+            anchorContext: btnCtx,
+          );
+        },
+        onSave: (name, sets, reps, rpe) {
+          if (name.isNotEmpty) {
+            widget.appState.addWorkout(
+              widget.dayId,
+              name,
+              sets: sets ?? 3,
+              reps: reps ?? 10,
+              rpe: rpe,
+            );
+          }
+        },
+      ),
+    );
   }
 
   void _showEditDialog(BuildContext context, WorkoutItem item, bool isDark, bool useMaterialYou, ColorScheme scheme, Color dialogBg, Color textColor) {
-    final TextEditingController nameController = TextEditingController(text: item.name);
-    final TextEditingController setsController = TextEditingController(text: item.sets.toString());
-    final TextEditingController repsController = TextEditingController(text: item.reps.toString());
-    final TextEditingController rpeController = TextEditingController(text: item.rpe ?? '');
-    
-    final Color hintColor = useMaterialYou ? scheme.onSurfaceVariant : Colors.grey;
-    final Color underlineColor = useMaterialYou ? scheme.outline : Colors.grey.shade600;
-
     showAnchoredGeneralDialog(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: dialogBg,
-          surfaceTintColor: Colors.transparent, 
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: PopupStaggerItem(
-            index: 0,
-            child: Text(item.isDivider ? 'Edit Divider Text' : 'Edit Exercise', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-          ),
-          content: PopupStaggerItem(
-            index: 1,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _buildThemedTextField(controller: nameController, hint: item.isDivider ? 'Optional text' : 'Name', textColor: textColor, hintColor: hintColor, underlineColor: underlineColor),
-                if (!item.isDivider) ...[
-                  const SizedBox(height: 15),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildThemedTextField(
-                          controller: setsController, 
-                          hint: 'Sets', 
-                          textColor: textColor, 
-                          hintColor: hintColor, 
-                          underlineColor: underlineColor,
-                          keyboardType: TextInputType.number,
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: Text('×', style: TextStyle(color: textColor, fontSize: 22, fontWeight: FontWeight.bold)),
-                      ),
-                      Expanded(
-                        child: _buildThemedTextField(
-                          controller: repsController, 
-                          hint: 'Reps', 
-                          textColor: textColor, 
-                          hintColor: hintColor, 
-                          underlineColor: underlineColor,
-                          keyboardType: TextInputType.number,
-                        ),
-                      ),
-                      const SizedBox(width: 15),
-                      Expanded(
-                        child: _buildThemedTextField(controller: rpeController, hint: 'RPE', textColor: textColor, hintColor: hintColor, underlineColor: underlineColor),
-                      ),
-                    ],
-                  ),
-                ]
-              ],
-            ),
-          ),
-          actions: [
-            BouncingWidget(
-              onTap: () => _safeCloseDialog(dialogContext, () {}),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                child: Text('Cancel', style: TextStyle(color: hintColor, fontWeight: FontWeight.w600)),
-              ),
-            ),
-            BouncingWidget(
-              onTap: () {
-                _safeCloseDialog(dialogContext, () {
-                  if (item.isDivider || nameController.text.trim().isNotEmpty) {
-                    int? sets = int.tryParse(setsController.text.trim());
-                    int? reps = int.tryParse(repsController.text.trim());
-                    String? rpe = rpeController.text.trim().isNotEmpty ? rpeController.text.trim() : null;
-                    widget.appState.renameWorkout(widget.dayId, item.id, nameController.text.trim(), newSets: sets, newReps: reps, newRpe: rpe);
-                  }
-                });
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                child: Text('Save', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ],
-        );
-      },
-    ).then((_) {
-      Future.delayed(const Duration(milliseconds: 400), () {
-        nameController.dispose();
-        setsController.dispose();
-        repsController.dispose();
-        rpeController.dispose();
-      });
-    });
-  }
-
-  Widget _buildThemedTextField({required TextEditingController controller, required String hint, required Color textColor, required Color hintColor, required Color underlineColor, TextInputType? keyboardType}) {
-    return TextField(
-      controller: controller,
-      style: TextStyle(color: textColor),
-      cursorColor: textColor,
-      keyboardType: keyboardType,
-      inputFormatters: keyboardType == TextInputType.number ? [FilteringTextInputFormatter.digitsOnly] : null,
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: TextStyle(color: hintColor),
-        enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: underlineColor)),
-        focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: textColor)),
+      builder: (_) => _WorkoutFormDialog(
+        title: item.isDivider ? 'Edit Divider Text' : 'Edit Exercise',
+        nameHint: item.isDivider ? 'Optional text' : 'Name',
+        confirmLabel: 'Save',
+        initialName: item.name,
+        initialSets: item.sets.toString(),
+        initialReps: item.reps.toString(),
+        initialRpe: item.rpe ?? '',
+        isDivider: item.isDivider,
+        dialogBg: dialogBg,
+        textColor: textColor,
+        hintColor: useMaterialYou ? scheme.onSurfaceVariant : Colors.grey,
+        underlineColor: useMaterialYou ? scheme.outline : Colors.grey.shade600,
+        onSave: (name, sets, reps, rpe) {
+          if (item.isDivider || name.isNotEmpty) {
+            widget.appState.renameWorkout(
+              widget.dayId,
+              item.id,
+              name,
+              newSets: sets,
+              newReps: reps,
+              newRpe: rpe,
+            );
+          }
+        },
       ),
     );
   }
@@ -779,12 +597,11 @@ class _WorkoutPageState extends State<WorkoutPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        InkWell(
+                        BouncingWidget(
                           onTap: () { 
                             _closeAddMenu(); 
                             _showAddWorkoutDialog(this.context, isDark, useMaterialYou, scheme, dialogBg, textColor); 
                           },
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                             child: Row(
@@ -797,12 +614,11 @@ class _WorkoutPageState extends State<WorkoutPage> {
                           ),
                         ),
                         Divider(height: 1, color: dividerColor, indent: 16, endIndent: 16),
-                        InkWell(
+                        BouncingWidget(
                           onTap: () { 
                             _closeAddMenu(); 
                             widget.appState.addDivider(widget.dayId); 
                           },
-                          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                             child: Row(
@@ -885,8 +701,12 @@ class _WorkoutPageState extends State<WorkoutPage> {
                     },
                     itemBuilder: (context, index) {
                       final item = day.workouts[index];
-                      return _WorkoutRow(
+                      return AnimatedEntrance(
                         key: ValueKey(item.id),
+                        index: index,
+                        slideOffset: 20.0,
+                        delay: const Duration(milliseconds: 50),
+                        child: _WorkoutRow(
                         item: item,
                         index: index,
                         isSelected: _selectedWorkoutId == item.id,
@@ -910,6 +730,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                         },
                         onOpenMenu: (pos) => _openMenu(item.id, pos),
                         onCloseMenu: _closeMenu,
+                      ),
                       );
                     },
                   ),
@@ -1046,6 +867,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                                     ),
                                   const Spacer(),
                                   BouncingWidget(
+                                    pressedScale: 0.94,
                                     onTap: _toggleSession,
                                     child: AnimatedContainer(
                                       duration: const Duration(milliseconds: 220),
@@ -1057,20 +879,33 @@ class _WorkoutPageState extends State<WorkoutPage> {
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Icon(
-                                            hasActiveSession ? Icons.stop_rounded : Icons.play_arrow_rounded,
-                                            color: hasActiveSession ? Colors.redAccent : primaryColor,
-                                            size: 16,
+                                          if (hasActiveSession) ...[
+                                            LivePulseDot(
+                                              color: widget.appState.resolveLiveIndicatorColor(context),
+                                              size: 7,
+                                            ),
+                                            const SizedBox(width: 6),
+                                          ],
+                                          AnimatedSwitcher(
+                                            duration: const Duration(milliseconds: 200),
+                                            transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
+                                            child: Icon(
+                                              hasActiveSession ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                                              key: ValueKey('session_ico_$hasActiveSession'),
+                                              color: hasActiveSession ? Colors.redAccent : primaryColor,
+                                              size: 16,
+                                            ),
                                           ),
                                           const SizedBox(width: 4),
                                           Text(
-                                            hasActiveSession 
-                                              ? 'End ${_formatDuration(_sessionElapsed)}'
-                                              : 'Start Session',
+                                            hasActiveSession
+                                                ? 'End ${_formatDuration(_sessionElapsed)}'
+                                                : 'Start Session',
                                             style: TextStyle(
                                               color: hasActiveSession ? Colors.redAccent : primaryColor,
                                               fontSize: 12,
                                               fontWeight: FontWeight.bold,
+                                              fontFeatures: const [FontFeature.tabularFigures()],
                                             ),
                                           ),
                                         ],
@@ -1104,7 +939,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                   ),
                   child: Row(
                     children: [
-                      GestureDetector(
+                      BouncingWidget(
                         onTap: _stopRestTimer,
                         child: Container(
                           width: 48,
@@ -1123,20 +958,41 @@ class _WorkoutPageState extends State<WorkoutPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text(
-                              'ACTIVE REST', 
-                              style: TextStyle(color: Colors.grey.shade500, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.2)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                LivePulseDot(
+                                  color: widget.appState.resolveLiveIndicatorColor(context),
+                                  size: 6,
+                                  isAnimating: _isResting,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'ACTIVE REST',
+                                  style: TextStyle(
+                                    color: Colors.grey.shade500,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.2,
+                                  ),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              timeFormatted, 
-                              style: TextStyle(color: textColor, fontSize: 20, fontWeight: FontWeight.bold)
+                              timeFormatted,
+                              style: TextStyle(
+                                color: textColor,
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                fontFeatures: const [FontFeature.tabularFigures()],
+                              ),
                             ),
                           ],
                         ),
                       ),
 
-                      GestureDetector(
+                      BouncingWidget(
                         onTap: () {
                           HapticFeedback.lightImpact();
                           setState(() => _restSecondsRemaining += 15);
@@ -1148,7 +1004,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                       ),
                       const SizedBox(width: 5),
 
-                      GestureDetector(
+                      BouncingWidget(
                         onTap: _stopRestTimer,
                         child: Container(
                           width: 48,
@@ -1238,7 +1094,6 @@ class _WorkoutRow extends StatefulWidget {
   final VoidCallback onCloseMenu;
 
   const _WorkoutRow({
-    super.key,
     required this.item,
     required this.index,
     required this.isSelected,
@@ -1326,10 +1181,9 @@ class _WorkoutRowState extends State<_WorkoutRow> with SingleTickerProviderState
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    double baseScale = _isPressed ? 0.96 : (widget.isSelected ? 1.04 : 1.0);
+    final double baseScale = _isPressed ? 0.96 : (widget.isSelected ? 1.04 : 1.0);
 
-    return RepaintBoundary( 
+    return RepaintBoundary(
       child: ReorderableDelayedDragStartListener(
         index: widget.index,
         child: Listener(
@@ -1337,20 +1191,20 @@ class _WorkoutRowState extends State<_WorkoutRow> with SingleTickerProviderState
           onPointerMove: _handlePointerMove,
           onPointerUp: _handlePointerUp,
           onPointerCancel: _handlePointerCancel,
-          behavior: HitTestBehavior.opaque, 
+          behavior: HitTestBehavior.opaque,
           child: AnimatedScale(
             scale: baseScale,
-            duration: const Duration(milliseconds: 350), 
+            duration: const Duration(milliseconds: 350),
             curve: Curves.easeOutBack,
             child: ScaleTransition(
               scale: Tween<double>(begin: 1.0, end: 1.02).animate(_pulseController),
               alignment: Alignment.center,
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 20.0, horizontal: 5.0),
-                color: Colors.transparent, 
-                child: widget.item.isDivider 
-                  ? _buildDividerUI() 
-                  : _buildWorkoutUI(screenWidth),
+                color: Colors.transparent,
+                child: widget.item.isDivider
+                    ? _buildDividerUI()
+                    : _buildWorkoutUI(),
               ),
             ),
           ),
@@ -1359,13 +1213,17 @@ class _WorkoutRowState extends State<_WorkoutRow> with SingleTickerProviderState
     );
   }
 
-  Widget _buildWorkoutUI(double screenWidth) {
-    Color itemColor = widget.item.isCompleted 
-      ? (widget.useMaterialYou ? widget.scheme.onSurfaceVariant.withValues(alpha: 0.6) : Colors.grey) 
-      : widget.textColor;
-      
-    Color lineStrikeColor = widget.useMaterialYou ? widget.scheme.outlineVariant : (widget.isDark ? const Color(0xFF3A3A3C) : Colors.grey.shade400);
-    
+  Widget _buildWorkoutUI() {
+    final Color itemColor = widget.item.isCompleted
+        ? (widget.useMaterialYou
+            ? widget.scheme.onSurfaceVariant.withValues(alpha: 0.6)
+            : Colors.grey)
+        : widget.textColor;
+
+    final Color lineStrikeColor = widget.useMaterialYou
+        ? widget.scheme.outlineVariant
+        : (widget.isDark ? const Color(0xFF3A3A3C) : Colors.grey.shade400);
+
     return Stack(
       alignment: Alignment.centerLeft,
       children: [
@@ -1382,20 +1240,40 @@ class _WorkoutRowState extends State<_WorkoutRow> with SingleTickerProviderState
             const SizedBox(width: 12),
             AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 200),
-              style: TextStyle(color: itemColor, fontSize: 20, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: itemColor,
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
               child: Text(widget.item.displayReps),
             ),
           ],
         ),
-        IgnorePointer( 
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 350),
-            curve: Curves.easeOutQuart,
-            width: widget.item.isCompleted ? screenWidth - 50 : 0, 
-            height: 2,
-            decoration: BoxDecoration(
-              color: lineStrikeColor, 
-              borderRadius: BorderRadius.circular(2)
+        Positioned(
+          left: 0,
+          right: 0,
+          child: IgnorePointer(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: widget.item.isCompleted ? 1.0 : 0.0),
+              duration: const Duration(milliseconds: 340),
+              curve: Curves.easeOutQuart,
+              builder: (context, progress, child) {
+                return Align(
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: progress.clamp(0.0, 1.0),
+                    child: child,
+                  ),
+                );
+              },
+              child: Container(
+                height: 2,
+                decoration: BoxDecoration(
+                  color: lineStrikeColor,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
             ),
           ),
         ),
@@ -1526,9 +1404,8 @@ class _CustomFloatingMenu extends StatelessWidget {
   }
 
   Widget _buildMenuItem(IconData icon, String title, Color color, VoidCallback onTap) {
-    return GestureDetector(
+    return BouncingWidget(
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         child: Row(
@@ -1539,6 +1416,181 @@ class _CustomFloatingMenu extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _WorkoutFormDialog extends StatefulWidget {
+  final String title;
+  final String nameHint;
+  final String confirmLabel;
+  final String initialName;
+  final String initialSets;
+  final String initialReps;
+  final String initialRpe;
+  final bool isDivider;
+  final Color dialogBg;
+  final Color textColor;
+  final Color hintColor;
+  final Color underlineColor;
+  final void Function(BuildContext btnCtx, ValueChanged<String> onPicked)? onPickExercise;
+  final void Function(String name, int? sets, int? reps, String? rpe) onSave;
+
+  const _WorkoutFormDialog({
+    required this.title,
+    required this.nameHint,
+    required this.confirmLabel,
+    this.initialName = '',
+    this.initialSets = '3',
+    this.initialReps = '10',
+    this.initialRpe = '',
+    this.isDivider = false,
+    required this.dialogBg,
+    required this.textColor,
+    required this.hintColor,
+    required this.underlineColor,
+    this.onPickExercise,
+    required this.onSave,
+  });
+
+  @override
+  State<_WorkoutFormDialog> createState() => _WorkoutFormDialogState();
+}
+
+class _WorkoutFormDialogState extends State<_WorkoutFormDialog> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _setsController;
+  late final TextEditingController _repsController;
+  late final TextEditingController _rpeController;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.initialName);
+    _setsController = TextEditingController(text: widget.initialSets);
+    _repsController = TextEditingController(text: widget.initialReps);
+    _rpeController = TextEditingController(text: widget.initialRpe);
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _setsController.dispose();
+    _repsController.dispose();
+    _rpeController.dispose();
+    super.dispose();
+  }
+
+  Widget _field(
+    TextEditingController controller,
+    String hint, {
+    TextInputType? keyboardType,
+  }) {
+    return TextField(
+      controller: controller,
+      style: TextStyle(color: widget.textColor),
+      cursorColor: widget.textColor,
+      autofocus: controller == _nameController,
+      keyboardType: keyboardType,
+      inputFormatters: keyboardType == TextInputType.number
+          ? [FilteringTextInputFormatter.digitsOnly]
+          : null,
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: TextStyle(color: widget.hintColor),
+        enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: widget.underlineColor)),
+        focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: widget.textColor)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: widget.dialogBg,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: PopupStaggerItem(
+        index: 0,
+        child: Text(widget.title, style: TextStyle(color: widget.textColor, fontWeight: FontWeight.bold)),
+      ),
+      content: PopupStaggerItem(
+        index: 1,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(child: _field(_nameController, widget.nameHint)),
+                if (widget.onPickExercise != null) ...[
+                  const SizedBox(width: 8),
+                  Builder(
+                    builder: (searchBtnCtx) => BouncingWidget(
+                      onTap: () => widget.onPickExercise!(
+                        searchBtnCtx,
+                        (picked) => _nameController.text = picked,
+                      ),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: widget.textColor.withValues(alpha: 0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(Icons.search, color: widget.textColor, size: 20),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            if (!widget.isDivider) ...[
+              const SizedBox(height: 15),
+              Row(
+                children: [
+                  Expanded(child: _field(_setsController, 'Sets', keyboardType: TextInputType.number)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Text('×', style: TextStyle(color: widget.textColor, fontSize: 22, fontWeight: FontWeight.bold)),
+                  ),
+                  Expanded(child: _field(_repsController, 'Reps', keyboardType: TextInputType.number)),
+                  const SizedBox(width: 15),
+                  Expanded(child: _field(_rpeController, 'RPE')),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        BouncingWidget(
+          onTap: () {
+            FocusManager.instance.primaryFocus?.unfocus();
+            Navigator.pop(context);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Text('Cancel', style: TextStyle(color: widget.hintColor, fontWeight: FontWeight.w600)),
+          ),
+        ),
+        BouncingWidget(
+          onTap: () {
+            FocusManager.instance.primaryFocus?.unfocus();
+            final String rpeRaw = _rpeController.text.trim();
+            widget.onSave(
+              _nameController.text.trim(),
+              int.tryParse(_setsController.text.trim()),
+              int.tryParse(_repsController.text.trim()),
+              rpeRaw.isNotEmpty ? rpeRaw : null,
+            );
+            Navigator.pop(context);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Text(widget.confirmLabel, style: TextStyle(color: widget.textColor, fontWeight: FontWeight.bold)),
+          ),
+        ),
+      ],
     );
   }
 }

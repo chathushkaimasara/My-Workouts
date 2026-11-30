@@ -13,6 +13,7 @@ import '../widgets/anchored_popup.dart';
 import '../widgets/bouncing_widget.dart';
 import '../widgets/live_pulse_dot.dart';
 import '../widgets/profile_avatar_button.dart';
+import '../widgets/animated_entrance.dart';
 import 'workout_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -31,9 +32,26 @@ class _HomePageState extends State<HomePage> {
   Offset? _globalPointerPosition; 
 
   final GlobalKey _headerKey = GlobalKey();
-  double _headerHeight = 350.0; 
-  
+  double _headerHeight = 350.0;
+  bool _headerMeasureScheduled = false;
+
   final ScrollController _listScrollController = ScrollController();
+
+  void _scheduleHeaderMeasurement() {
+    if (_headerMeasureScheduled) return;
+    _headerMeasureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _headerMeasureScheduled = false;
+      if (!mounted) return;
+      final RenderBox? box =
+          _headerKey.currentContext?.findRenderObject() as RenderBox?;
+      if (box != null && (box.size.height - _headerHeight).abs() > 0.5) {
+        setState(() {
+          _headerHeight = box.size.height;
+        });
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -182,56 +200,18 @@ class _HomePageState extends State<HomePage> {
     Color textColor, {
     BuildContext? anchorContext,
   }) {
-    TextEditingController nameController = TextEditingController();
-    
-    showAnchoredGeneralDialog(
+    showAnchoredTextPrompt(
       context: context,
       anchorContext: anchorContext,
-      builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: dialogBg, 
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: PopupStaggerItem(
-            index: 0,
-            child: Text('New Workout Day', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-          ),
-          content: PopupStaggerItem(
-            index: 1,
-            child: _buildThemedTextField(controller: nameController, hint: 'e.g., Pull Day, Leg Day', textColor: textColor, isDark: isDark),
-          ),
-          actions: [
-            BouncingWidget(
-              onTap: () {
-                FocusManager.instance.primaryFocus?.unfocus();
-                Navigator.pop(dialogContext);
-              },
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                child: Text('Cancel', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w600)),
-              ),
-            ),
-            BouncingWidget(
-              onTap: () {
-                FocusManager.instance.primaryFocus?.unfocus();
-                if (nameController.text.trim().isNotEmpty) {
-                  widget.appState.addDay(nameController.text.trim());
-                }
-                Navigator.pop(dialogContext);
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                child: Text('Create', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ],
-        );
-      },
-    ).then((_) {
-      Future.delayed(const Duration(milliseconds: 400), () {
-        nameController.dispose();
-      });
-    });
+      title: 'New Workout Day',
+      hint: 'e.g., Pull Day, Leg Day',
+      confirmLabel: 'Create',
+      dialogBg: dialogBg,
+      textColor: textColor,
+      hintColor: Colors.grey,
+      underlineColor: Colors.grey.shade600,
+      onConfirm: (name) => widget.appState.addDay(name),
+    );
   }
 
   void _showRenameDialog(
@@ -242,55 +222,18 @@ class _HomePageState extends State<HomePage> {
     Color textColor, {
     Alignment? alignment,
   }) {
-    TextEditingController nameController = TextEditingController(text: day.name);
-    showAnchoredGeneralDialog(
+    showAnchoredTextPrompt(
       context: context,
       alignment: alignment,
-      builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: dialogBg, 
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: PopupStaggerItem(
-            index: 0,
-            child: Text('Rename Day', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-          ),
-          content: PopupStaggerItem(
-            index: 1,
-            child: _buildThemedTextField(controller: nameController, hint: 'Day Name', textColor: textColor, isDark: isDark),
-          ),
-          actions: [
-            BouncingWidget(
-              onTap: () {
-                FocusManager.instance.primaryFocus?.unfocus();
-                Navigator.pop(dialogContext);
-              },
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                child: Text('Cancel', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w600)),
-              ),
-            ),
-            BouncingWidget(
-              onTap: () {
-                FocusManager.instance.primaryFocus?.unfocus();
-                if (nameController.text.trim().isNotEmpty) {
-                  widget.appState.renameDay(day.id, nameController.text.trim());
-                }
-                Navigator.pop(dialogContext);
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                child: Text('Save', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ],
-        );
-      },
-    ).then((_) {
-      Future.delayed(const Duration(milliseconds: 400), () {
-        nameController.dispose();
-      });
-    });
+      title: 'Rename Day',
+      hint: 'Day Name',
+      initialValue: day.name,
+      dialogBg: dialogBg,
+      textColor: textColor,
+      hintColor: Colors.grey,
+      underlineColor: Colors.grey.shade600,
+      onConfirm: (name) => widget.appState.renameDay(day.id, name),
+    );
   }
 
   void _showEditQuoteDialog(
@@ -300,81 +243,19 @@ class _HomePageState extends State<HomePage> {
     Color schemePrimary, {
     BuildContext? anchorContext,
   }) {
-    TextEditingController quoteController = TextEditingController(text: widget.appState.customQuote);
-    showAnchoredGeneralDialog(
+    showAnchoredTextPrompt(
       context: context,
       anchorContext: anchorContext,
-      builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: dialogBg, 
-          surfaceTintColor: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: PopupStaggerItem(
-            index: 0,
-            child: Text('Motivational Quote', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-          ),
-          content: PopupStaggerItem(
-            index: 1,
-            child: TextField(
-              controller: quoteController,
-              style: TextStyle(color: textColor),
-              cursorColor: textColor, 
-              autofocus: true,
-              maxLines: null,
-              decoration: InputDecoration(
-                hintText: 'Enter your quote here...',
-                hintStyle: const TextStyle(color: Colors.grey),
-                enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.grey.shade600)),
-                focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: schemePrimary)),
-              ),
-            ),
-          ),
-          actions: [
-            BouncingWidget(
-              onTap: () {
-                FocusManager.instance.primaryFocus?.unfocus();
-                Navigator.pop(dialogContext);
-              },
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                child: Text('Cancel', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w600)),
-              ),
-            ),
-            BouncingWidget(
-              onTap: () {
-                FocusManager.instance.primaryFocus?.unfocus();
-                if (quoteController.text.trim().isNotEmpty) {
-                  widget.appState.updateCustomQuote(quoteController.text.trim());
-                }
-                Navigator.pop(dialogContext);
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                child: Text('Save', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ],
-        );
-      },
-    ).then((_) {
-      Future.delayed(const Duration(milliseconds: 400), () {
-        quoteController.dispose();
-      });
-    });
-  }
-
-  Widget _buildThemedTextField({required TextEditingController controller, required String hint, required Color textColor, required bool isDark}) {
-    return TextField(
-      controller: controller,
-      style: TextStyle(color: textColor),
-      cursorColor: textColor, 
-      autofocus: true,
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: const TextStyle(color: Colors.grey),
-        enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.grey.shade600)),
-        focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: textColor)),
-      ),
+      title: 'Motivational Quote',
+      hint: 'Enter your quote here...',
+      initialValue: widget.appState.customQuote,
+      multiline: true,
+      focusedBorderColor: schemePrimary,
+      dialogBg: dialogBg,
+      textColor: textColor,
+      hintColor: Colors.grey,
+      underlineColor: Colors.grey.shade600,
+      onConfirm: (quote) => widget.appState.updateCustomQuote(quote),
     );
   }
 
@@ -394,7 +275,8 @@ class _HomePageState extends State<HomePage> {
             quoteText,
             anchorContext: quoteCtx,
           ),
-          child: Container(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 240),
             width: double.infinity,
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
             decoration: BoxDecoration(
@@ -404,15 +286,21 @@ class _HomePageState extends State<HomePage> {
                   ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]
                   : [],
             ),
-            child: Text(
-              '"${widget.appState.customQuote}"',
-              style: TextStyle(
-                color: quoteText,
-                fontStyle: FontStyle.italic,
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 260),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              child: Text(
+                '"${widget.appState.customQuote}"',
+                key: ValueKey(widget.appState.customQuote),
+                style: TextStyle(
+                  color: quoteText,
+                  fontStyle: FontStyle.italic,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
+                textAlign: TextAlign.center,
               ),
-              textAlign: TextAlign.center,
             ),
           ),
         );
@@ -520,11 +408,18 @@ class _HomePageState extends State<HomePage> {
                           const SizedBox(height: 8),
                           ClipRRect(
                             borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
-                              value: progress,
-                              backgroundColor: accentColor.withValues(alpha: 0.1),
-                              valueColor: AlwaysStoppedAnimation(accentColor),
-                              minHeight: 4,
+                            child: TweenAnimationBuilder<double>(
+                              tween: Tween<double>(end: progress.clamp(0.0, 1.0)),
+                              duration: const Duration(milliseconds: 420),
+                              curve: Curves.easeOutCubic,
+                              builder: (context, animVal, _) {
+                                return LinearProgressIndicator(
+                                  value: animVal,
+                                  backgroundColor: accentColor.withValues(alpha: 0.1),
+                                  valueColor: AlwaysStoppedAnimation(accentColor),
+                                  minHeight: 4,
+                                );
+                              },
                             ),
                           ),
                         ],
@@ -561,23 +456,16 @@ class _HomePageState extends State<HomePage> {
         final Color borderColor = isPremiumBlack ? (isDark ? Colors.white24 : Colors.black12) : scheme.outlineVariant;
 
         final days = widget.appState.days;
-        
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          final RenderBox? box = _headerKey.currentContext?.findRenderObject() as RenderBox?;
-          if (box != null && (box.size.height - _headerHeight).abs() > 0.5) {
-            setState(() {
-              _headerHeight = box.size.height;
-            });
-          }
-        });
+        _scheduleHeaderMeasurement();
 
         return Scaffold(
           backgroundColor: bgColor,
           
           floatingActionButton: Padding(
             padding: const EdgeInsets.only(bottom: 74),
-            child: Builder(
+            child: SpringScaleIn(
+              delay: const Duration(milliseconds: 300),
+              child: Builder(
               builder: (fabCtx) {
                 return BouncingWidget(
                   onTap: () => _showAddDayDialog(
@@ -599,6 +487,7 @@ class _HomePageState extends State<HomePage> {
                   ),
                 );
               },
+            ),
             ),
           ),
           
@@ -663,7 +552,11 @@ class _HomePageState extends State<HomePage> {
                               child: RepaintBoundary(
                                 child: Builder(
                                   builder: (dayCardCtx) {
-                                    return _DayCard(
+                                    return AnimatedEntrance(
+                                      index: index,
+                                      slideOffset: 25.0,
+                                      delay: const Duration(milliseconds: 60),
+                                      child: _DayCard(
                                       day: day,
                                       index: index, 
                                       selectedIdNotifier: _selectedDayIdNotifier, 
@@ -682,6 +575,7 @@ class _HomePageState extends State<HomePage> {
                                       },
                                       onOpenMenu: (pos) => _openMenu(day.id, pos),
                                       onCloseMenu: _closeMenu,
+                                    ),
                                     );
                                   },
                                 ),
@@ -719,16 +613,20 @@ class _HomePageState extends State<HomePage> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Expanded(
-                                  child: Text(
-                                    'My Workouts', 
-                                    style: TextStyle(
-                                      fontFamily: 'WorkoutFont', 
-                                      fontSize: 34, 
-                                      color: textColor, 
-                                      height: 1.0
+                                  child: AnimatedEntrance(
+                                    slideOffset: 15.0,
+                                    duration: const Duration(milliseconds: 400),
+                                    child: Text(
+                                      'My Workouts', 
+                                      style: TextStyle(
+                                        fontFamily: 'WorkoutFont', 
+                                        fontSize: 34, 
+                                        color: textColor, 
+                                        height: 1.0
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                                 const SizedBox(width: 15),
@@ -781,7 +679,12 @@ class _HomePageState extends State<HomePage> {
                               return const SizedBox.shrink();
                             }),
                             
-                            Text('My Schedule >', style: TextStyle(color: textColor, fontSize: 20, fontWeight: FontWeight.bold)),
+                            AnimatedEntrance(
+                              index: 4,
+                              delay: const Duration(milliseconds: 80),
+                              slideOffset: 15.0,
+                              child: Text('My Schedule >', style: TextStyle(color: textColor, fontSize: 20, fontWeight: FontWeight.bold)),
+                            ),
                           ],
                         ),
                       ),
@@ -915,9 +818,11 @@ class _HomeCalendarWidgetState extends State<_HomeCalendarWidget> {
                           child: child,
                         );
                       },
-                      child: GestureDetector(
+                      child: BouncingWidget(
+                        pressedScale: 0.92,
                         onTap: () => HapticFeedback.lightImpact(),
-                        child: Container(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
                           margin: const EdgeInsets.only(right: 12),
                           width: 60,
                           decoration: BoxDecoration(
@@ -996,6 +901,7 @@ class _WorkoutTimerWidgetState extends State<_WorkoutTimerWidget> with SingleTic
 
   DateTime _lastTapTime = DateTime.now();
   double _buttonScale = 1.0;
+  Timer? _bounceTimer;
 
   @override
   void initState() {
@@ -1006,6 +912,7 @@ class _WorkoutTimerWidgetState extends State<_WorkoutTimerWidget> with SingleTic
 
   @override
   void dispose() {
+    _bounceTimer?.cancel();
     _timer?.cancel();
     _pickerController.dispose();
     super.dispose();
@@ -1029,7 +936,8 @@ class _WorkoutTimerWidgetState extends State<_WorkoutTimerWidget> with SingleTic
 
   void _triggerBounceAnimation() {
     setState(() => _buttonScale = 1.15);
-    Future.delayed(const Duration(milliseconds: 100), () {
+    _bounceTimer?.cancel();
+    _bounceTimer = Timer(const Duration(milliseconds: 100), () {
       if (mounted) setState(() => _buttonScale = 1.0);
     });
   }
@@ -1122,9 +1030,11 @@ class _WorkoutTimerWidgetState extends State<_WorkoutTimerWidget> with SingleTic
                   color: _state == TimerState.running ? trackColor : widget.primaryColor,
                 ),
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 300),
+                  duration: const Duration(milliseconds: 280),
+                  switchInCurve: Curves.easeOutBack,
+                  switchOutCurve: Curves.easeInCubic,
                   transitionBuilder: (child, animation) => ScaleTransition(
-                    scale: CurvedAnimation(parent: animation, curve: Curves.easeOutBack),
+                    scale: animation,
                     child: child,
                   ),
                   child: Icon(
@@ -1527,9 +1437,8 @@ class _DayFloatingMenu extends StatelessWidget {
   }
 
   Widget _buildMenuItem(IconData icon, String title, Color color, VoidCallback onTap) {
-    return GestureDetector(
+    return BouncingWidget(
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         child: Row(

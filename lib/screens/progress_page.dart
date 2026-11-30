@@ -1,11 +1,12 @@
+import 'dart:async';
 import 'dart:ui';
 import 'dart:io';
 import 'dart:math' as math; 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart'; 
 import 'package:fl_chart/fl_chart.dart'; 
 import 'package:confetti/confetti.dart'; 
-import 'package:screenshot/screenshot.dart'; 
 import 'package:path_provider/path_provider.dart'; 
 import 'package:share_plus/share_plus.dart'; 
 import 'package:flutter_map/flutter_map.dart';
@@ -14,6 +15,7 @@ import '../data/map_tile_config.dart';
 import '../state/workout_state.dart';
 import '../models/workout_models.dart';
 import '../widgets/anchored_popup.dart';
+import '../widgets/animated_entrance.dart';
 import '../widgets/bouncing_widget.dart';
 import '../widgets/liquid_pill_indicator.dart';
 import '../widgets/live_pulse_dot.dart';
@@ -47,19 +49,21 @@ class _ProgressPageState extends State<ProgressPage> {
   OverlayEntry? _addWeightOverlayEntry; 
   TextEditingController? _weightController; 
   TextEditingController? _repsController; 
+  Timer? _readyTimer;
 
   @override
   void initState() {
     super.initState();
     _tabPageController = PageController(initialPage: 0);
     _confettiController = ConfettiController(duration: const Duration(seconds: 2));
-    Future.delayed(const Duration(milliseconds: 200), () {
+    _readyTimer = Timer(const Duration(milliseconds: 200), () {
       if (mounted) _pageReadyNotifier.value = true;
     });
   }
 
   @override
   void dispose() {
+    _readyTimer?.cancel();
     _tabPageController.dispose();
     _confettiController.dispose();
     _selectedFilterNotifier.dispose();
@@ -271,7 +275,8 @@ class _ProgressPageState extends State<ProgressPage> {
     final Color activeText = !isPremiumBlack ? scheme.onPrimary : (isDark ? Colors.white : Colors.black);
     final Color inactiveText = !isPremiumBlack ? scheme.onSurfaceVariant : Colors.grey;
 
-    return GestureDetector(
+    return BouncingWidget(
+      pressedScale: 0.94,
       onTap: () {
         HapticFeedback.lightImpact();
         widget.appState.toggleWeightUnit();
@@ -302,8 +307,24 @@ class _ProgressPageState extends State<ProgressPage> {
             ),
             Row(
               children: [
-                Expanded(child: Center(child: Text('lbs', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: !isKg ? activeText : inactiveText)))),
-                Expanded(child: Center(child: Text('kg', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: isKg ? activeText : inactiveText)))),
+                Expanded(
+                  child: Center(
+                    child: AnimatedDefaultTextStyle(
+                      duration: const Duration(milliseconds: 200),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: !isKg ? activeText : inactiveText),
+                      child: const Text('lbs'),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: AnimatedDefaultTextStyle(
+                      duration: const Duration(milliseconds: 200),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: isKg ? activeText : inactiveText),
+                      child: const Text('kg'),
+                    ),
+                  ),
+                ),
               ],
             ),
           ],
@@ -612,8 +633,8 @@ class _ProgressPageState extends State<ProgressPage> {
                                 Row(
                                   children: [
                                     Expanded(
-                                      child: GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
+                                      child: BouncingWidget(
+                                        pressedScale: 0.95,
                                         onTap: () => _switchTab(0),
                                         child: Center(
                                           child: AnimatedDefaultTextStyle(
@@ -629,8 +650,8 @@ class _ProgressPageState extends State<ProgressPage> {
                                       ),
                                     ),
                                     Expanded(
-                                      child: GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
+                                      child: BouncingWidget(
+                                        pressedScale: 0.95,
                                         onTap: () => _switchTab(1),
                                         child: Center(
                                           child: Row(
@@ -659,8 +680,8 @@ class _ProgressPageState extends State<ProgressPage> {
                                       ),
                                     ),
                                     Expanded(
-                                      child: GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
+                                      child: BouncingWidget(
+                                        pressedScale: 0.95,
                                         onTap: () => _switchTab(2),
                                         child: Center(
                                           child: AnimatedDefaultTextStyle(
@@ -952,30 +973,38 @@ class _ProgressPageState extends State<ProgressPage> {
         const SizedBox(height: 12),
 
         if (sessions.isEmpty)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
-            decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: !isDark && !useMaterialYou ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
-            ),
-            child: Column(
-              children: [
-                Icon(Icons.history, size: 48, color: subTextColor),
-                const SizedBox(height: 12),
-                Text('No Workout Sessions Yet', style: TextStyle(color: textColor, fontSize: 17, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 6),
-                Text(
-                  'Tap "Start Session" when working out to track duration, frequency, and your full history.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: subTextColor, fontSize: 14),
-                ),
-              ],
+          AnimatedEntrance(
+            index: 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: !isDark && !useMaterialYou ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
+              ),
+              child: Column(
+                children: [
+                  Icon(Icons.history, size: 48, color: subTextColor),
+                  const SizedBox(height: 12),
+                  Text('No Workout Sessions Yet', style: TextStyle(color: textColor, fontSize: 17, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Tap "Start Session" when working out to track duration, frequency, and your full history.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: subTextColor, fontSize: 14),
+                  ),
+                ],
+              ),
             ),
           )
         else
-          ...sessions.map((session) {
-            return Container(
+          ...sessions.asMap().entries.map((entry) {
+            final int idx = entry.key;
+            final session = entry.value;
+            return AnimatedEntrance(
+              key: ValueKey('sess_${session.dayName}_${session.startTime.millisecondsSinceEpoch}'),
+              index: idx,
+              child: Container(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -1022,11 +1051,8 @@ class _ProgressPageState extends State<ProgressPage> {
                   const SizedBox(width: 6),
                   Builder(
                     builder: (delSessCtx) {
-                      return IconButton(
-                        icon: Icon(Icons.delete_outline, size: 20, color: Colors.red.shade400),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        onPressed: () => _confirmDeleteSession(
+                      return BouncingWidget(
+                        onTap: () => _confirmDeleteSession(
                           context,
                           session,
                           isDark,
@@ -1036,11 +1062,16 @@ class _ProgressPageState extends State<ProgressPage> {
                           textColor,
                           anchorContext: delSessCtx,
                         ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(Icons.delete_outline, size: 20, color: Colors.red.shade400),
+                        ),
                       );
                     },
                   ),
                 ],
               ),
+            ),
             );
           }),
       ],
@@ -1318,10 +1349,16 @@ class _ProgressPageState extends State<ProgressPage> {
             ),
           )
         else
-          ...runs.map((run) {
-            return Builder(
+          ...runs.asMap().entries.map((entry) {
+            final int idx = entry.key;
+            final run = entry.value;
+            return AnimatedEntrance(
+              key: ValueKey('run_hist_${run.id}'),
+              index: idx,
+              child: Builder(
               builder: (runCardCtx) {
                 return BouncingWidget(
+                  pressedScale: 0.96,
                   onTap: () => _showRunDetailDialog(
                     context: context,
                     run: run,
@@ -1422,6 +1459,7 @@ class _ProgressPageState extends State<ProgressPage> {
                   ),
                 );
               },
+            ),
             );
           }),
       ],
@@ -1755,30 +1793,31 @@ class ChartPage extends StatefulWidget {
 
 class _ChartPageState extends State<ChartPage> {
   final ValueNotifier<bool> _animateChartNotifier = ValueNotifier(false);
-  final ScreenshotController _screenshotController = ScreenshotController();
+  final GlobalKey _shareCardKey = GlobalKey();
+  Timer? _navTimer;
+  Timer? _chartAnimTimer;
 
   bool _show1RM = false;
   String _timeFilter = 'ALL'; 
   
-  // THE FIX: Used to hide heavy content until the page sliding animation is complete!
   bool _isNavigating = true; 
 
   @override
   void initState() {
     super.initState();
-    // THE FIX: Gives the page 300ms to smoothly slide in before computing and drawing the heavy graph
-    Future.delayed(const Duration(milliseconds: 300), () {
-      if (mounted) {
-        setState(() => _isNavigating = false);
-        Future.delayed(const Duration(milliseconds: 50), () {
-          if (mounted) _animateChartNotifier.value = true;
-        });
-      }
+    _navTimer = Timer(const Duration(milliseconds: 280), () {
+      if (!mounted) return;
+      setState(() => _isNavigating = false);
+      _chartAnimTimer = Timer(const Duration(milliseconds: 50), () {
+        if (mounted) _animateChartNotifier.value = true;
+      });
     });
   }
 
   @override
   void dispose() {
+    _navTimer?.cancel();
+    _chartAnimTimer?.cancel();
     _animateChartNotifier.dispose();
     super.dispose();
   }
@@ -1786,13 +1825,24 @@ class _ChartPageState extends State<ChartPage> {
   Future<void> _captureAndShare() async {
     HapticFeedback.mediumImpact();
     try {
-      final Uint8List? image = await _screenshotController.capture(delay: const Duration(milliseconds: 10));
-      if (image != null) {
-        final directory = await getTemporaryDirectory();
-        final imagePath = await File('${directory.path}/share_pr.png').create();
-        await imagePath.writeAsBytes(image);
-        await Share.shareXFiles([XFile(imagePath.path)], text: 'Check out my progress on ${widget.exerciseName}! 💪');
-      }
+      final RenderRepaintBoundary? boundary =
+          _shareCardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) return;
+      final capturedImage = await boundary.toImage(pixelRatio: 3.0);
+      final byteData = await capturedImage.toByteData(format: ImageByteFormat.png);
+      capturedImage.dispose();
+      if (byteData == null) return;
+
+      final Uint8List pngBytes = byteData.buffer.asUint8List();
+      final directory = await getTemporaryDirectory();
+      final File imageFile = await File('${directory.path}/share_pr.png').create();
+      await imageFile.writeAsBytes(pngBytes);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(imageFile.path)],
+          text: 'Check out my progress on ${widget.exerciseName}! 💪',
+        ),
+      );
     } catch (e) {
       debugPrint("Error sharing: $e");
     }
@@ -1914,8 +1964,8 @@ class _ChartPageState extends State<ChartPage> {
                           key: const ValueKey('loadedContent'),
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Screenshot(
-                              controller: _screenshotController,
+                            RepaintBoundary(
+                              key: _shareCardKey,
                               child: Container(
                                 padding: const EdgeInsets.all(25),
                                 decoration: BoxDecoration(
@@ -1930,12 +1980,15 @@ class _ChartPageState extends State<ChartPage> {
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(widget.exerciseName, style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold)),
-                                        GestureDetector(
+                                        BouncingWidget(
+                                          pressedScale: 0.92,
                                           onTap: () {
                                             HapticFeedback.selectionClick();
                                             setState(() => _show1RM = !_show1RM);
                                           },
-                                          child: Container(
+                                          child: AnimatedContainer(
+                                            duration: const Duration(milliseconds: 220),
+                                            curve: Curves.easeOutCubic,
                                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                                             decoration: BoxDecoration(
                                               color: _show1RM
@@ -1945,11 +1998,16 @@ class _ChartPageState extends State<ChartPage> {
                                                       : (isDark ? const Color(0xFF2C2C2E) : Colors.grey.shade200)),
                                               borderRadius: BorderRadius.circular(20),
                                             ),
-                                            child: Text('Est. 1RM', style: TextStyle(
-                                              color: _show1RM
-                                                  ? (!isPremiumBlack ? scheme.onPrimary : (isDark ? Colors.black : Colors.white))
-                                                  : subTextColor, 
-                                              fontSize: 12, fontWeight: FontWeight.bold)
+                                            child: AnimatedDefaultTextStyle(
+                                              duration: const Duration(milliseconds: 200),
+                                              style: TextStyle(
+                                                color: _show1RM
+                                                    ? (!isPremiumBlack ? scheme.onPrimary : (isDark ? Colors.black : Colors.white))
+                                                    : subTextColor,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                              child: const Text('Est. 1RM'),
                                             ),
                                           ),
                                         ),
@@ -1960,17 +2018,33 @@ class _ChartPageState extends State<ChartPage> {
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: ['1M', '3M', '6M', 'YTD', 'ALL'].map((filter) {
-                                        bool isSel = _timeFilter == filter;
-                                        return GestureDetector(
+                                        final bool isSel = _timeFilter == filter;
+                                        return BouncingWidget(
+                                          pressedScale: 0.92,
                                           onTap: () {
                                             HapticFeedback.selectionClick();
                                             setState(() => _timeFilter = filter);
                                           },
-                                          child: Text(filter, style: TextStyle(
-                                            color: isSel ? textColor : subTextColor, 
-                                            fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-                                            fontSize: 13
-                                          )),
+                                          child: AnimatedContainer(
+                                            duration: const Duration(milliseconds: 200),
+                                            curve: Curves.easeOutCubic,
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                            decoration: BoxDecoration(
+                                              color: isSel
+                                                  ? chartLineColor.withValues(alpha: 0.14)
+                                                  : Colors.transparent,
+                                              borderRadius: BorderRadius.circular(14),
+                                            ),
+                                            child: AnimatedDefaultTextStyle(
+                                              duration: const Duration(milliseconds: 180),
+                                              style: TextStyle(
+                                                color: isSel ? textColor : subTextColor,
+                                                fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+                                                fontSize: 13,
+                                              ),
+                                              child: Text(filter),
+                                            ),
+                                          ),
                                         );
                                       }).toList(),
                                     ),

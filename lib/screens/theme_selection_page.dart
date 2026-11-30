@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -249,13 +250,20 @@ class _OptimizedColorPicker extends StatefulWidget {
 
 class _OptimizedColorPickerState extends State<_OptimizedColorPicker> {
   bool _showPicker = false;
+  Timer? _pickerTimer;
 
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(milliseconds: 200), () {
+    _pickerTimer = Timer(const Duration(milliseconds: 200), () {
       if (mounted) setState(() => _showPicker = true);
     });
+  }
+
+  @override
+  void dispose() {
+    _pickerTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -304,8 +312,10 @@ class CustomThemeCard extends StatefulWidget {
 
 class _CustomThemeCardState extends State<CustomThemeCard> with TickerProviderStateMixin {
   late AnimationController _bounceController;
+  late CurvedAnimation _bounceCurve;
+  late Animation<double> _bounceScale;
   late AnimationController _splashController;
-  
+
   Offset _tapPosition = Offset.zero;
   bool _isScrolling = false;
 
@@ -313,11 +323,14 @@ class _CustomThemeCardState extends State<CustomThemeCard> with TickerProviderSt
   void initState() {
     super.initState();
     _bounceController = AnimationController(vsync: this, duration: const Duration(milliseconds: 100));
+    _bounceCurve = CurvedAnimation(parent: _bounceController, curve: Curves.easeOutCubic);
+    _bounceScale = Tween<double>(begin: 1.0, end: 0.95).animate(_bounceCurve);
     _splashController = AnimationController(vsync: this, duration: const Duration(milliseconds: 400));
   }
 
   @override
   void dispose() {
+    _bounceCurve.dispose();
     _bounceController.dispose();
     _splashController.dispose();
     super.dispose();
@@ -364,7 +377,7 @@ class _CustomThemeCardState extends State<CustomThemeCard> with TickerProviderSt
       onPointerCancel: _handlePointerCancel,
       behavior: HitTestBehavior.opaque,
       child: ScaleTransition(
-        scale: Tween<double>(begin: 1.0, end: 0.95).animate(CurvedAnimation(parent: _bounceController, curve: Curves.easeOutCubic)),
+        scale: _bounceScale,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 250),
           height: 180, 
@@ -464,6 +477,8 @@ class CuratedPresetCard extends StatefulWidget {
 
 class _CuratedPresetCardState extends State<CuratedPresetCard> with TickerProviderStateMixin {
   late AnimationController _bounceController;
+  late CurvedAnimation _bounceCurve;
+  late Animation<double> _bounceScale;
   late AnimationController _splashController;
 
   Offset _tapPosition = Offset.zero;
@@ -473,11 +488,14 @@ class _CuratedPresetCardState extends State<CuratedPresetCard> with TickerProvid
   void initState() {
     super.initState();
     _bounceController = AnimationController(vsync: this, duration: const Duration(milliseconds: 100));
+    _bounceCurve = CurvedAnimation(parent: _bounceController, curve: Curves.easeOutCubic);
+    _bounceScale = Tween<double>(begin: 1.0, end: 0.92).animate(_bounceCurve);
     _splashController = AnimationController(vsync: this, duration: const Duration(milliseconds: 400));
   }
 
   @override
   void dispose() {
+    _bounceCurve.dispose();
     _bounceController.dispose();
     _splashController.dispose();
     super.dispose();
@@ -525,7 +543,7 @@ class _CuratedPresetCardState extends State<CuratedPresetCard> with TickerProvid
       onPointerCancel: _handlePointerCancel,
       behavior: HitTestBehavior.opaque,
       child: ScaleTransition(
-        scale: Tween<double>(begin: 1.0, end: 0.92).animate(CurvedAnimation(parent: _bounceController, curve: Curves.easeOutCubic)),
+        scale: _bounceScale,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 250),
           decoration: BoxDecoration(
@@ -609,6 +627,8 @@ class RecentColorCircle extends StatefulWidget {
 
 class _RecentColorCircleState extends State<RecentColorCircle> with TickerProviderStateMixin {
   late AnimationController _bounceController;
+  late CurvedAnimation _bounceCurve;
+  late Animation<double> _bounceScale;
   late AnimationController _splashController;
 
   Offset _tapPosition = Offset.zero;
@@ -618,11 +638,14 @@ class _RecentColorCircleState extends State<RecentColorCircle> with TickerProvid
   void initState() {
     super.initState();
     _bounceController = AnimationController(vsync: this, duration: const Duration(milliseconds: 100));
+    _bounceCurve = CurvedAnimation(parent: _bounceController, curve: Curves.easeOutCubic);
+    _bounceScale = Tween<double>(begin: 1.0, end: 0.85).animate(_bounceCurve);
     _splashController = AnimationController(vsync: this, duration: const Duration(milliseconds: 400));
   }
 
   @override
   void dispose() {
+    _bounceCurve.dispose();
     _bounceController.dispose();
     _splashController.dispose();
     super.dispose();
@@ -668,7 +691,7 @@ class _RecentColorCircleState extends State<RecentColorCircle> with TickerProvid
       onPointerCancel: _handlePointerCancel,
       behavior: HitTestBehavior.opaque,
       child: ScaleTransition(
-        scale: Tween<double>(begin: 1.0, end: 0.85).animate(CurvedAnimation(parent: _bounceController, curve: Curves.easeOutCubic)),
+        scale: _bounceScale,
         child: SizedBox(
           width: 48,
           height: 48,
@@ -713,16 +736,26 @@ class _GPUAcceleratedSplat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: Tween<double>(begin: 1.0, end: 0.0).animate(CurvedAnimation(parent: animation, curve: Curves.easeOut)),
-      child: ScaleTransition(
-        scale: Tween<double>(begin: 0.2, end: 1.8).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic)),
-        child: SizedBox(
-          width: baseSize * 1.5,
-          height: baseSize * 1.5,
-          child: CustomPaint(
-            painter: _SplashPainter(color: color), 
+    final double canvasSize = baseSize * 1.5;
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, child) {
+        final double raw = animation.value;
+        final double opacity = (1.0 - Curves.easeOut.transform(raw)).clamp(0.0, 1.0);
+        final double scale = 0.2 + 1.6 * Curves.easeOutCubic.transform(raw);
+        return Opacity(
+          opacity: opacity,
+          child: Transform.scale(
+            scale: scale,
+            child: child,
           ),
+        );
+      },
+      child: SizedBox(
+        width: canvasSize,
+        height: canvasSize,
+        child: CustomPaint(
+          painter: _SplashPainter(color: color),
         ),
       ),
     );

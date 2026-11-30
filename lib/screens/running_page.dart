@@ -470,311 +470,23 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
         ? (isDark ? Colors.black : Colors.white)
         : scheme.onPrimary;
 
-    final TextEditingController apiController =
-        TextEditingController(text: widget.appState.runCartoApiKey);
-    String selectedProvider = widget.appState.runMapProvider;
-    String selectedColorId = widget.appState.runMapColorId;
-    Color selectedCustomColor = Color(widget.appState.runMapCustomColorValue);
-
     await showAnchoredGeneralDialog<void>(
       context: context,
       anchorContext: anchorContext,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              backgroundColor: dialogBg,
-              surfaceTintColor: Colors.transparent,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-              title: PopupStaggerItem(
-                index: 0,
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.14),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(Icons.map_rounded, color: accent, size: 19),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Map & Style',
-                        style: TextStyle(color: textColor, fontSize: 19, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    PopupStaggerItem(
-                      index: 1,
-                      child: Text(
-                        'MAP PROVIDER',
-                        style: TextStyle(
-                          color: subTextColor,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    ...MapTileConfig.providers.asMap().entries.map((entry) {
-                      final int idx = entry.key;
-                      final provider = entry.value;
-                      final bool isSel = selectedProvider == provider.id;
-                      return PopupStaggerItem(
-                        index: 2 + idx,
-                        child: BouncingWidget(
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setDialogState(() => selectedProvider = provider.id);
-                          },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 220),
-                            curve: Curves.easeOutCubic,
-                            margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                            decoration: BoxDecoration(
-                              color: isSel
-                                  ? accent.withValues(alpha: isDark ? 0.18 : 0.12)
-                                  : cardBg,
-                              borderRadius: BorderRadius.circular(18),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  provider.requiresApiKey
-                                      ? Icons.vpn_key_outlined
-                                      : Icons.public_rounded,
-                                  color: isSel ? accent : subTextColor,
-                                  size: 18,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        provider.name,
-                                        style: TextStyle(
-                                          color: textColor,
-                                          fontSize: 14,
-                                          fontWeight: isSel ? FontWeight.bold : FontWeight.w600,
-                                        ),
-                                      ),
-                                      Text(
-                                        provider.subtitle,
-                                        style: TextStyle(color: subTextColor, fontSize: 11),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 200),
-                                  transitionBuilder: (child, anim) => ScaleTransition(
-                                    scale: CurvedAnimation(parent: anim, curve: Curves.easeOutBack),
-                                    child: FadeTransition(opacity: anim, child: child),
-                                  ),
-                                  child: isSel
-                                      ? Icon(
-                                          Icons.check_circle_rounded,
-                                          key: ValueKey('chk_${provider.id}'),
-                                          color: accent,
-                                          size: 18,
-                                        )
-                                      : const SizedBox(width: 18, height: 18),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                    AnimatedSize(
-                      duration: const Duration(milliseconds: 240),
-                      curve: Curves.easeOutCubic,
-                      child: selectedProvider == 'carto'
-                          ? Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const SizedBox(height: 6),
-                                TextField(
-                                  controller: apiController,
-                                  style: TextStyle(color: textColor, fontSize: 13),
-                                  cursorColor: accent,
-                                  decoration: InputDecoration(
-                                    filled: true,
-                                    fillColor: cardBg,
-                                    hintText: 'Paste your Carto.com API key here',
-                                    hintStyle: TextStyle(color: subTextColor, fontSize: 13),
-                                    prefixIcon: Icon(Icons.key_rounded, color: subTextColor, size: 18),
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(16),
-                                      borderSide: BorderSide.none,
-                                    ),
-                                    contentPadding: const EdgeInsets.symmetric(
-                                        horizontal: 12, vertical: 12),
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'Your key is stored locally on your device only.',
-                                  style: TextStyle(color: subTextColor, fontSize: 11),
-                                ),
-                              ],
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                    const SizedBox(height: 16),
-                    PopupStaggerItem(
-                      index: 6,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'MAP COLOR',
-                            style: TextStyle(
-                              color: subTextColor,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              ...MapTileConfig.colorOptions.map((opt) {
-                                final bool isSel = selectedColorId == opt.id;
-                                return _colorPillChoice(
-                                  label: opt.name,
-                                  swatch: opt.previewColor,
-                                  selected: isSel,
-                                  accent: accent,
-                                  onAccent: onAccent,
-                                  cardBg: cardBg,
-                                  textColor: textColor,
-                                  onTap: () => setDialogState(() => selectedColorId = opt.id),
-                                );
-                              }),
-                              _colorPillChoice(
-                                label: 'Custom',
-                                swatch: selectedCustomColor,
-                                isCustom: true,
-                                selected: selectedColorId == 'custom',
-                                accent: accent,
-                                onAccent: onAccent,
-                                cardBg: cardBg,
-                                textColor: textColor,
-                                onTap: () => setDialogState(() => selectedColorId = 'custom'),
-                              ),
-                            ],
-                          ),
-                          AnimatedSize(
-                            duration: const Duration(milliseconds: 240),
-                            curve: Curves.easeOutCubic,
-                            child: selectedColorId == 'custom'
-                                ? Padding(
-                                    padding: const EdgeInsets.only(top: 12),
-                                    child: Container(
-                                      padding: const EdgeInsets.all(10),
-                                      decoration: BoxDecoration(
-                                        color: cardBg,
-                                        borderRadius: BorderRadius.circular(18),
-                                      ),
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: SizedBox(
-                                          width: 245,
-                                          child: ColorPicker(
-                                            pickerColor: selectedCustomColor,
-                                            onColorChanged: (col) =>
-                                                setDialogState(() => selectedCustomColor = col),
-                                            colorPickerWidth: 235,
-                                            pickerAreaHeightPercent: 0.56,
-                                            enableAlpha: false,
-                                            displayThumbColor: false,
-                                            hexInputBar: false,
-                                            labelTypes: const [],
-                                            portraitOnly: true,
-                                            pickerAreaBorderRadius:
-                                                const BorderRadius.all(Radius.circular(14)),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                BouncingWidget(
-                  onTap: () => Navigator.pop(dialogContext),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    child: Text('Cancel', style: TextStyle(color: subTextColor)),
-                  ),
-                ),
-                BouncingWidget(
-                  onTap: () async {
-                    widget.appState.setRunMapProvider(selectedProvider);
-                    if (selectedProvider == 'carto') {
-                      widget.appState.setRunCartoApiKey(apiController.text);
-                    }
-                    widget.appState.setRunMapColor(
-                      selectedColorId,
-                      customColorValue: selectedCustomColor.toARGB32(),
-                    );
-                    Navigator.pop(dialogContext);
-
-                    if (!widget.appState.runMapEnabled) {
-                      if (!widget.appState.runMapConsentAccepted) {
-                        if (!mounted) return;
-                        final bool? ok = await _showMapDataWarningDialog(
-                          anchorContext: _mapToggleKey.currentContext,
-                        );
-                        if (ok == true) {
-                          widget.appState.setRunMapConsent(true, enableMap: true);
-                        }
-                      } else {
-                        widget.appState.setRunMapEnabled(true);
-                      }
-                    }
-                  },
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: accent,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                    child: Text(
-                      selectedProvider == 'carto' ? 'Connect Map' : 'Save',
-                      style: TextStyle(color: onAccent, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder: (_) => _MapSettingsDialog(
+        appState: widget.appState,
+        isDark: isDark,
+        dialogBg: dialogBg,
+        cardBg: cardBg,
+        textColor: textColor,
+        subTextColor: subTextColor,
+        accent: accent,
+        onAccent: onAccent,
+        onRequestConsentDialog: () => _showMapDataWarningDialog(
+          anchorContext: _mapToggleKey.currentContext,
+        ),
+      ),
     );
-
-    Future.delayed(const Duration(milliseconds: 400), apiController.dispose);
   }
 
   Future<void> _showDistanceAndUnitsDialog({BuildContext? anchorContext}) async {
@@ -803,404 +515,19 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
         ? (isDark ? Colors.black : Colors.white)
         : scheme.onPrimary;
 
-    bool selectedMiles = widget.appState.runUseMiles;
-    double selectedKm = widget.appState.runTargetDistanceKm;
-    double displayGoal = selectedKm > 0
-        ? (selectedMiles ? selectedKm / 1.609344 : selectedKm)
-        : 0.0;
-
-    final TextEditingController customDistController = TextEditingController(
-      text: displayGoal > 0 ? _formatGoalAmount(displayGoal) : '',
-    );
-
     await showAnchoredGeneralDialog<void>(
       context: context,
       anchorContext: anchorContext,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            final String unitLabel = selectedMiles ? 'mi' : 'km';
-            final List<double> presets = selectedMiles
-                ? const [0.0, 1.0, 3.0, 5.0, 10.0, 13.1, 26.2]
-                : const [0.0, 1.0, 3.0, 5.0, 10.0, 21.1, 42.2];
-
-            return AlertDialog(
-              backgroundColor: dialogBg,
-              surfaceTintColor: Colors.transparent,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-              title: PopupStaggerItem(
-                index: 0,
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.14),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(Icons.flag_rounded, color: accent, size: 19),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Distance & Units',
-                        style: TextStyle(color: textColor, fontSize: 19, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    PopupStaggerItem(
-                      index: 1,
-                      child: Text(
-                        'DISTANCE UNIT',
-                        style: TextStyle(
-                          color: subTextColor,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    PopupStaggerItem(
-                      index: 2,
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _pillChoice(
-                            label: 'Kilometers (km)',
-                            selected: !selectedMiles,
-                            accent: accent,
-                            onAccent: onAccent,
-                            cardBg: cardBg,
-                            textColor: textColor,
-                            onTap: () {
-                              if (!selectedMiles) return;
-                              setDialogState(() {
-                                final double parsed =
-                                    double.tryParse(customDistController.text.trim()) ??
-                                        displayGoal;
-                                displayGoal = parsed > 0 ? parsed * 1.609344 : 0.0;
-                                selectedMiles = false;
-                                customDistController.text =
-                                    displayGoal > 0 ? _formatGoalAmount(displayGoal) : '';
-                              });
-                            },
-                          ),
-                          _pillChoice(
-                            label: 'Miles (mi)',
-                            selected: selectedMiles,
-                            accent: accent,
-                            onAccent: onAccent,
-                            cardBg: cardBg,
-                            textColor: textColor,
-                            onTap: () {
-                              if (selectedMiles) return;
-                              setDialogState(() {
-                                final double parsed =
-                                    double.tryParse(customDistController.text.trim()) ??
-                                        displayGoal;
-                                displayGoal = parsed > 0 ? parsed / 1.609344 : 0.0;
-                                selectedMiles = true;
-                                customDistController.text =
-                                    displayGoal > 0 ? _formatGoalAmount(displayGoal) : '';
-                              });
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    PopupStaggerItem(
-                      index: 3,
-                      child: Text(
-                        'DISTANCE GOAL',
-                        style: TextStyle(
-                          color: subTextColor,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    PopupStaggerItem(
-                      index: 4,
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: presets.map((g) {
-                          final String label;
-                          if (g == 0.0) {
-                            label = 'Open';
-                          } else if (g == 21.1 || g == 13.1) {
-                            label = 'Half (${_formatGoalAmount(g)})';
-                          } else if (g == 42.2 || g == 26.2) {
-                            label = 'Full (${_formatGoalAmount(g)})';
-                          } else {
-                            label = '${_formatGoalAmount(g)} $unitLabel';
-                          }
-                          final bool isSelected = (displayGoal - g).abs() < 0.02;
-                          return _pillChoice(
-                            label: label,
-                            selected: isSelected,
-                            accent: accent,
-                            onAccent: onAccent,
-                            cardBg: cardBg,
-                            textColor: textColor,
-                            onTap: () {
-                              setDialogState(() {
-                                displayGoal = g;
-                                customDistController.text =
-                                    g > 0 ? _formatGoalAmount(g) : '';
-                              });
-                            },
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    PopupStaggerItem(
-                      index: 5,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'CUSTOM DISTANCE',
-                            style: TextStyle(
-                              color: subTextColor,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          TextField(
-                            controller: customDistController,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            style: TextStyle(
-                              color: textColor,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
-                            cursorColor: accent,
-                            onChanged: (val) {
-                              final double parsed = double.tryParse(val.trim()) ?? 0.0;
-                              setDialogState(() {
-                                displayGoal = parsed > 0 ? parsed : 0.0;
-                              });
-                            },
-                            decoration: InputDecoration(
-                              filled: true,
-                              fillColor: cardBg,
-                              hintText: 'Enter custom goal (0 = Open run)',
-                              hintStyle: TextStyle(color: subTextColor, fontSize: 13),
-                              prefixIcon: Icon(Icons.straighten_rounded, color: subTextColor, size: 18),
-                              suffixText: unitLabel,
-                              suffixStyle: TextStyle(
-                                color: textColor,
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(16),
-                                borderSide: BorderSide.none,
-                              ),
-                              contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 12),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    PopupStaggerItem(
-                      index: 6,
-                      child: BouncingWidget(
-                        onTap: () async {
-                          await showBodyProfileDialog(
-                            context: dialogContext,
-                            appState: widget.appState,
-                          );
-                          setDialogState(() {});
-                          await _pushActiveConfigIfRunning();
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: cardBg,
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.monitor_weight_outlined, color: accent, size: 19),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Calorie Body Profile',
-                                      style: TextStyle(
-                                        color: textColor,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    Text(
-                                      widget.appState.hasCalorieProfile
-                                          ? '${widget.appState.effectiveWeightKg.round()} kg • ${widget.appState.effectiveHeightCm.round()} cm • Age ${widget.appState.effectiveAge}'
-                                          : 'Add weight & height for accurate kcal',
-                                      style: TextStyle(color: subTextColor, fontSize: 11),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Icon(Icons.chevron_right_rounded, color: subTextColor, size: 18),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                BouncingWidget(
-                  onTap: () => Navigator.pop(dialogContext),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    child: Text('Cancel', style: TextStyle(color: subTextColor)),
-                  ),
-                ),
-                BouncingWidget(
-                  onTap: () async {
-                    final String raw = customDistController.text.trim();
-                    final double customParsed = double.tryParse(raw) ?? displayGoal;
-                    final double cleanDisplay = customParsed > 0 ? customParsed : 0.0;
-                    final double goalKm = cleanDisplay > 0
-                        ? (selectedMiles ? cleanDisplay * 1.609344 : cleanDisplay)
-                        : 0.0;
-
-                    widget.appState.setRunUseMiles(selectedMiles);
-                    widget.appState.setRunTargetDistanceKm(goalKm);
-                    Navigator.pop(dialogContext);
-                    await _pushActiveConfigIfRunning();
-                  },
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: accent,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                    child: Text(
-                      'Apply Goal',
-                      style: TextStyle(color: onAccent, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-
-    Future.delayed(const Duration(milliseconds: 400), customDistController.dispose);
-  }
-
-  Widget _colorPillChoice({
-    required String label,
-    required Color swatch,
-    required bool selected,
-    required Color accent,
-    required Color onAccent,
-    required Color cardBg,
-    required Color textColor,
-    required VoidCallback onTap,
-    bool isCustom = false,
-  }) {
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected ? accent : cardBg,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 12,
-              height: 12,
-              decoration: BoxDecoration(
-                color: swatch,
-                shape: BoxShape.circle,
-              ),
-              child: isCustom
-                  ? Icon(
-                      Icons.colorize_rounded,
-                      size: 8,
-                      color: swatch.computeLuminance() > 0.5 ? Colors.black : Colors.white,
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                color: selected ? onAccent : textColor,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _pillChoice({
-    required String label,
-    required bool selected,
-    required Color accent,
-    required Color onAccent,
-    required Color cardBg,
-    required Color textColor,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected ? accent : cardBg,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: selected ? onAccent : textColor,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+      builder: (_) => _DistanceGoalDialog(
+        appState: widget.appState,
+        dialogBg: dialogBg,
+        cardBg: cardBg,
+        textColor: textColor,
+        subTextColor: subTextColor,
+        accent: accent,
+        onAccent: onAccent,
+        formatGoalAmount: _formatGoalAmount,
+        onConfigUpdated: _pushActiveConfigIfRunning,
       ),
     );
   }
@@ -1724,15 +1051,23 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                                       ),
                                       const SizedBox(width: 7),
                                       Flexible(
-                                        child: Text(
-                                          statusLabel,
-                                          style: TextStyle(
-                                            color: textColor,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
+                                        child: AnimatedSwitcher(
+                                          duration: const Duration(milliseconds: 220),
+                                          switchInCurve: Curves.easeOutCubic,
+                                          switchOutCurve: Curves.easeInCubic,
+                                          transitionBuilder: (child, anim) =>
+                                              FadeTransition(opacity: anim, child: child),
+                                          child: Text(
+                                            statusLabel,
+                                            key: ValueKey(statusLabel),
+                                            style: TextStyle(
+                                              color: textColor,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
                                       const SizedBox(width: 6),
@@ -1952,8 +1287,10 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                             const SizedBox(width: 10),
                             AnimatedSwitcher(
                               duration: const Duration(milliseconds: 240),
+                              switchInCurve: Curves.easeOutBack,
+                              switchOutCurve: Curves.easeInCubic,
                               transitionBuilder: (child, anim) => ScaleTransition(
-                                scale: CurvedAnimation(parent: anim, curve: Curves.easeOutBack),
+                                scale: anim,
                                 child: FadeTransition(opacity: anim, child: child),
                               ),
                               child: !isRunning
@@ -2016,12 +1353,20 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                                                 ),
                                               ],
                                             ),
-                                            child: Icon(
-                                              isPaused
-                                                  ? Icons.play_arrow_rounded
-                                                  : Icons.pause_rounded,
-                                              color: isPaused ? onRunAccent : textColor,
-                                              size: 26,
+                                            child: AnimatedSwitcher(
+                                              duration: const Duration(milliseconds: 200),
+                                              switchInCurve: Curves.easeOutBack,
+                                              switchOutCurve: Curves.easeInCubic,
+                                              transitionBuilder: (child, anim) =>
+                                                  ScaleTransition(scale: anim, child: child),
+                                              child: Icon(
+                                                isPaused
+                                                    ? Icons.play_arrow_rounded
+                                                    : Icons.pause_rounded,
+                                                key: ValueKey('run_pause_$isPaused'),
+                                                color: isPaused ? onRunAccent : textColor,
+                                                size: 26,
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -2098,7 +1443,12 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
               ),
               Text(
                 badge,
-                style: TextStyle(color: subTextColor, fontSize: 10, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: subTextColor,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ],
           ),
@@ -2396,6 +1746,779 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
           ],
         );
       },
+    );
+  }
+}
+
+Widget _runColorPillChoice({
+  required String label,
+  required Color swatch,
+  required bool selected,
+  required Color accent,
+  required Color onAccent,
+  required Color cardBg,
+  required Color textColor,
+  required VoidCallback onTap,
+  bool isCustom = false,
+}) {
+  return BouncingWidget(
+    onTap: () {
+      HapticFeedback.selectionClick();
+      onTap();
+    },
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: selected ? accent : cardBg,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: swatch,
+              shape: BoxShape.circle,
+            ),
+            child: isCustom
+                ? Icon(
+                    Icons.colorize_rounded,
+                    size: 8,
+                    color: swatch.computeLuminance() > 0.5 ? Colors.black : Colors.white,
+                  )
+                : null,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: selected ? onAccent : textColor,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+Widget _runPillChoice({
+  required String label,
+  required bool selected,
+  required Color accent,
+  required Color onAccent,
+  required Color cardBg,
+  required Color textColor,
+  required VoidCallback onTap,
+}) {
+  return BouncingWidget(
+    onTap: () {
+      HapticFeedback.selectionClick();
+      onTap();
+    },
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+      decoration: BoxDecoration(
+        color: selected ? accent : cardBg,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: selected ? onAccent : textColor,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ),
+  );
+}
+
+class _MapSettingsDialog extends StatefulWidget {
+  final WorkoutState appState;
+  final bool isDark;
+  final Color dialogBg;
+  final Color cardBg;
+  final Color textColor;
+  final Color subTextColor;
+  final Color accent;
+  final Color onAccent;
+  final Future<bool?> Function() onRequestConsentDialog;
+
+  const _MapSettingsDialog({
+    required this.appState,
+    required this.isDark,
+    required this.dialogBg,
+    required this.cardBg,
+    required this.textColor,
+    required this.subTextColor,
+    required this.accent,
+    required this.onAccent,
+    required this.onRequestConsentDialog,
+  });
+
+  @override
+  State<_MapSettingsDialog> createState() => _MapSettingsDialogState();
+}
+
+class _MapSettingsDialogState extends State<_MapSettingsDialog> {
+  late final TextEditingController _apiController;
+  late String _selectedProvider;
+  late String _selectedColorId;
+  late Color _selectedCustomColor;
+
+  @override
+  void initState() {
+    super.initState();
+    _apiController = TextEditingController(text: widget.appState.runCartoApiKey);
+    _selectedProvider = widget.appState.runMapProvider;
+    _selectedColorId = widget.appState.runMapColorId;
+    _selectedCustomColor = Color(widget.appState.runMapCustomColorValue);
+  }
+
+  @override
+  void dispose() {
+    _apiController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: widget.dialogBg,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      title: PopupStaggerItem(
+        index: 0,
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: widget.accent.withValues(alpha: 0.14),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.map_rounded, color: widget.accent, size: 19),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Map & Style',
+                style: TextStyle(color: widget.textColor, fontSize: 19, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            PopupStaggerItem(
+              index: 1,
+              child: Text(
+                'MAP PROVIDER',
+                style: TextStyle(
+                  color: widget.subTextColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            ...MapTileConfig.providers.asMap().entries.map((entry) {
+              final int idx = entry.key;
+              final provider = entry.value;
+              final bool isSel = _selectedProvider == provider.id;
+              return PopupStaggerItem(
+                index: 2 + idx,
+                child: BouncingWidget(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _selectedProvider = provider.id);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                    decoration: BoxDecoration(
+                      color: isSel
+                          ? widget.accent.withValues(alpha: widget.isDark ? 0.18 : 0.12)
+                          : widget.cardBg,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          provider.requiresApiKey
+                              ? Icons.vpn_key_outlined
+                              : Icons.public_rounded,
+                          color: isSel ? widget.accent : widget.subTextColor,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                provider.name,
+                                style: TextStyle(
+                                  color: widget.textColor,
+                                  fontSize: 14,
+                                  fontWeight: isSel ? FontWeight.bold : FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                provider.subtitle,
+                                style: TextStyle(color: widget.subTextColor, fontSize: 11),
+                              ),
+                            ],
+                          ),
+                        ),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 200),
+                          switchInCurve: Curves.easeOutBack,
+                          switchOutCurve: Curves.easeInCubic,
+                          transitionBuilder: (child, anim) => ScaleTransition(
+                            scale: anim,
+                            child: FadeTransition(opacity: anim, child: child),
+                          ),
+                          child: isSel
+                              ? Icon(
+                                  Icons.check_circle_rounded,
+                                  key: ValueKey('chk_${provider.id}'),
+                                  color: widget.accent,
+                                  size: 18,
+                                )
+                              : const SizedBox(width: 18, height: 18),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              child: _selectedProvider == 'carto'
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: _apiController,
+                          style: TextStyle(color: widget.textColor, fontSize: 13),
+                          cursorColor: widget.accent,
+                          decoration: InputDecoration(
+                            filled: true,
+                            fillColor: widget.cardBg,
+                            hintText: 'Paste your Carto.com API key here',
+                            hintStyle: TextStyle(color: widget.subTextColor, fontSize: 13),
+                            prefixIcon: Icon(Icons.key_rounded, color: widget.subTextColor, size: 18),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide.none,
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 12),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Your key is stored locally on your device only.',
+                          style: TextStyle(color: widget.subTextColor, fontSize: 11),
+                        ),
+                      ],
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            const SizedBox(height: 16),
+            PopupStaggerItem(
+              index: 6,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'MAP COLOR',
+                    style: TextStyle(
+                      color: widget.subTextColor,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ...MapTileConfig.colorOptions.map((opt) {
+                        final bool isSel = _selectedColorId == opt.id;
+                        return _runColorPillChoice(
+                          label: opt.name,
+                          swatch: opt.previewColor,
+                          selected: isSel,
+                          accent: widget.accent,
+                          onAccent: widget.onAccent,
+                          cardBg: widget.cardBg,
+                          textColor: widget.textColor,
+                          onTap: () => setState(() => _selectedColorId = opt.id),
+                        );
+                      }),
+                      _runColorPillChoice(
+                        label: 'Custom',
+                        swatch: _selectedCustomColor,
+                        isCustom: true,
+                        selected: _selectedColorId == 'custom',
+                        accent: widget.accent,
+                        onAccent: widget.onAccent,
+                        cardBg: widget.cardBg,
+                        textColor: widget.textColor,
+                        onTap: () => setState(() => _selectedColorId = 'custom'),
+                      ),
+                    ],
+                  ),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeOutCubic,
+                    child: _selectedColorId == 'custom'
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: widget.cardBg,
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: SizedBox(
+                                  width: 245,
+                                  child: ColorPicker(
+                                    pickerColor: _selectedCustomColor,
+                                    onColorChanged: (col) =>
+                                        setState(() => _selectedCustomColor = col),
+                                    colorPickerWidth: 235,
+                                    pickerAreaHeightPercent: 0.56,
+                                    enableAlpha: false,
+                                    displayThumbColor: false,
+                                    hexInputBar: false,
+                                    labelTypes: const [],
+                                    portraitOnly: true,
+                                    pickerAreaBorderRadius:
+                                        const BorderRadius.all(Radius.circular(14)),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        BouncingWidget(
+          onTap: () => Navigator.pop(context),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Text('Cancel', style: TextStyle(color: widget.subTextColor)),
+          ),
+        ),
+        BouncingWidget(
+          onTap: () async {
+            widget.appState.setRunMapProvider(_selectedProvider);
+            if (_selectedProvider == 'carto') {
+              widget.appState.setRunCartoApiKey(_apiController.text);
+            }
+            widget.appState.setRunMapColor(
+              _selectedColorId,
+              customColorValue: _selectedCustomColor.toARGB32(),
+            );
+            Navigator.pop(context);
+
+            if (!widget.appState.runMapEnabled) {
+              if (!widget.appState.runMapConsentAccepted) {
+                final bool? ok = await widget.onRequestConsentDialog();
+                if (ok == true) {
+                  widget.appState.setRunMapConsent(true, enableMap: true);
+                }
+              } else {
+                widget.appState.setRunMapEnabled(true);
+              }
+            }
+          },
+          child: Container(
+            decoration: BoxDecoration(
+              color: widget.accent,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            child: Text(
+              _selectedProvider == 'carto' ? 'Connect Map' : 'Save',
+              style: TextStyle(color: widget.onAccent, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DistanceGoalDialog extends StatefulWidget {
+  final WorkoutState appState;
+  final Color dialogBg;
+  final Color cardBg;
+  final Color textColor;
+  final Color subTextColor;
+  final Color accent;
+  final Color onAccent;
+  final String Function(double) formatGoalAmount;
+  final Future<void> Function() onConfigUpdated;
+
+  const _DistanceGoalDialog({
+    required this.appState,
+    required this.dialogBg,
+    required this.cardBg,
+    required this.textColor,
+    required this.subTextColor,
+    required this.accent,
+    required this.onAccent,
+    required this.formatGoalAmount,
+    required this.onConfigUpdated,
+  });
+
+  @override
+  State<_DistanceGoalDialog> createState() => _DistanceGoalDialogState();
+}
+
+class _DistanceGoalDialogState extends State<_DistanceGoalDialog> {
+  late bool _selectedMiles;
+  late double _displayGoal;
+  late final TextEditingController _customDistController;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedMiles = widget.appState.runUseMiles;
+    final double selectedKm = widget.appState.runTargetDistanceKm;
+    _displayGoal = selectedKm > 0
+        ? (_selectedMiles ? selectedKm / 1.609344 : selectedKm)
+        : 0.0;
+    _customDistController = TextEditingController(
+      text: _displayGoal > 0 ? widget.formatGoalAmount(_displayGoal) : '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _customDistController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final String unitLabel = _selectedMiles ? 'mi' : 'km';
+    final List<double> presets = _selectedMiles
+        ? const [0.0, 1.0, 3.0, 5.0, 10.0, 13.1, 26.2]
+        : const [0.0, 1.0, 3.0, 5.0, 10.0, 21.1, 42.2];
+
+    return AlertDialog(
+      backgroundColor: widget.dialogBg,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      title: PopupStaggerItem(
+        index: 0,
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: widget.accent.withValues(alpha: 0.14),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.flag_rounded, color: widget.accent, size: 19),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Distance & Units',
+                style: TextStyle(color: widget.textColor, fontSize: 19, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            PopupStaggerItem(
+              index: 1,
+              child: Text(
+                'DISTANCE UNIT',
+                style: TextStyle(
+                  color: widget.subTextColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            PopupStaggerItem(
+              index: 2,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _runPillChoice(
+                    label: 'Kilometers (km)',
+                    selected: !_selectedMiles,
+                    accent: widget.accent,
+                    onAccent: widget.onAccent,
+                    cardBg: widget.cardBg,
+                    textColor: widget.textColor,
+                    onTap: () {
+                      if (!_selectedMiles) return;
+                      setState(() {
+                        final double parsed =
+                            double.tryParse(_customDistController.text.trim()) ??
+                                _displayGoal;
+                        _displayGoal = parsed > 0 ? parsed * 1.609344 : 0.0;
+                        _selectedMiles = false;
+                        _customDistController.text =
+                            _displayGoal > 0 ? widget.formatGoalAmount(_displayGoal) : '';
+                      });
+                    },
+                  ),
+                  _runPillChoice(
+                    label: 'Miles (mi)',
+                    selected: _selectedMiles,
+                    accent: widget.accent,
+                    onAccent: widget.onAccent,
+                    cardBg: widget.cardBg,
+                    textColor: widget.textColor,
+                    onTap: () {
+                      if (_selectedMiles) return;
+                      setState(() {
+                        final double parsed =
+                            double.tryParse(_customDistController.text.trim()) ??
+                                _displayGoal;
+                        _displayGoal = parsed > 0 ? parsed / 1.609344 : 0.0;
+                        _selectedMiles = true;
+                        _customDistController.text =
+                            _displayGoal > 0 ? widget.formatGoalAmount(_displayGoal) : '';
+                      });
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            PopupStaggerItem(
+              index: 3,
+              child: Text(
+                'DISTANCE GOAL',
+                style: TextStyle(
+                  color: widget.subTextColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            PopupStaggerItem(
+              index: 4,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: presets.map((g) {
+                  final String label;
+                  if (g == 0.0) {
+                    label = 'Open';
+                  } else if (g == 21.1 || g == 13.1) {
+                    label = 'Half (${widget.formatGoalAmount(g)})';
+                  } else if (g == 42.2 || g == 26.2) {
+                    label = 'Full (${widget.formatGoalAmount(g)})';
+                  } else {
+                    label = '${widget.formatGoalAmount(g)} $unitLabel';
+                  }
+                  final bool isSelected = (_displayGoal - g).abs() < 0.02;
+                  return _runPillChoice(
+                    label: label,
+                    selected: isSelected,
+                    accent: widget.accent,
+                    onAccent: widget.onAccent,
+                    cardBg: widget.cardBg,
+                    textColor: widget.textColor,
+                    onTap: () {
+                      setState(() {
+                        _displayGoal = g;
+                        _customDistController.text =
+                            g > 0 ? widget.formatGoalAmount(g) : '';
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            PopupStaggerItem(
+              index: 5,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'CUSTOM DISTANCE',
+                    style: TextStyle(
+                      color: widget.subTextColor,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _customDistController,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    style: TextStyle(
+                      color: widget.textColor,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    cursorColor: widget.accent,
+                    onChanged: (val) {
+                      final double parsed = double.tryParse(val.trim()) ?? 0.0;
+                      setState(() {
+                        _displayGoal = parsed > 0 ? parsed : 0.0;
+                      });
+                    },
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: widget.cardBg,
+                      hintText: 'Enter custom goal (0 = Open run)',
+                      hintStyle: TextStyle(color: widget.subTextColor, fontSize: 13),
+                      prefixIcon: Icon(Icons.straighten_rounded, color: widget.subTextColor, size: 18),
+                      suffixText: unitLabel,
+                      suffixStyle: TextStyle(
+                        color: widget.textColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            PopupStaggerItem(
+              index: 6,
+              child: BouncingWidget(
+                onTap: () async {
+                  await showBodyProfileDialog(
+                    context: context,
+                    appState: widget.appState,
+                  );
+                  if (mounted) setState(() {});
+                  await widget.onConfigUpdated();
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: widget.cardBg,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.monitor_weight_outlined, color: widget.accent, size: 19),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Calorie Body Profile',
+                              style: TextStyle(
+                                color: widget.textColor,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              widget.appState.hasCalorieProfile
+                                  ? '${widget.appState.effectiveWeightKg.round()} kg • ${widget.appState.effectiveHeightCm.round()} cm • Age ${widget.appState.effectiveAge}'
+                                  : 'Add weight & height for accurate kcal',
+                              style: TextStyle(color: widget.subTextColor, fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.chevron_right_rounded, color: widget.subTextColor, size: 18),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        BouncingWidget(
+          onTap: () => Navigator.pop(context),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Text('Cancel', style: TextStyle(color: widget.subTextColor)),
+          ),
+        ),
+        BouncingWidget(
+          onTap: () async {
+            final String raw = _customDistController.text.trim();
+            final double customParsed = double.tryParse(raw) ?? _displayGoal;
+            final double cleanDisplay = customParsed > 0 ? customParsed : 0.0;
+            final double goalKm = cleanDisplay > 0
+                ? (_selectedMiles ? cleanDisplay * 1.609344 : cleanDisplay)
+                : 0.0;
+
+            widget.appState.setRunUseMiles(_selectedMiles);
+            widget.appState.setRunTargetDistanceKm(goalKm);
+            Navigator.pop(context);
+            await widget.onConfigUpdated();
+          },
+          child: Container(
+            decoration: BoxDecoration(
+              color: widget.accent,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            child: Text(
+              'Apply Goal',
+              style: TextStyle(color: widget.onAccent, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -706,7 +706,9 @@ class WorkoutState extends ChangeNotifier {
         final directory = await getTemporaryDirectory();
         final file = File('${directory.path}/WorkoutBackup.json');
         await file.writeAsString(backupData);
-        await Share.shareXFiles([XFile(file.path)], subject: 'My Workout Backup');
+        await SharePlus.instance.share(
+          ShareParams(files: [XFile(file.path)], subject: 'My Workout Backup'),
+        );
       }
     } catch (e) {
       debugPrint("Error exporting data: $e");
