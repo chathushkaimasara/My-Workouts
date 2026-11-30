@@ -1,12 +1,14 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'data/app_legal_notices.dart';
 import 'state/workout_state.dart';
 import 'screens/splash_screen.dart';
 import 'package:dynamic_color/dynamic_color.dart'; 
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  AppLegalNotices.registerAppLicenses();
   // Cap decoded image memory cache to keep scrolling smooth without heap growth
   PaintingBinding.instance.imageCache.maximumSizeBytes = 64 << 20;
   PaintingBinding.instance.imageCache.maximumSize = 120;

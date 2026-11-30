@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -658,7 +657,6 @@ class _WorkoutPageState extends State<WorkoutPage> {
         final Color bgColor = isPremiumBlack ? (isDark ? Colors.black : const Color(0xFFF2F2F7)) : scheme.surface;
         final Color textColor = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.onSurface;
         final Color dialogBg = isPremiumBlack ? (isDark ? const Color(0xFF121212) : Colors.white) : scheme.surfaceContainerHigh;
-        final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withValues(alpha: 0.35) : Colors.white.withValues(alpha: 0.7)) : scheme.surface.withValues(alpha: 0.7);
         final Color cardColor = isPremiumBlack ? (isDark ? const Color(0xFF1C1C1E) : Colors.white) : scheme.surfaceContainerHigh;
         final Color primaryColor = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.primary;
         final Color invertedColor = isPremiumBlack ? (isDark ? Colors.black : Colors.white) : scheme.onPrimary;
@@ -741,19 +739,15 @@ class _WorkoutPageState extends State<WorkoutPage> {
                 top: 0,
                 left: 0,
                 right: 0,
-                // THE FIX: Wrapped the expensive blur in a RepaintBoundary so the GPU doesn't recalculate it while scrolling
                 child: RepaintBoundary(
-                  child: ClipRect(
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 10.0, sigmaY: 10.0), 
-                      child: Container(
-                        color: frostedBg, 
-                        padding: EdgeInsets.only(
-                          top: MediaQuery.of(context).padding.top + 10,
-                          left: 20, 
-                          right: 20,
-                          bottom: 20,
-                        ),
+                  child: Container(
+                    color: bgColor.withValues(alpha: 0.94),
+                    padding: EdgeInsets.only(
+                      top: MediaQuery.of(context).padding.top + 10,
+                      left: 20,
+                      right: 20,
+                      bottom: 20,
+                    ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
@@ -917,8 +911,6 @@ class _WorkoutPageState extends State<WorkoutPage> {
                             ],
                           ],
                         ),
-                      ),
-                    ),
                   ),
                 ),
               ),

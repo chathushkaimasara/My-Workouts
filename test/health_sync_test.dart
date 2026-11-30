@@ -2,10 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_application_8/data/app_legal_notices.dart';
 import 'package:flutter_application_8/data/health_sync_service.dart';
+import 'package:flutter_application_8/data/map_tile_config.dart';
 import 'package:flutter_application_8/models/workout_models.dart';
 import 'package:flutter_application_8/screens/google_health_page.dart';
 import 'package:flutter_application_8/screens/progress_page.dart';
@@ -477,6 +480,73 @@ void main() {
       expect(find.text('Google Health'), findsOneWidget);
       expect(find.text('Google Drive Backup'), findsOneWidget);
       expect(find.byType(HealthHeartIcon), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Privacy, Terms & Legal'),
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Privacy, Terms & Legal'), findsOneWidget);
+      expect(find.text('App Licenses'), findsOneWidget);
+    });
+
+    test('MapTileConfig clamps zoom per provider and exposes attributions', () {
+      expect(MapTileConfig.clampZoom('opentopomap', 24.0), 17.0);
+      expect(MapTileConfig.clampZoom('osm_standard', 24.0), 19.0);
+      expect(MapTileConfig.clampZoom('osm_hot', 24.0), 19.0);
+      expect(MapTileConfig.clampZoom('carto', 24.0), 19.0);
+      expect(MapTileConfig.clampZoom('osm_standard', 0.5), 3.0);
+
+      for (final p in MapTileConfig.providers) {
+        expect(p.maxNativeZoom <= p.maxZoom, true);
+        expect(p.attribution, isNotEmpty);
+      }
+    });
+
+    testWidgets('GuidePage, LegalCompliancePage & AppLicensesPage cover updated features and complete licenses', (tester) async {
+      AppLegalNotices.registerAppLicenses();
+      final licenses = await LicenseRegistry.licenses.toList();
+      final pkgNames = licenses.expand((l) => l.packages).toSet();
+      expect(pkgNames, contains('My Workout (Application)'));
+      expect(pkgNames, contains('Permanent Marker Font (Font Diner)'));
+      expect(pkgNames, contains('OpenStreetMap / OSM Humanitarian / OpenTopoMap / CARTO'));
+      expect(pkgNames, contains('AndroidX, Health Connect Jetpack & Google Play Services'));
+      expect(pkgNames, contains('uCrop (Android Image Cropper)'));
+      expect(pkgNames, contains('Health Disclaimer & Trademarks Notice'));
+
+      final state = WorkoutState();
+      await state.loadData();
+
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(MaterialApp(home: GuidePage(appState: state)));
+      await tester.pumpAndSettle();
+      expect(find.text('How to Use'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Running Tracker & Maps'),
+        280,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Running Tracker & Maps'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Google Drive & Full JSON Backups'),
+        280,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Google Drive & Full JSON Backups'), findsOneWidget);
+
+      await tester.pumpWidget(MaterialApp(home: LegalCompliancePage(appState: state)));
+      await tester.pumpAndSettle();
+      expect(find.text('Privacy & Legal'), findsOneWidget);
+      expect(find.text('Health & Fitness Disclaimer'), findsOneWidget);
+      expect(find.text('Privacy & Data Handling Policy'), findsOneWidget);
+
+      await tester.pumpWidget(MaterialApp(home: AppLicensesPage(appState: state)));
+      await tester.pumpAndSettle();
+      expect(find.text('App Licenses'), findsOneWidget);
     });
   });
 }

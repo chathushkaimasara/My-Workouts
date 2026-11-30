@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui';
 import 'package:flutter/material.dart'; 
 import 'package:flutter/cupertino.dart'; 
 import 'package:flutter/services.dart'; 
@@ -452,7 +451,6 @@ class _HomePageState extends State<HomePage> {
         final Color primaryColor = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.primary;
         final Color invertedColor = isPremiumBlack ? (isDark ? Colors.black : Colors.white) : scheme.onPrimary;
         final Color dialogBg = isPremiumBlack ? (isDark ? const Color(0xFF121212) : Colors.white) : scheme.surfaceContainerHigh;
-        final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.6)) : scheme.surface.withValues(alpha: 0.6);
         final Color borderColor = isPremiumBlack ? (isDark ? Colors.white24 : Colors.black12) : scheme.outlineVariant;
 
         final days = widget.appState.days;
@@ -592,18 +590,15 @@ class _HomePageState extends State<HomePage> {
                 left: 0,
                 right: 0,
                 child: RepaintBoundary(
-                  key: _headerKey, 
-                  child: ClipRect(
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 15.0, sigmaY: 15.0),
-                      child: Container(
-                        color: frostedBg, 
-                        padding: EdgeInsets.only(
-                          top: MediaQuery.of(context).padding.top + 25,
-                          left: 20, 
-                          right: 20,
-                          bottom: 20, 
-                        ),
+                  key: _headerKey,
+                  child: Container(
+                    color: bgColor.withValues(alpha: 0.94),
+                    padding: EdgeInsets.only(
+                      top: MediaQuery.of(context).padding.top + 25,
+                      left: 20,
+                      right: 20,
+                      bottom: 20,
+                    ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
@@ -690,8 +685,6 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                   ),
-                ),
-              ),
             ],
           ),
         );

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,7 +31,13 @@ class _GoogleHealthPageState extends State<GoogleHealthPage> {
   @override
   void initState() {
     super.initState();
-    _refreshStatus();
+    // Defer Health Connect binder queries slightly so page push transition stays at 60/120fps.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _refreshDebounce = Timer(const Duration(milliseconds: 180), () {
+        if (mounted) _refreshStatus();
+      });
+    });
   }
 
   @override
@@ -229,11 +234,6 @@ class _GoogleHealthPageState extends State<GoogleHealthPage> {
             : scheme.onPrimary;
         final Color inactiveTrackColor =
             isDark ? const Color(0xFF2C2C2E) : Colors.grey.shade300;
-        final Color frostedBg = isPremiumBlack
-            ? (isDark
-                ? Colors.black.withValues(alpha: 0.45)
-                : Colors.white.withValues(alpha: 0.72))
-            : scheme.surface.withValues(alpha: 0.72);
         final Color liveColor = widget.appState.resolveLiveIndicatorColor(context);
         final Color dividerColor = isPremiumBlack
             ? (isDark ? Colors.white12 : Colors.black12)
@@ -838,23 +838,21 @@ class _GoogleHealthPageState extends State<GoogleHealthPage> {
                 ),
               ),
 
-              // Minimalist Frosted Top Bar (matching inspiration icon circles cleanly)
+              // Minimalist Lightweight Sticky Header (zero costly BackdropFilter pass on scroll)
               Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
-                child: ClipRect(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
-                    child: Container(
-                      color: frostedBg,
-                      padding: EdgeInsets.only(
-                        top: MediaQuery.of(context).padding.top + 14,
-                        left: 20,
-                        right: 20,
-                        bottom: 12,
-                      ),
-                      child: Row(
+                child: RepaintBoundary(
+                  child: Container(
+                    color: bgColor.withValues(alpha: 0.94),
+                    padding: EdgeInsets.only(
+                      top: MediaQuery.of(context).padding.top + 14,
+                      left: 20,
+                      right: 20,
+                      bottom: 12,
+                    ),
+                    child: Row(
                         children: [
                           BouncingWidget(
                             onTap: () => Navigator.pop(context),
@@ -911,7 +909,6 @@ class _GoogleHealthPageState extends State<GoogleHealthPage> {
                         ],
                       ),
                     ),
-                  ),
                 ),
               ),
             ],
@@ -1069,7 +1066,11 @@ class _BentoMetricCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
           const Spacer(),
-          SizedBox(height: 36, width: double.infinity, child: visual),
+          SizedBox(
+            height: 36,
+            width: double.infinity,
+            child: RepaintBoundary(child: visual),
+          ),
         ],
       ),
     );
@@ -1160,7 +1161,10 @@ class _BentoSpectrumPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _BentoSpectrumPainter old) =>
-      old.samples.length != samples.length || old.color != color;
+      !identical(old.samples, samples) ||
+      old.samples.length != samples.length ||
+      old.color != color ||
+      old.mutedColor != mutedColor;
 }
 
 class _BentoWaveBarsPainter extends CustomPainter {

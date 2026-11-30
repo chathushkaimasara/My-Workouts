@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui';
 import 'package:flutter/foundation.dart'; 
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
@@ -10,6 +9,7 @@ import 'package:image_cropper/image_cropper.dart';
 import 'package:url_launcher/url_launcher.dart'; 
 import 'package:package_info_plus/package_info_plus.dart'; 
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
+import '../data/app_legal_notices.dart';
 import '../state/workout_state.dart';
 import '../widgets/anchored_popup.dart';
 import '../widgets/body_profile_dialog.dart';
@@ -1706,6 +1706,40 @@ class _SettingsPageState extends State<SettingsPage> {
                               );
                             },
                           ),
+                          Divider(height: 1, color: dividerColor, indent: 60),
+                          Builder(
+                            builder: (legalCtx) {
+                              return BouncingWidget(
+                                onTap: () => Navigator.push(
+                                  context,
+                                  buildAnchoredPageRoute(
+                                    anchorContext: legalCtx,
+                                    builder: (context) => LegalCompliancePage(appState: widget.appState),
+                                  ),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.policy_outlined, color: textColor, size: 24),
+                                      const SizedBox(width: 15),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text('Privacy, Terms & Legal', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
+                                            const SizedBox(height: 2),
+                                            Text('Health disclaimer, map & trademark notices', style: TextStyle(color: subTextColor, fontSize: 13)),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
                           
                         ],
                       ),
@@ -1766,15 +1800,15 @@ class GuidePage extends StatelessWidget {
 
   Widget _buildSectionTitle(String title, Color textColor) {
     return Padding(
-      padding: const EdgeInsets.only(top: 25.0, bottom: 15.0),
-      child: Text(title, style: TextStyle(color: textColor, fontSize: 24, fontWeight: FontWeight.bold)),
+      padding: const EdgeInsets.only(top: 26.0, bottom: 12.0),
+      child: Text(title, style: TextStyle(color: textColor, fontSize: 22, fontWeight: FontWeight.bold)),
     );
   }
 
   Widget _buildGuideItem(IconData icon, String title, String description, Color textColor, Color subTextColor, Color cardColor, bool isDark, bool isPremiumBlack) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 15),
-      padding: const EdgeInsets.all(20),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: cardColor,
         borderRadius: BorderRadius.circular(20),
@@ -1783,15 +1817,15 @@ class GuidePage extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: textColor, size: 28),
+          Icon(icon, color: textColor, size: 26),
           const SizedBox(width: 15),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 6),
-                Text(description, style: TextStyle(color: subTextColor, fontSize: 14, height: 1.5)),
+                Text(title, style: TextStyle(color: textColor, fontSize: 17, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 5),
+                Text(description, style: TextStyle(color: subTextColor, fontSize: 13.5, height: 1.48)),
               ],
             ),
           ),
@@ -1805,87 +1839,99 @@ class GuidePage extends StatelessWidget {
     final bool isDark = appState.isDarkMode;
     final bool useMaterialYou = appState.useMaterialYou;
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    
     final bool isPremiumBlack = !useMaterialYou && appState.themePresetId == 'default_black';
 
     final Color bgColor = isPremiumBlack ? (isDark ? Colors.black : const Color(0xFFF2F2F7)) : scheme.surface;
     final Color textColor = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.onSurface;
     final Color subTextColor = isPremiumBlack ? (isDark ? Colors.grey : Colors.grey.shade600) : scheme.onSurfaceVariant;
     final Color cardColor = isPremiumBlack ? (isDark ? const Color(0xFF141414) : Colors.white) : scheme.surfaceContainer;
-    final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.6)) : scheme.surface.withValues(alpha: isDark ? 0.8 : 0.7);
-    
-    final double topPadding = MediaQuery.of(context).padding.top + 80.0;
+
+    final double topPadding = MediaQuery.of(context).padding.top + 82.0;
+
+    final List<Widget> guideItems = [
+      // 1. WORKOUTS & SCHEDULE
+      _buildSectionTitle('Workouts & Schedule', textColor),
+      _buildGuideItem(Icons.add_box_rounded, 'Adding a Workout Day', 'Tap the "+" button on the home screen to create a routine day (Push, Pull, Legs, Cardio, etc.).', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.swipe_rounded, 'Day Card Actions & Weekly Schedule', 'Press and hold any workout day card to rename it, set & crop a custom background photo, pin it to the top, assign weekly Mon-Sun days, or delete it.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.drag_handle_rounded, 'Reordering & Live Sessions', 'Hold and drag workout day cards to reorder them. Inside any day, tap "Start Session" to time your full workout and calculate calories burned.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+
+      // 2. HOMESCREEN & THEMES
+      _buildSectionTitle('Homescreen & Themes', textColor),
+      _buildGuideItem(Icons.dashboard_customize_rounded, 'Homescreen Widgets & Quote', 'Toggle the Calendar, Rest Timer, and Motivational Quote in Settings > Homescreen, and drag rows to reorder them. Tap the quote banner to write your own text.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.palette_outlined, 'Themes, Material You & Live Color', 'Switch between Dark & Light modes, enable Material You wallpaper colors, pick or customize any accent color, and choose a custom Live Indicator pulse color in Settings.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+
+      // 3. INSIDE THE GYM
+      _buildSectionTitle('Inside the Gym', textColor),
+      _buildGuideItem(Icons.fitness_center_rounded, 'Exercises, RPE & Dividers', 'Inside a workout day, tap "+" to search built-in lifts or add custom exercises with sets, reps, optional RPE, and section dividers for warmups or compounds.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.timer_outlined, 'Active Rest Pill & All-Time PRs', 'Checking off a set automatically pops up the Active Rest pill with "+15s" and Skip controls. Press and hold any exercise row to inspect your all-time Personal Record.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+
+      // 4. RUNNING TRACKER & MAPS
+      _buildSectionTitle('Running Tracker & Maps', textColor),
+      _buildGuideItem(Icons.directions_run_rounded, 'GPS Route Mode vs Indoor Timer Mode', 'Toggle GPS and Map at the top of the Running tab for live outdoor route tracking, distance & pace, or leave location off for distraction-free Indoor Timer sessions with accurate calorie estimates.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.flag_outlined, 'Target Distance, Units & Map Styles', 'Tap the Flag icon at the top to set custom km or mile distance goals. Tap the Map icon to switch between OpenStreetMap, OSM Humanitarian, OpenTopoMap, or CARTO with custom map tints and safe provider zoom bounds.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+
+      // 5. BODY MEASUREMENTS & MUSCLE ATLAS
+      _buildSectionTitle('Body Measurements & Atlas', textColor),
+      _buildGuideItem(Icons.accessibility_new_rounded, 'Interactive Male & Female Atlas', 'Open the Body tab and switch between Front/Back and Male/Female anatomical views. Tap any highlighted muscle zone to inspect measurements and trend graphs.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.straighten_rounded, 'Progress Graphs, Units & Reminders', 'Track history graphs per measurement, switch between cm/in or kg/lbs anytime, and configure measurement reminders.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+
+      // 6. HEALTH CONNECT & CALORIE PROFILE
+      _buildSectionTitle('Health Connect & Calories', textColor),
+      _buildGuideItem(Icons.monitor_weight_outlined, 'Calorie Profile Accuracy', 'Set your Weight, Height, Age, and Sex under Settings > Tracking > Calorie Profile so both workout sessions and runs calculate realistic kcal burn.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.favorite_border_rounded, 'Overview Panel & Watch Sync', 'Connect Android Health Connect to pull heart rate curves, active calories, active minutes, and daily steps from wearables. Enable 2-way Running sync, import standalone watch runs/workouts, or sign out to switch Google accounts.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+
+      // 7. PROGRESS ANALYTICS & CLOUD BACKUPS
+      _buildSectionTitle('Progress, Drive & Backups', textColor),
+      _buildGuideItem(Icons.bar_chart_rounded, 'Exercises, Sessions & Runs Analytics', 'View 1RM strength charts under Exercises, workout history & Health Connect Burned Calories under Sessions (plus the bottom-right Heart hub button), and route maps under Runs.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.cloud_upload_outlined, 'Google Drive & Full JSON Backups', 'Under Settings > Data, sign in with Gmail to back up & restore via Google Drive (and auto-sync your name/avatar if unset), or use Export/Import .json to back up all workouts, custom photos, avatars, GPS routes, and wearable data.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+    ];
 
     return Scaffold(
       backgroundColor: bgColor,
       body: Stack(
         children: [
           Positioned.fill(
-            child: ListView(
+            child: ListView.builder(
               physics: const BouncingScrollPhysics(),
               padding: EdgeInsets.only(top: topPadding, bottom: 60, left: 20, right: 20),
-              children: [
-                
-                // 1. SCHEDULE & HOMESCREEN
-                _buildSectionTitle('Workouts & Schedule', textColor),
-                _buildGuideItem(Icons.add_box_rounded, 'Adding a Workout Day', 'Tap the big "+" button on the home screen to create a new routine day (e.g., Push Day, Pull Day, Leg Day).', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-                _buildGuideItem(Icons.swipe_rounded, 'Editing a Day Card', 'Press and hold any workout day card to open the quick menu. You can rename it, add a custom background picture, crop/position the photo, pin it to the top, or delete it.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-                _buildGuideItem(Icons.drag_handle_rounded, 'Reordering Days', 'Hold and drag any workout day card up or down to arrange your weekly schedule in any order.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-                
-                // 2. HOMESCREEN CUSTOMIZATION
-                _buildSectionTitle('Homescreen Customization', textColor),
-                _buildGuideItem(Icons.dashboard_customize_rounded, 'Custom Layout & Toggles', 'Under Settings > Homescreen, you can toggle the Calendar, Rest Timer, and Motivational Quote widgets on or off.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-                _buildGuideItem(Icons.swap_vert_rounded, 'Reordering Widgets', 'Hold and drag the sliders in Settings > Homescreen to reposition widgets above or below each other.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-                _buildGuideItem(Icons.format_quote_rounded, 'Motivational Quote', 'When enabled on your homescreen, tap directly on the quote banner at any time to type and save your own custom daily motivation.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-
-                // 3. INSIDE THE GYM & REST TIMER
-                _buildSectionTitle('Inside the Gym', textColor),
-                _buildGuideItem(Icons.fitness_center_rounded, 'Adding Exercises & RPE', 'Inside a workout day, tap "+" to add exercises with target reps and optional RPE (Rate of Perceived Exertion).', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-                _buildGuideItem(Icons.timer_outlined, 'Active Rest Pill', 'Checking off an exercise set automatically pops up the Active Rest pill at the bottom of the screen. Tap "+15s" to add more rest time or tap the skip button when ready to lift. Un-checking a set automatically dismisses the rest timer.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-                _buildGuideItem(Icons.emoji_events_outlined, 'All-Time High (PRs)', 'Press and hold any exercise in your workout list. The popup menu will display your all-time highest weight lifted for that lift.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-                _buildGuideItem(Icons.horizontal_rule_rounded, 'Dividers', 'Use the divider button in the "+" menu to section your warmups, main compounds, and accessory movements.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-                
-                // 4. PROGRESS & BACKUPS
-                _buildSectionTitle('Progress & Data', textColor),
-                _buildGuideItem(Icons.bar_chart_rounded, 'The Progress Page', 'Tap the graph button on the bottom right of the homescreen to view your progress analytics across all lifts.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-                _buildGuideItem(Icons.add_chart_rounded, 'Logging Weight', 'Tap "+" next to an exercise on the Progress page to record weights and reps. The app automatically calculates your universal 1-Rep Max (1RM) and detects new PRs.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-                _buildGuideItem(Icons.backup_rounded, 'Seamless Backups', 'Export your workouts, custom pictures, and history under Settings > Data to securely backup or restore your progress to any device.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-                
-              ],
+              itemCount: guideItems.length,
+              itemBuilder: (context, index) => guideItems[index],
             ),
           ),
 
-          // FROSTED GLASS HEADER WITH GPU REPAINT BOUNDARY
           Positioned(
             top: 0,
             left: 0,
             right: 0,
             child: RepaintBoundary(
-              child: ClipRect(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 15.0, sigmaY: 15.0),
-                  child: Container(
-                    color: frostedBg, 
-                    padding: EdgeInsets.only(
-                      top: MediaQuery.of(context).padding.top + 10,
-                      left: 20, 
-                      bottom: 15,
+              child: Container(
+                color: bgColor.withValues(alpha: 0.94),
+                padding: EdgeInsets.only(
+                  top: MediaQuery.of(context).padding.top + 10,
+                  left: 20,
+                  right: 20,
+                  bottom: 14,
+                ),
+                child: Row(
+                  children: [
+                    BouncingWidget(
+                      onTap: () => Navigator.pop(context),
+                      child: CircleAvatar(
+                        radius: 20,
+                        backgroundColor: cardColor,
+                        child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18),
+                      ),
                     ),
-                    child: Row(
-                      children: [
-                        BouncingWidget(
-                          onTap: () => Navigator.pop(context),
-                          child: CircleAvatar(
-                            radius: 20, 
-                            backgroundColor: cardColor, 
-                            child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18)
-                          ),
-                        ),
-                        const SizedBox(width: 15),
-                        Text('How to Use', style: TextStyle(color: textColor, fontSize: 32, fontWeight: FontWeight.bold)),
-                      ],
+                    const SizedBox(width: 15),
+                    Expanded(
+                      child: Text(
+                        'How to Use',
+                        style: TextStyle(color: textColor, fontSize: 30, fontWeight: FontWeight.bold),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -1897,7 +1943,103 @@ class GuidePage extends StatelessWidget {
 }
 
 // ---------------------------------------------------------
-// CUSTOM APP LICENSES PAGE WITH REPAINT BOUNDARY
+// PRIVACY, DISCLAIMERS & LEGAL NOTICES PAGE
+// ---------------------------------------------------------
+class LegalCompliancePage extends StatelessWidget {
+  final WorkoutState appState;
+  const LegalCompliancePage({super.key, required this.appState});
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isDark = appState.isDarkMode;
+    final bool useMaterialYou = appState.useMaterialYou;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final bool isPremiumBlack = !useMaterialYou && appState.themePresetId == 'default_black';
+
+    final Color bgColor = isPremiumBlack ? (isDark ? Colors.black : const Color(0xFFF2F2F7)) : scheme.surface;
+    final Color textColor = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.onSurface;
+    final Color subTextColor = isPremiumBlack ? (isDark ? Colors.grey.shade400 : Colors.grey.shade700) : scheme.onSurfaceVariant;
+    final Color cardColor = isPremiumBlack ? (isDark ? const Color(0xFF141414) : Colors.white) : scheme.surfaceContainer;
+    final double topPadding = MediaQuery.of(context).padding.top + 82.0;
+
+    return Scaffold(
+      backgroundColor: bgColor,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: ListView.builder(
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.only(top: topPadding, bottom: 50, left: 20, right: 20),
+              itemCount: AppLegalNotices.sections.length,
+              itemBuilder: (context, index) {
+                final section = AppLegalNotices.sections[index];
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: cardColor,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: !isDark && isPremiumBlack ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(section.title, style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      Text(section.summary, style: TextStyle(color: subTextColor, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 10),
+                      Text(section.body, style: TextStyle(color: subTextColor, fontSize: 13.5, height: 1.5)),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: RepaintBoundary(
+              child: Container(
+                color: bgColor.withValues(alpha: 0.94),
+                padding: EdgeInsets.only(
+                  top: MediaQuery.of(context).padding.top + 10,
+                  left: 20,
+                  right: 20,
+                  bottom: 14,
+                ),
+                child: Row(
+                  children: [
+                    BouncingWidget(
+                      onTap: () => Navigator.pop(context),
+                      child: CircleAvatar(
+                        radius: 20,
+                        backgroundColor: cardColor,
+                        child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18),
+                      ),
+                    ),
+                    const SizedBox(width: 15),
+                    Expanded(
+                      child: Text(
+                        'Privacy & Legal',
+                        style: TextStyle(color: textColor, fontSize: 28, fontWeight: FontWeight.bold),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------
+// CUSTOM APP LICENSES PAGE WITH PRECOMPUTED TEXT & FAST HEADER
 // ---------------------------------------------------------
 class AppLicensesPage extends StatefulWidget {
   final WorkoutState appState;
@@ -1908,20 +2050,29 @@ class AppLicensesPage extends StatefulWidget {
 }
 
 class _AppLicensesPageState extends State<AppLicensesPage> {
-  List<LicenseEntry> _licenses = [];
+  List<({String packages, String body})> _licenses = [];
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
+    AppLegalNotices.registerAppLicenses();
     _loadLicenses();
   }
 
   Future<void> _loadLicenses() async {
-    final licenses = await LicenseRegistry.licenses.toList();
+    final raw = await LicenseRegistry.licenses.toList();
+    final List<({String packages, String body})> formatted = raw
+        .map(
+          (entry) => (
+            packages: entry.packages.join(', '),
+            body: entry.paragraphs.map((p) => p.text).join('\n\n'),
+          ),
+        )
+        .toList();
     if (mounted) {
       setState(() {
-        _licenses = licenses;
+        _licenses = formatted;
         _isLoading = false;
       });
     }
@@ -1932,24 +2083,22 @@ class _AppLicensesPageState extends State<AppLicensesPage> {
     final bool isDark = widget.appState.isDarkMode;
     final bool useMaterialYou = widget.appState.useMaterialYou;
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    
     final bool isPremiumBlack = !useMaterialYou && widget.appState.themePresetId == 'default_black';
 
     final Color bgColor = isPremiumBlack ? (isDark ? Colors.black : const Color(0xFFF2F2F7)) : scheme.surface;
     final Color textColor = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.onSurface;
     final Color subTextColor = isPremiumBlack ? (isDark ? Colors.grey : Colors.grey.shade600) : scheme.onSurfaceVariant;
     final Color cardColor = isPremiumBlack ? (isDark ? const Color(0xFF141414) : Colors.white) : scheme.surfaceContainer;
-    final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.6)) : scheme.surface.withValues(alpha: isDark ? 0.8 : 0.7);
     final Color dividerColor = isPremiumBlack ? (isDark ? Colors.white24 : Colors.black12) : scheme.outlineVariant.withValues(alpha: 0.5);
 
-    final double topPadding = MediaQuery.of(context).padding.top + 80.0;
+    final double topPadding = MediaQuery.of(context).padding.top + 82.0;
 
     return Scaffold(
       backgroundColor: bgColor,
       body: Stack(
         children: [
           Positioned.fill(
-            child: _isLoading 
+            child: _isLoading
               ? Center(child: CircularProgressIndicator(color: textColor))
               : ListView.builder(
                   physics: const BouncingScrollPhysics(),
@@ -1958,20 +2107,20 @@ class _AppLicensesPageState extends State<AppLicensesPage> {
                   itemBuilder: (context, index) {
                     final entry = _licenses[index];
                     return Padding(
-                      padding: const EdgeInsets.only(bottom: 30),
+                      padding: const EdgeInsets.only(bottom: 24),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            entry.packages.join(', '), 
-                            style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold)
+                            entry.packages,
+                            style: TextStyle(color: textColor, fontSize: 17, fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            entry.paragraphs.map((p) => p.text).join('\n\n'), 
-                            style: TextStyle(color: subTextColor, fontSize: 13, height: 1.4)
+                            entry.body,
+                            style: TextStyle(color: subTextColor, fontSize: 13, height: 1.42),
                           ),
-                          const SizedBox(height: 15),
+                          const SizedBox(height: 14),
                           Divider(color: dividerColor),
                         ],
                       ),
@@ -1985,31 +2134,34 @@ class _AppLicensesPageState extends State<AppLicensesPage> {
             left: 0,
             right: 0,
             child: RepaintBoundary(
-              child: ClipRect(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 15.0, sigmaY: 15.0),
-                  child: Container(
-                    color: frostedBg, 
-                    padding: EdgeInsets.only(
-                      top: MediaQuery.of(context).padding.top + 10,
-                      left: 20, 
-                      bottom: 15,
+              child: Container(
+                color: bgColor.withValues(alpha: 0.94),
+                padding: EdgeInsets.only(
+                  top: MediaQuery.of(context).padding.top + 10,
+                  left: 20,
+                  right: 20,
+                  bottom: 14,
+                ),
+                child: Row(
+                  children: [
+                    BouncingWidget(
+                      onTap: () => Navigator.pop(context),
+                      child: CircleAvatar(
+                        radius: 20,
+                        backgroundColor: cardColor,
+                        child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18),
+                      ),
                     ),
-                    child: Row(
-                      children: [
-                        BouncingWidget(
-                          onTap: () => Navigator.pop(context),
-                          child: CircleAvatar(
-                            radius: 20, 
-                            backgroundColor: cardColor, 
-                            child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18)
-                          ),
-                        ),
-                        const SizedBox(width: 15),
-                        Text('App Licenses', style: TextStyle(color: textColor, fontSize: 32, fontWeight: FontWeight.bold)),
-                      ],
+                    const SizedBox(width: 15),
+                    Expanded(
+                      child: Text(
+                        'App Licenses',
+                        style: TextStyle(color: textColor, fontSize: 30, fontWeight: FontWeight.bold),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),

@@ -52,6 +52,8 @@ class _ProgressPageState extends State<ProgressPage> {
   TextEditingController? _weightController; 
   TextEditingController? _repsController; 
   Timer? _readyTimer;
+  NetworkTileProvider? _dialogTileProvider;
+  String? _dialogTileProviderKey;
 
   @override
   void initState() {
@@ -354,7 +356,6 @@ class _ProgressPageState extends State<ProgressPage> {
         final Color cardColor = isPremiumBlack ? (isDark ? const Color(0xFF141414) : Colors.white) : scheme.surfaceContainer;
         final Color primaryColor = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.primary;
         final Color invertedColor = isPremiumBlack ? (isDark ? Colors.black : Colors.white) : scheme.onPrimary;
-        final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.6)) : scheme.surface.withValues(alpha: 0.6);
         final Color btnBg = isPremiumBlack ? (isDark ? const Color(0xFF2C2C2E) : Colors.grey.shade200) : scheme.surfaceContainerHigh;
 
         final Color unselectedChipBg = isPremiumBlack ? (isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.05)) : scheme.surfaceContainerLow;
@@ -491,17 +492,7 @@ class _ProgressPageState extends State<ProgressPage> {
                                     displayWeight = "${highest.weight} ${highest.unit} x ${highest.reps}";
                                   }
 
-                                  return TweenAnimationBuilder<double>(
-                                    key: ValueKey('${selectedFilter}_$name'), 
-                                    tween: Tween(begin: 0.0, end: isReady ? 1.0 : 0.0), 
-                                    duration: Duration(milliseconds: 300 + (index * 40).clamp(0, 300)), 
-                                    curve: Curves.easeOutCubic,
-                                    builder: (context, value, child) {
-                                      return Transform.translate(
-                                        offset: Offset(0, 30 * (1 - value)), 
-                                        child: Opacity(opacity: value, child: child),
-                                      );
-                                    },
+                                  final Widget cardWidget = RepaintBoundary(
                                     child: Container(
                                       margin: const EdgeInsets.only(bottom: 12),
                                       decoration: BoxDecoration(
@@ -577,6 +568,24 @@ class _ProgressPageState extends State<ProgressPage> {
                                       ),
                                     ),
                                   );
+
+                                  if (index >= 8) {
+                                    return cardWidget;
+                                  }
+
+                                  return TweenAnimationBuilder<double>(
+                                    key: ValueKey('${selectedFilter}_$name'),
+                                    tween: Tween(begin: 0.0, end: isReady ? 1.0 : 0.0),
+                                    duration: Duration(milliseconds: 280 + (index * 35).clamp(0, 240)),
+                                    curve: Curves.easeOutCubic,
+                                    builder: (context, value, child) {
+                                      return Transform.translate(
+                                        offset: Offset(0, 26 * (1 - value)),
+                                        child: Opacity(opacity: value, child: child),
+                                      );
+                                    },
+                                    child: cardWidget,
+                                  );
                                 },
                               );
                             },
@@ -622,17 +631,15 @@ class _ProgressPageState extends State<ProgressPage> {
                 top: 0,
                 left: 0,
                 right: 0,
-                child: ClipRect(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 15.0, sigmaY: 15.0),
-                    child: Container(
-                      color: frostedBg, 
-                      padding: EdgeInsets.only(
-                        top: MediaQuery.of(context).padding.top + 25,
-                        left: 20, 
-                        right: 20,
-                        bottom: 18,
-                      ),
+                child: RepaintBoundary(
+                  child: Container(
+                    color: bgColor.withValues(alpha: 0.94),
+                    padding: EdgeInsets.only(
+                      top: MediaQuery.of(context).padding.top + 25,
+                      left: 20,
+                      right: 20,
+                      bottom: 18,
+                    ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
@@ -822,7 +829,6 @@ class _ProgressPageState extends State<ProgressPage> {
                         ],
                       ),
                     ),
-                  ),
                 ),
               ),
 
@@ -924,355 +930,380 @@ class _ProgressPageState extends State<ProgressPage> {
     final monthlyCount = widget.appState.getMonthlySessionCount();
     final totalCount = widget.appState.totalSessions;
 
-    return ListView(
+    final double bottomPad = widget.showBackButton ? 40 : 120;
+
+    return CustomScrollView(
       physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.only(top: topPadding, bottom: widget.showBackButton ? 40 : 120, left: 20, right: 20),
-      children: [
-        // Stats 2x2 Grid
-        Row(
-          children: [
-            Expanded(
-              child: _buildSessionStatCard(
-                icon: Icons.timer_outlined,
-                label: 'Avg Duration',
-                value: avgDuration > 0 ? '${avgDuration.round()}m' : '--',
-                cardColor: cardColor,
-                textColor: textColor,
-                subTextColor: subTextColor,
-                primaryColor: primaryColor,
-                isDark: isDark,
-                useMaterialYou: useMaterialYou,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildSessionStatCard(
-                icon: Icons.calendar_today,
-                label: 'This Week',
-                value: '$weeklyCount',
-                unit: 'workouts',
-                cardColor: cardColor,
-                textColor: textColor,
-                subTextColor: subTextColor,
-                primaryColor: primaryColor,
-                isDark: isDark,
-                useMaterialYou: useMaterialYou,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _buildSessionStatCard(
-                icon: Icons.event_note,
-                label: 'This Month',
-                value: '$monthlyCount',
-                unit: 'workouts',
-                cardColor: cardColor,
-                textColor: textColor,
-                subTextColor: subTextColor,
-                primaryColor: primaryColor,
-                isDark: isDark,
-                useMaterialYou: useMaterialYou,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildSessionStatCard(
-                icon: Icons.fitness_center,
-                label: 'All-Time',
-                value: '$totalCount',
-                unit: 'sessions',
-                cardColor: cardColor,
-                textColor: textColor,
-                subTextColor: subTextColor,
-                primaryColor: primaryColor,
-                isDark: isDark,
-                useMaterialYou: useMaterialYou,
-              ),
-            ),
-          ],
-        ),
-        if (widget.appState.healthConnectEnabled ||
-            sessions.any((s) => s.healthData?.displayCalories != null)) ...[
-          const SizedBox(height: 12),
-          (() {
-            final int burnedTotal = widget.appState.totalWorkoutCaloriesBurned;
-            final int activeMinTotal = sessions.fold<int>(
-              0,
-              (sum, s) => sum + (s.healthData?.activeMinutes ?? 0),
-            );
-            return Row(
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.only(
+            top: topPadding,
+            left: 20,
+            right: 20,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: _buildSessionStatCard(
-                    icon: Icons.local_fire_department_rounded,
-                    label: 'Burned Calories',
-                    value: '$burnedTotal',
-                    unit: 'kcal',
-                    cardColor: cardColor,
-                    textColor: textColor,
-                    subTextColor: subTextColor,
-                    primaryColor: primaryColor,
-                    isDark: isDark,
-                    useMaterialYou: useMaterialYou,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _buildSessionStatCard(
-                    icon: Icons.bolt_rounded,
-                    label: 'Active Time',
-                    value: '$activeMinTotal',
-                    unit: 'min',
-                    cardColor: cardColor,
-                    textColor: textColor,
-                    subTextColor: subTextColor,
-                    primaryColor: primaryColor,
-                    isDark: isDark,
-                    useMaterialYou: useMaterialYou,
-                  ),
-                ),
-              ],
-            );
-          })(),
-        ],
-        const SizedBox(height: 24),
-
-        // Live Active Session Banner if active
-        if (activeSession != null) ...[
-          (() {
-            final Color liveColor = widget.appState.resolveLiveIndicatorColor(context);
-            final Color onLive = liveColor.computeLuminance() > 0.55 ? Colors.black : Colors.white;
-            return Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: liveColor.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Row(
-                children: [
-                  LivePulseDot(color: liveColor, size: 10, isAnimating: true),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Active Workout: ${activeSession.dayName}', style: TextStyle(color: textColor, fontWeight: FontWeight.bold, fontSize: 15)),
-                        const SizedBox(height: 2),
-                        Text('Duration: ${activeSession.durationFormatted}', style: TextStyle(color: subTextColor, fontSize: 13)),
-                      ],
-                    ),
-                  ),
-                  BouncingWidget(
-                    onTap: () {
-                      HapticFeedback.heavyImpact();
-                      widget.appState.endSession();
-                    },
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: liveColor,
-                        borderRadius: BorderRadius.circular(14),
+                // Stats 2x2 Grid
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildSessionStatCard(
+                        icon: Icons.timer_outlined,
+                        label: 'Avg Duration',
+                        value: avgDuration > 0 ? '${avgDuration.round()}m' : '--',
+                        cardColor: cardColor,
+                        textColor: textColor,
+                        subTextColor: subTextColor,
+                        primaryColor: primaryColor,
+                        isDark: isDark,
+                        useMaterialYou: useMaterialYou,
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      child: Text('End Session', style: TextStyle(color: onLive, fontSize: 13, fontWeight: FontWeight.bold)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildSessionStatCard(
+                        icon: Icons.calendar_today,
+                        label: 'This Week',
+                        value: '$weeklyCount',
+                        unit: 'workouts',
+                        cardColor: cardColor,
+                        textColor: textColor,
+                        subTextColor: subTextColor,
+                        primaryColor: primaryColor,
+                        isDark: isDark,
+                        useMaterialYou: useMaterialYou,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildSessionStatCard(
+                        icon: Icons.event_note,
+                        label: 'This Month',
+                        value: '$monthlyCount',
+                        unit: 'workouts',
+                        cardColor: cardColor,
+                        textColor: textColor,
+                        subTextColor: subTextColor,
+                        primaryColor: primaryColor,
+                        isDark: isDark,
+                        useMaterialYou: useMaterialYou,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildSessionStatCard(
+                        icon: Icons.fitness_center,
+                        label: 'All-Time',
+                        value: '$totalCount',
+                        unit: 'sessions',
+                        cardColor: cardColor,
+                        textColor: textColor,
+                        subTextColor: subTextColor,
+                        primaryColor: primaryColor,
+                        isDark: isDark,
+                        useMaterialYou: useMaterialYou,
+                      ),
+                    ),
+                  ],
+                ),
+                if (widget.appState.healthConnectEnabled ||
+                    sessions.any((s) => s.healthData?.displayCalories != null)) ...[
+                  const SizedBox(height: 12),
+                  (() {
+                    final int burnedTotal = widget.appState.totalWorkoutCaloriesBurned;
+                    final int activeMinTotal = sessions.fold<int>(
+                      0,
+                      (sum, s) => sum + (s.healthData?.activeMinutes ?? 0),
+                    );
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: _buildSessionStatCard(
+                            icon: Icons.local_fire_department_rounded,
+                            label: 'Burned Calories',
+                            value: '$burnedTotal',
+                            unit: 'kcal',
+                            cardColor: cardColor,
+                            textColor: textColor,
+                            subTextColor: subTextColor,
+                            primaryColor: primaryColor,
+                            isDark: isDark,
+                            useMaterialYou: useMaterialYou,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildSessionStatCard(
+                            icon: Icons.bolt_rounded,
+                            label: 'Active Time',
+                            value: '$activeMinTotal',
+                            unit: 'min',
+                            cardColor: cardColor,
+                            textColor: textColor,
+                            subTextColor: subTextColor,
+                            primaryColor: primaryColor,
+                            isDark: isDark,
+                            useMaterialYou: useMaterialYou,
+                          ),
+                        ),
+                      ],
+                    );
+                  })(),
+                ],
+                const SizedBox(height: 24),
+
+                // Live Active Session Banner if active
+                if (activeSession != null) ...[
+                  (() {
+                    final Color liveColor = widget.appState.resolveLiveIndicatorColor(context);
+                    final Color onLive = liveColor.computeLuminance() > 0.55 ? Colors.black : Colors.white;
+                    return Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: liveColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Row(
+                        children: [
+                          LivePulseDot(color: liveColor, size: 10, isAnimating: true),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Active Workout: ${activeSession.dayName}', style: TextStyle(color: textColor, fontWeight: FontWeight.bold, fontSize: 15)),
+                                const SizedBox(height: 2),
+                                Text('Duration: ${activeSession.durationFormatted}', style: TextStyle(color: subTextColor, fontSize: 13)),
+                              ],
+                            ),
+                          ),
+                          BouncingWidget(
+                            onTap: () {
+                              HapticFeedback.heavyImpact();
+                              widget.appState.endSession();
+                            },
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: liveColor,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              child: Text('End Session', style: TextStyle(color: onLive, fontSize: 13, fontWeight: FontWeight.bold)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  })(),
+                  const SizedBox(height: 24),
+                ],
+
+                Text(
+                  'Workout History',
+                  style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+
+                if (sessions.isEmpty)
+                  AnimatedEntrance(
+                    index: 1,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+                      decoration: BoxDecoration(
+                        color: cardColor,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: !isDark && !useMaterialYou ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(Icons.history, size: 48, color: subTextColor),
+                          const SizedBox(height: 12),
+                          Text('No Workout Sessions Yet', style: TextStyle(color: textColor, fontSize: 17, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Tap "Start Session" when working out to track duration, frequency, and your full history.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: subTextColor, fontSize: 14),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ],
-              ),
-            );
-          })(),
-          const SizedBox(height: 24),
-        ],
-
-        // Clean Section header (Google Health controls moved to bottom-right FAB)
-        Text(
-          'Workout History',
-          style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold),
+              ],
+            ),
+          ),
         ),
-        const SizedBox(height: 12),
+        if (sessions.isNotEmpty)
+          SliverPadding(
+            padding: EdgeInsets.only(left: 20, right: 20, bottom: bottomPad),
+            sliver: SliverList.builder(
+              itemCount: sessions.length,
+              itemBuilder: (context, idx) {
+                final session = sessions[idx];
+                final HealthSessionMetrics? watchData = session.healthData;
+                final bool hasWatch = watchData != null && watchData.hasMetrics;
 
-        if (sessions.isEmpty)
-          AnimatedEntrance(
-            index: 1,
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: !isDark && !useMaterialYou ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
-              ),
-              child: Column(
-                children: [
-                  Icon(Icons.history, size: 48, color: subTextColor),
-                  const SizedBox(height: 12),
-                  Text('No Workout Sessions Yet', style: TextStyle(color: textColor, fontSize: 17, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Tap "Start Session" when working out to track duration, frequency, and your full history.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: subTextColor, fontSize: 14),
+                return RepaintBoundary(
+                  child: AnimatedEntrance(
+                    key: ValueKey('sess_${session.id}_${session.startTime.millisecondsSinceEpoch}'),
+                    index: idx,
+                    animate: idx < 6,
+                    child: Builder(
+                      builder: (sessionCardCtx) => BouncingWidget(
+                        pressedScale: 0.96,
+                        onTap: () => _showSessionDetailDialog(
+                          context: context,
+                          session: session,
+                          dialogBg: cardColor,
+                          textColor: textColor,
+                          subTextColor: subTextColor,
+                          primaryColor: primaryColor,
+                          invertedColor: invertedColor,
+                          isDark: isDark,
+                          anchorContext: sessionCardCtx,
+                        ),
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: cardColor,
+                            borderRadius: BorderRadius.circular(18),
+                            boxShadow: !isDark && !useMaterialYou
+                                ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]
+                                : [],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 20,
+                                    backgroundColor: primaryColor.withValues(alpha: 0.12),
+                                    child: Icon(
+                                      session.dayId == 'health_connect'
+                                          ? Icons.watch_rounded
+                                          : Icons.fitness_center,
+                                      color: textColor,
+                                      size: 18,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          session.dayName,
+                                          style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.bold),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          _formatDateTime(session.startTime),
+                                          style: TextStyle(color: subTextColor, fontSize: 13),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                    decoration: BoxDecoration(
+                                      color: primaryColor.withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.timer_outlined, size: 13, color: textColor),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          session.durationFormatted,
+                                          style: TextStyle(color: textColor, fontWeight: FontWeight.bold, fontSize: 12),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Builder(
+                                    builder: (delSessCtx) {
+                                      return BouncingWidget(
+                                        onTap: () => _confirmDeleteSession(
+                                          context,
+                                          session,
+                                          isDark,
+                                          useMaterialYou,
+                                          scheme,
+                                          cardColor,
+                                          textColor,
+                                          anchorContext: delSessCtx,
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(6),
+                                          child: Icon(Icons.delete_outline, size: 20, color: Colors.red.shade400),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
+                              if (hasWatch) ...[
+                                const SizedBox(height: 11),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    if (watchData.avgHeartRate != null)
+                                      _buildHealthMetricPill(
+                                        icon: Icons.favorite_rounded,
+                                        label: '${watchData.avgHeartRate} bpm',
+                                        tint: const Color(0xFFEF4444),
+                                        textColor: textColor,
+                                      ),
+                                    if (watchData.displayCalories != null)
+                                      _buildHealthMetricPill(
+                                        icon: Icons.local_fire_department_rounded,
+                                        label: '${watchData.displayCalories} kcal',
+                                        tint: const Color(0xFFF97316),
+                                        textColor: textColor,
+                                      ),
+                                    if (watchData.activeMinutes != null)
+                                      _buildHealthMetricPill(
+                                        icon: Icons.bolt_rounded,
+                                        label: '${watchData.activeMinutes}m active',
+                                        tint: primaryColor,
+                                        textColor: textColor,
+                                      ),
+                                    if (watchData.sourceName != null && watchData.sourceName!.isNotEmpty)
+                                      _buildHealthMetricPill(
+                                        icon: Icons.watch_rounded,
+                                        label: watchData.sourceName!,
+                                        tint: subTextColor,
+                                        textColor: subTextColor,
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ],
-              ),
+                );
+              },
             ),
           )
         else
-          ...sessions.asMap().entries.map((entry) {
-            final int idx = entry.key;
-            final session = entry.value;
-            final HealthSessionMetrics? watchData = session.healthData;
-            final bool hasWatch = watchData != null && watchData.hasMetrics;
-
-            return AnimatedEntrance(
-              key: ValueKey('sess_${session.id}_${session.startTime.millisecondsSinceEpoch}'),
-              index: idx,
-              child: Builder(
-                builder: (sessionCardCtx) => BouncingWidget(
-                  pressedScale: 0.96,
-                  onTap: () => _showSessionDetailDialog(
-                    context: context,
-                    session: session,
-                    dialogBg: cardColor,
-                    textColor: textColor,
-                    subTextColor: subTextColor,
-                    primaryColor: primaryColor,
-                    invertedColor: invertedColor,
-                    isDark: isDark,
-                    anchorContext: sessionCardCtx,
-                  ),
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: cardColor,
-                      borderRadius: BorderRadius.circular(18),
-                      boxShadow: !isDark && !useMaterialYou
-                          ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]
-                          : [],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 20,
-                              backgroundColor: primaryColor.withValues(alpha: 0.12),
-                              child: Icon(
-                                session.dayId == 'health_connect'
-                                    ? Icons.watch_rounded
-                                    : Icons.fitness_center,
-                                color: textColor,
-                                size: 18,
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    session.dayName,
-                                    style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.bold),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    _formatDateTime(session.startTime),
-                                    style: TextStyle(color: subTextColor, fontSize: 13),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: primaryColor.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.timer_outlined, size: 13, color: textColor),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    session.durationFormatted,
-                                    style: TextStyle(color: textColor, fontWeight: FontWeight.bold, fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Builder(
-                              builder: (delSessCtx) {
-                                return BouncingWidget(
-                                  onTap: () => _confirmDeleteSession(
-                                    context,
-                                    session,
-                                    isDark,
-                                    useMaterialYou,
-                                    scheme,
-                                    cardColor,
-                                    textColor,
-                                    anchorContext: delSessCtx,
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(6),
-                                    child: Icon(Icons.delete_outline, size: 20, color: Colors.red.shade400),
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
-                        ),
-                        if (hasWatch) ...[
-                          const SizedBox(height: 11),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              if (watchData.avgHeartRate != null)
-                                _buildHealthMetricPill(
-                                  icon: Icons.favorite_rounded,
-                                  label: '${watchData.avgHeartRate} bpm',
-                                  tint: const Color(0xFFEF4444),
-                                  textColor: textColor,
-                                ),
-                              if (watchData.displayCalories != null)
-                                _buildHealthMetricPill(
-                                  icon: Icons.local_fire_department_rounded,
-                                  label: '${watchData.displayCalories} kcal',
-                                  tint: const Color(0xFFF97316),
-                                  textColor: textColor,
-                                ),
-                              if (watchData.activeMinutes != null)
-                                _buildHealthMetricPill(
-                                  icon: Icons.bolt_rounded,
-                                  label: '${watchData.activeMinutes}m active',
-                                  tint: primaryColor,
-                                  textColor: textColor,
-                                ),
-                              if (watchData.sourceName != null && watchData.sourceName!.isNotEmpty)
-                                _buildHealthMetricPill(
-                                  icon: Icons.watch_rounded,
-                                  label: watchData.sourceName!,
-                                  tint: subTextColor,
-                                  textColor: subTextColor,
-                                ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }),
+          SliverToBoxAdapter(child: SizedBox(height: bottomPad)),
       ],
     );
   }
@@ -1370,320 +1401,343 @@ class _ProgressPageState extends State<ProgressPage> {
         ? widget.appState.runHistory.sublist(widget.appState.runHistory.length - 7)
         : widget.appState.runHistory;
 
-    return ListView(
+    final double bottomPad = widget.showBackButton ? 40 : 120;
+
+    return CustomScrollView(
       physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.only(
-        top: topPadding,
-        bottom: widget.showBackButton ? 40 : 120,
-        left: 20,
-        right: 20,
-      ),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: _buildSessionStatCard(
-                icon: Icons.calendar_today,
-                label: 'This Week',
-                value: weeklyDist.toStringAsFixed(1),
-                unit: unitLabel,
-                cardColor: cardColor,
-                textColor: textColor,
-                subTextColor: subTextColor,
-                primaryColor: primaryColor,
-                isDark: isDark,
-                useMaterialYou: useMaterialYou,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildSessionStatCard(
-                icon: Icons.speed_rounded,
-                label: 'Avg Pace',
-                value: avgPaceStr,
-                unit: '/$unitLabel',
-                cardColor: cardColor,
-                textColor: textColor,
-                subTextColor: subTextColor,
-                primaryColor: primaryColor,
-                isDark: isDark,
-                useMaterialYou: useMaterialYou,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _buildSessionStatCard(
-                icon: Icons.event_note,
-                label: 'This Month',
-                value: monthlyDist.toStringAsFixed(1),
-                unit: unitLabel,
-                cardColor: cardColor,
-                textColor: textColor,
-                subTextColor: subTextColor,
-                primaryColor: primaryColor,
-                isDark: isDark,
-                useMaterialYou: useMaterialYou,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildSessionStatCard(
-                iconWidget: RunningShoeIcon(size: 18, color: subTextColor),
-                label: 'Total (${runs.length})',
-                value: totalDist.toStringAsFixed(1),
-                unit: unitLabel,
-                cardColor: cardColor,
-                textColor: textColor,
-                subTextColor: subTextColor,
-                primaryColor: primaryColor,
-                isDark: isDark,
-                useMaterialYou: useMaterialYou,
-              ),
-            ),
-          ],
-        ),
-        if (recentRuns.length >= 2) ...[
-          const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: !isDark && !useMaterialYou
-                  ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]
-                  : [],
-            ),
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.only(
+            top: topPadding,
+            left: 20,
+            right: 20,
+          ),
+          sliver: SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Recent Distance ($unitLabel)',
-                  style: TextStyle(color: textColor, fontSize: 15, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  height: 130,
-                  child: BarChart(
-                    BarChartData(
-                      gridData: const FlGridData(show: false),
-                      borderData: FlBorderData(show: false),
-                      titlesData: FlTitlesData(
-                        leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                        rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                        topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                        bottomTitles: AxisTitles(
-                          sideTitles: SideTitles(
-                            showTitles: true,
-                            getTitlesWidget: (val, _) {
-                              final i = val.toInt();
-                              if (i < 0 || i >= recentRuns.length) return const SizedBox.shrink();
-                              final d = recentRuns[i].startTime;
-                              return Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: Text(
-                                  '${d.month}/${d.day}',
-                                  style: TextStyle(color: subTextColor, fontSize: 10),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildSessionStatCard(
+                        icon: Icons.calendar_today,
+                        label: 'This Week',
+                        value: weeklyDist.toStringAsFixed(1),
+                        unit: unitLabel,
+                        cardColor: cardColor,
+                        textColor: textColor,
+                        subTextColor: subTextColor,
+                        primaryColor: primaryColor,
+                        isDark: isDark,
+                        useMaterialYou: useMaterialYou,
                       ),
-                      barGroups: recentRuns.asMap().entries.map((entry) {
-                        final double dist = entry.value.distanceMeters / unitDiv;
-                        return BarChartGroupData(
-                          x: entry.key,
-                          barRods: [
-                            BarChartRodData(
-                              toY: dist > 0 ? dist : 0.05,
-                              width: 18,
-                              color: routeColor,
-                              borderRadius: BorderRadius.circular(8),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildSessionStatCard(
+                        icon: Icons.speed_rounded,
+                        label: 'Avg Pace',
+                        value: avgPaceStr,
+                        unit: '/$unitLabel',
+                        cardColor: cardColor,
+                        textColor: textColor,
+                        subTextColor: subTextColor,
+                        primaryColor: primaryColor,
+                        isDark: isDark,
+                        useMaterialYou: useMaterialYou,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildSessionStatCard(
+                        icon: Icons.event_note,
+                        label: 'This Month',
+                        value: monthlyDist.toStringAsFixed(1),
+                        unit: unitLabel,
+                        cardColor: cardColor,
+                        textColor: textColor,
+                        subTextColor: subTextColor,
+                        primaryColor: primaryColor,
+                        isDark: isDark,
+                        useMaterialYou: useMaterialYou,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildSessionStatCard(
+                        iconWidget: RunningShoeIcon(size: 18, color: subTextColor),
+                        label: 'Total (${runs.length})',
+                        value: totalDist.toStringAsFixed(1),
+                        unit: unitLabel,
+                        cardColor: cardColor,
+                        textColor: textColor,
+                        subTextColor: subTextColor,
+                        primaryColor: primaryColor,
+                        isDark: isDark,
+                        useMaterialYou: useMaterialYou,
+                      ),
+                    ),
+                  ],
+                ),
+                if (recentRuns.length >= 2) ...[
+                  const SizedBox(height: 18),
+                  RepaintBoundary(
+                    child: Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: cardColor,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: !isDark && !useMaterialYou
+                            ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]
+                            : [],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Recent Distance ($unitLabel)',
+                            style: TextStyle(color: textColor, fontSize: 15, fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 14),
+                          SizedBox(
+                            height: 130,
+                            child: BarChart(
+                              BarChartData(
+                                gridData: const FlGridData(show: false),
+                                borderData: FlBorderData(show: false),
+                                titlesData: FlTitlesData(
+                                  leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                                  rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                                  topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                                  bottomTitles: AxisTitles(
+                                    sideTitles: SideTitles(
+                                      showTitles: true,
+                                      getTitlesWidget: (val, _) {
+                                        final i = val.toInt();
+                                        if (i < 0 || i >= recentRuns.length) return const SizedBox.shrink();
+                                        final d = recentRuns[i].startTime;
+                                        return Padding(
+                                          padding: const EdgeInsets.only(top: 6),
+                                          child: Text(
+                                            '${d.month}/${d.day}',
+                                            style: TextStyle(color: subTextColor, fontSize: 10),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ),
+                                barGroups: recentRuns.asMap().entries.map((entry) {
+                                  final double dist = entry.value.distanceMeters / unitDiv;
+                                  return BarChartGroupData(
+                                    x: entry.key,
+                                    barRods: [
+                                      BarChartRodData(
+                                        toY: dist > 0 ? dist : 0.05,
+                                        width: 18,
+                                        color: routeColor,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                    ],
+                                  );
+                                }).toList(),
+                              ),
                             ),
-                          ],
-                        );
-                      }).toList(),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
+                ],
+                const SizedBox(height: 24),
+                Text(
+                  'Run History',
+                  style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold),
                 ),
-              ],
-            ),
-          ),
-        ],
-        const SizedBox(height: 24),
-        Text(
-          'Run History',
-          style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 12),
-        if (runs.isEmpty)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
-            decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: !isDark && !useMaterialYou
-                  ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]
-                  : [],
-            ),
-            child: Column(
-              children: [
-                RunningShoeIcon(size: 48, color: subTextColor),
                 const SizedBox(height: 12),
-                Text(
-                  'No Runs Tracked Yet',
-                  style: TextStyle(color: textColor, fontSize: 17, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Head to the Running tab and tap RUN to track distance, pace, route, and time.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: subTextColor, fontSize: 14),
-                ),
-              ],
-            ),
-          )
-        else
-          ...runs.asMap().entries.map((entry) {
-            final int idx = entry.key;
-            final run = entry.value;
-            return AnimatedEntrance(
-              key: ValueKey('run_hist_${run.id}'),
-              index: idx,
-              child: Builder(
-              builder: (runCardCtx) {
-                return BouncingWidget(
-                  pressedScale: 0.96,
-                  onTap: () => _showRunDetailDialog(
-                    context: context,
-                    run: run,
-                    inMiles: inMiles,
-                    textColor: textColor,
-                    subTextColor: subTextColor,
-                    dialogBg: dialogBg,
-                    routeColor: routeColor,
-                    isDark: isDark,
-                    anchorContext: runCardCtx,
-                  ),
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(14),
+                if (runs.isEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
                     decoration: BoxDecoration(
                       color: cardColor,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(20),
                       boxShadow: !isDark && !useMaterialYou
                           ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]
                           : [],
                     ),
-                    child: Row(
+                    child: Column(
                       children: [
-                        Container(
-                          width: 52,
-                          height: 52,
-                          decoration: BoxDecoration(
-                            color: isDark ? Colors.black : const Color(0xFFF2F2F7),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: run.routePoints.length >= 2
-                              ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(14),
-                                  child: RoutePreviewCanvas(
-                                    points: run.routePoints,
-                                    routeColor: routeColor,
-                                    gridColor: Colors.transparent,
-                                    showGrid: false,
-                                    strokeWidth: 2.2,
-                                    padding: const EdgeInsets.all(8),
-                                  ),
-                                )
-                              : RunningShoeIcon(color: routeColor, size: 24),
+                        RunningShoeIcon(size: 48, color: subTextColor),
+                        const SizedBox(height: 12),
+                        Text(
+                          'No Runs Tracked Yet',
+                          style: TextStyle(color: textColor, fontSize: 17, fontWeight: FontWeight.bold),
                         ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                run.title,
-                                style: TextStyle(
-                                  color: textColor,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                _formatDateTime(run.startTime),
-                                style: TextStyle(color: subTextColor, fontSize: 12),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                run.usedGps
-                                    ? '${run.formattedDistance(inMiles: inMiles)} • ${run.formattedDuration()} • ${run.formattedPace(inMiles: inMiles)}'
-                                    : '${run.formattedDuration()} • Timer Mode • ${run.healthData?.displayCalories ?? run.calories} kcal',
-                                style: TextStyle(
-                                  color: routeColor,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              if (run.healthData != null && run.healthData!.avgHeartRate != null) ...[
-                                const SizedBox(height: 5),
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 4,
-                                  children: [
-                                    _buildHealthMetricPill(
-                                      icon: Icons.favorite_rounded,
-                                      label: '${run.healthData!.avgHeartRate} bpm',
-                                      tint: const Color(0xFFEF4444),
-                                      textColor: textColor,
-                                    ),
-                                    if (run.healthData!.sourceName != null &&
-                                        run.healthData!.sourceName!.isNotEmpty)
-                                      _buildHealthMetricPill(
-                                        icon: Icons.watch_rounded,
-                                        label: run.healthData!.sourceName!,
-                                        tint: subTextColor,
-                                        textColor: subTextColor,
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        Builder(
-                          builder: (delRunCtx) {
-                            return BouncingWidget(
-                              onTap: () => _confirmDeleteRun(
-                                context,
-                                run,
-                                dialogBg,
-                                textColor,
-                                anchorContext: delRunCtx,
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(8),
-                                child: Icon(Icons.delete_outline, color: subTextColor, size: 20),
-                              ),
-                            );
-                          },
+                        const SizedBox(height: 6),
+                        Text(
+                          'Head to the Running tab and tap RUN to track distance, pace, route, and time.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: subTextColor, fontSize: 14),
                         ),
                       ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (runs.isNotEmpty)
+          SliverPadding(
+            padding: EdgeInsets.only(left: 20, right: 20, bottom: bottomPad),
+            sliver: SliverList.builder(
+              itemCount: runs.length,
+              itemBuilder: (context, idx) {
+                final run = runs[idx];
+                return RepaintBoundary(
+                  child: AnimatedEntrance(
+                    key: ValueKey('run_hist_${run.id}'),
+                    index: idx,
+                    animate: idx < 6,
+                    child: Builder(
+                      builder: (runCardCtx) {
+                        return BouncingWidget(
+                          pressedScale: 0.96,
+                          onTap: () => _showRunDetailDialog(
+                            context: context,
+                            run: run,
+                            inMiles: inMiles,
+                            textColor: textColor,
+                            subTextColor: subTextColor,
+                            dialogBg: dialogBg,
+                            routeColor: routeColor,
+                            isDark: isDark,
+                            anchorContext: runCardCtx,
+                          ),
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: cardColor,
+                              borderRadius: BorderRadius.circular(18),
+                              boxShadow: !isDark && !useMaterialYou
+                                  ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]
+                                  : [],
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 52,
+                                  height: 52,
+                                  decoration: BoxDecoration(
+                                    color: isDark ? Colors.black : const Color(0xFFF2F2F7),
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: run.routePoints.length >= 2
+                                      ? ClipRRect(
+                                          borderRadius: BorderRadius.circular(14),
+                                          child: RoutePreviewCanvas(
+                                            points: run.routePoints,
+                                            routeColor: routeColor,
+                                            gridColor: Colors.transparent,
+                                            showGrid: false,
+                                            strokeWidth: 2.2,
+                                            padding: const EdgeInsets.all(8),
+                                          ),
+                                        )
+                                      : RunningShoeIcon(color: routeColor, size: 24),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        run.title,
+                                        style: TextStyle(
+                                          color: textColor,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        _formatDateTime(run.startTime),
+                                        style: TextStyle(color: subTextColor, fontSize: 12),
+                                      ),
+                                      const SizedBox(height: 5),
+                                      Text(
+                                        run.usedGps
+                                            ? '${run.formattedDistance(inMiles: inMiles)} • ${run.formattedDuration()} • ${run.formattedPace(inMiles: inMiles)}'
+                                            : '${run.formattedDuration()} • Timer Mode • ${run.healthData?.displayCalories ?? run.calories} kcal',
+                                        style: TextStyle(
+                                          color: routeColor,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      if (run.healthData != null && run.healthData!.avgHeartRate != null) ...[
+                                        const SizedBox(height: 5),
+                                        Wrap(
+                                          spacing: 6,
+                                          runSpacing: 4,
+                                          children: [
+                                            _buildHealthMetricPill(
+                                              icon: Icons.favorite_rounded,
+                                              label: '${run.healthData!.avgHeartRate} bpm',
+                                              tint: const Color(0xFFEF4444),
+                                              textColor: textColor,
+                                            ),
+                                            if (run.healthData!.sourceName != null &&
+                                                run.healthData!.sourceName!.isNotEmpty)
+                                              _buildHealthMetricPill(
+                                                icon: Icons.watch_rounded,
+                                                label: run.healthData!.sourceName!,
+                                                tint: subTextColor,
+                                                textColor: subTextColor,
+                                              ),
+                                          ],
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                Builder(
+                                  builder: (delRunCtx) {
+                                    return BouncingWidget(
+                                      onTap: () => _confirmDeleteRun(
+                                        context,
+                                        run,
+                                        dialogBg,
+                                        textColor,
+                                        anchorContext: delRunCtx,
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(8),
+                                        child: Icon(Icons.delete_outline, color: subTextColor, size: 20),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 );
               },
             ),
-            );
-          }),
+          )
+        else
+          SliverToBoxAdapter(child: SizedBox(height: bottomPad)),
       ],
     );
   }
@@ -1795,6 +1849,7 @@ class _ProgressPageState extends State<ProgressPage> {
                         child: canUseLiveMap
                             ? (() {
                                 final providerId = widget.appState.runMapProvider;
+                                final providerOpt = MapTileConfig.getOption(providerId);
                                 final mapColorId = widget.appState.runMapColorId;
                                 final customMapColor = widget.appState.runMapCustomColorValue;
                                 final tileUrl = MapTileConfig.buildTileUrl(
@@ -1804,13 +1859,22 @@ class _ProgressPageState extends State<ProgressPage> {
                                   mapColorId: mapColorId,
                                 );
                                 final subdomains = MapTileConfig.getSubdomains(providerId);
+                                final providerCacheKey = '${providerId}_$isDark';
+                                if (_dialogTileProviderKey != providerCacheKey ||
+                                    _dialogTileProvider == null) {
+                                  _dialogTileProviderKey = providerCacheKey;
+                                  _dialogTileProvider = NetworkTileProvider(
+                                    headers: MapTileConfig.buildHeaders(),
+                                  );
+                                }
                                 Widget layer = TileLayer(
                                   urlTemplate: tileUrl,
                                   subdomains: subdomains,
-                                  tileProvider: NetworkTileProvider(
-                                    headers: MapTileConfig.buildHeaders(),
-                                  ),
+                                  tileProvider: _dialogTileProvider!,
                                   userAgentPackageName: 'com.chathushka.workouts',
+                                  minZoom: providerOpt.minZoom,
+                                  maxZoom: providerOpt.maxZoom,
+                                  maxNativeZoom: providerOpt.maxNativeZoom,
                                   evictErrorTileStrategy: EvictErrorTileStrategy.dispose,
                                 );
                                 final ColorFilter? colorFilter = MapTileConfig.resolveColorFilter(
@@ -1825,21 +1889,51 @@ class _ProgressPageState extends State<ProgressPage> {
                                     child: layer,
                                   );
                                 }
-                                return FlutterMap(
-                                  options: MapOptions(
-                                    initialCameraFit: CameraFit.bounds(
-                                      bounds: LatLngBounds.fromPoints(mapPoints),
-                                      padding: const EdgeInsets.all(24),
+                                return RepaintBoundary(
+                                  child: FlutterMap(
+                                    options: MapOptions(
+                                      minZoom: providerOpt.minZoom,
+                                      maxZoom: providerOpt.maxZoom,
+                                      interactionOptions: const InteractionOptions(
+                                        flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+                                      ),
+                                      initialCameraFit: CameraFit.bounds(
+                                        bounds: LatLngBounds.fromPoints(mapPoints),
+                                        padding: const EdgeInsets.all(24),
+                                        maxZoom: providerOpt.maxZoom,
+                                      ),
                                     ),
+                                    children: [
+                                      layer,
+                                      PolylineLayer(
+                                        polylines: [
+                                          Polyline(points: mapPoints, strokeWidth: 4.5, color: routeColor),
+                                        ],
+                                      ),
+                                      Align(
+                                        alignment: Alignment.bottomLeft,
+                                        child: IgnorePointer(
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(6),
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: (isDark ? Colors.black : Colors.white).withValues(alpha: 0.65),
+                                                borderRadius: BorderRadius.circular(6),
+                                              ),
+                                              child: Text(
+                                                providerOpt.attribution,
+                                                style: TextStyle(
+                                                  color: isDark ? Colors.white70 : Colors.black87,
+                                                  fontSize: 8.5,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  children: [
-                                    layer,
-                                    PolylineLayer(
-                                      polylines: [
-                                        Polyline(points: mapPoints, strokeWidth: 4.5, color: routeColor),
-                                      ],
-                                    ),
-                                  ],
                                 );
                               })()
                             : RoutePreviewCanvas(
@@ -2770,7 +2864,6 @@ class _ChartPageState extends State<ChartPage> {
         final Color textColor = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.onSurface;
         final Color subTextColor = isPremiumBlack ? (isDark ? Colors.grey : Colors.grey.shade600) : scheme.onSurfaceVariant;
         final Color cardColor = isPremiumBlack ? (isDark ? const Color(0xFF1C1C1E) : Colors.white) : scheme.surfaceContainer;
-        final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.6)) : scheme.surface.withValues(alpha: 0.6);
         
         final Color chartLineColor = !isPremiumBlack ? scheme.primary : textColor;
         final Color tooltipBgColor = useMaterialYou ? scheme.inverseSurface : (isDark ? Colors.white : Colors.black);
@@ -2977,46 +3070,43 @@ class _ChartPageState extends State<ChartPage> {
                 top: 0,
                 left: 0,
                 right: 0,
-                child: ClipRect(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 15.0, sigmaY: 15.0),
-                    child: Container(
-                      color: frostedBg, 
-                      padding: EdgeInsets.only(
-                        top: MediaQuery.of(context).padding.top + 10,
-                        left: 20, 
-                        right: 20,
-                        bottom: 15,
-                      ),
-                      child: Row(
-                        children: [
-                          BouncingWidget(
-                            onTap: () => Navigator.pop(context),
-                            child: CircleAvatar(
-                              radius: 20, 
-                              backgroundColor: useMaterialYou ? scheme.surfaceContainerHigh : (isDark ? const Color(0xFF1C1C1E) : Colors.white), 
-                              child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18)
-                            ),
+                child: RepaintBoundary(
+                  child: Container(
+                    color: bgColor.withValues(alpha: 0.94),
+                    padding: EdgeInsets.only(
+                      top: MediaQuery.of(context).padding.top + 10,
+                      left: 20,
+                      right: 20,
+                      bottom: 15,
+                    ),
+                    child: Row(
+                      children: [
+                        BouncingWidget(
+                          onTap: () => Navigator.pop(context),
+                          child: CircleAvatar(
+                            radius: 20,
+                            backgroundColor: useMaterialYou ? scheme.surfaceContainerHigh : (isDark ? const Color(0xFF1C1C1E) : Colors.white),
+                            child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18),
                           ),
-                          const SizedBox(width: 15),
-                          Expanded(
-                            child: Text(
-                              'Progress', 
-                              style: TextStyle(color: textColor, fontSize: 26, fontWeight: FontWeight.bold),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                        ),
+                        const SizedBox(width: 15),
+                        Expanded(
+                          child: Text(
+                            'Progress',
+                            style: TextStyle(color: textColor, fontSize: 26, fontWeight: FontWeight.bold),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          BouncingWidget(
-                            onTap: _captureAndShare,
-                            child: CircleAvatar(
-                              radius: 20, 
-                              backgroundColor: (!useMaterialYou && widget.appState.themePresetId == 'default_black') ? (isDark ? const Color(0xFF1C1C1E) : Colors.grey.shade200) : scheme.primaryContainer, 
-                              child: Icon(Icons.ios_share_rounded, color: (!useMaterialYou && widget.appState.themePresetId == 'default_black') ? textColor : scheme.onPrimaryContainer, size: 18)
-                            ),
+                        ),
+                        BouncingWidget(
+                          onTap: _captureAndShare,
+                          child: CircleAvatar(
+                            radius: 20,
+                            backgroundColor: (!useMaterialYou && widget.appState.themePresetId == 'default_black') ? (isDark ? const Color(0xFF1C1C1E) : Colors.grey.shade200) : scheme.primaryContainer,
+                            child: Icon(Icons.ios_share_rounded, color: (!useMaterialYou && widget.appState.themePresetId == 'default_black') ? textColor : scheme.onPrimaryContainer, size: 18),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

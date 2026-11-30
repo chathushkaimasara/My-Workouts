@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../state/workout_state.dart';
@@ -846,11 +845,6 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
     final Color cardColor = isPremiumBlack
         ? (isDark ? const Color(0xFF141414) : Colors.white)
         : scheme.surfaceContainer;
-    final Color frostedBg = isPremiumBlack
-        ? (isDark
-            ? Colors.black.withValues(alpha: 0.4)
-            : Colors.white.withValues(alpha: 0.6))
-        : scheme.surface.withValues(alpha: 0.6);
     final Color dialogBg = isPremiumBlack
         ? (isDark ? const Color(0xFF121212) : Colors.white)
         : scheme.surfaceContainerHigh;
@@ -1384,17 +1378,14 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
             left: 0,
             right: 0,
             child: RepaintBoundary(
-              child: ClipRect(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 15.0, sigmaY: 15.0),
-                  child: Container(
-                    color: frostedBg,
-                    padding: EdgeInsets.only(
-                      top: MediaQuery.of(context).padding.top + 25,
-                      left: 20,
-                      right: 20,
-                      bottom: 18,
-                    ),
+              child: Container(
+                color: bgColor.withValues(alpha: 0.94),
+                padding: EdgeInsets.only(
+                  top: MediaQuery.of(context).padding.top + 25,
+                  left: 20,
+                  right: 20,
+                  bottom: 18,
+                ),
                     child: SizedBox(
                       height: 44,
                       child: Row(
@@ -1445,8 +1436,6 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                         ],
                       ),
                     ),
-                  ),
-                ),
               ),
             ),
           ),

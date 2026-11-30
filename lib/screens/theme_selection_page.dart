@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -83,7 +82,6 @@ class ThemeSelectionPage extends StatelessWidget {
         final Color subTextColor = isPremiumBlack ? (isDark ? Colors.grey : Colors.grey.shade600) : scheme.onSurfaceVariant;
         final Color cardColor = isPremiumBlack ? (isDark ? const Color(0xFF141414) : Colors.white) : scheme.surfaceContainer;
         final Color dialogBg = isPremiumBlack ? (isDark ? const Color(0xFF121212) : Colors.white) : scheme.surfaceContainerHigh;
-        final Color frostedBg = isPremiumBlack ? (isDark ? Colors.black.withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.6)) : scheme.surface.withValues(alpha: isDark ? 0.8 : 0.7);
         final Color dividerColor = isPremiumBlack ? (isDark ? Colors.white24 : Colors.black12) : scheme.outlineVariant.withValues(alpha: 0.5);
 
         final double topPadding = MediaQuery.of(context).padding.top + 80.0;
@@ -199,30 +197,28 @@ class ThemeSelectionPage extends StatelessWidget {
                 top: 0,
                 left: 0,
                 right: 0,
-                child: ClipRect(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 15.0, sigmaY: 15.0),
-                    child: Container(
-                      color: frostedBg, 
-                      padding: EdgeInsets.only(
-                        top: MediaQuery.of(context).padding.top + 10,
-                        left: 20, 
-                        bottom: 15,
-                      ),
-                      child: Row(
-                        children: [
-                          BouncingWidget(
-                            onTap: () => Navigator.pop(context),
-                            child: CircleAvatar(
-                              radius: 20, 
-                              backgroundColor: cardColor, 
-                              child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18)
-                            ),
+                child: RepaintBoundary(
+                  child: Container(
+                    color: bgColor.withValues(alpha: 0.94),
+                    padding: EdgeInsets.only(
+                      top: MediaQuery.of(context).padding.top + 10,
+                      left: 20,
+                      right: 20,
+                      bottom: 15,
+                    ),
+                    child: Row(
+                      children: [
+                        BouncingWidget(
+                          onTap: () => Navigator.pop(context),
+                          child: CircleAvatar(
+                            radius: 20,
+                            backgroundColor: cardColor,
+                            child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18),
                           ),
-                          const SizedBox(width: 15),
-                          Text('Theme Presets', style: TextStyle(color: textColor, fontSize: 32, fontWeight: FontWeight.bold)),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 15),
+                        Text('Theme Presets', style: TextStyle(color: textColor, fontSize: 32, fontWeight: FontWeight.bold)),
+                      ],
                     ),
                   ),
                 ),

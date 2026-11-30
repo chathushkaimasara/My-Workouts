@@ -5,12 +5,20 @@ class MapProviderOption {
   final String name;
   final String subtitle;
   final bool requiresApiKey;
+  final double minZoom;
+  final double maxZoom;
+  final int maxNativeZoom;
+  final String attribution;
 
   const MapProviderOption({
     required this.id,
     required this.name,
     required this.subtitle,
     required this.requiresApiKey,
+    this.minZoom = 3.0,
+    this.maxZoom = 19.0,
+    this.maxNativeZoom = 19,
+    this.attribution = '© OpenStreetMap contributors',
   });
 }
 
@@ -33,30 +41,48 @@ class MapColorOption {
 }
 
 class MapTileConfig {
+  static const double defaultMinZoom = 3.0;
+
   static const List<MapProviderOption> providers = [
     MapProviderOption(
       id: 'osm_standard',
       name: 'OpenStreetMap',
       subtitle: 'Free • No API key required',
       requiresApiKey: false,
+      minZoom: 3.0,
+      maxZoom: 19.0,
+      maxNativeZoom: 19,
+      attribution: '© OpenStreetMap contributors',
     ),
     MapProviderOption(
       id: 'osm_hot',
       name: 'OSM Humanitarian',
       subtitle: 'Free • Clean street style, no key',
       requiresApiKey: false,
+      minZoom: 3.0,
+      maxZoom: 19.0,
+      maxNativeZoom: 19,
+      attribution: '© OpenStreetMap contributors · HOT',
     ),
     MapProviderOption(
       id: 'opentopomap',
       name: 'OpenTopoMap',
-      subtitle: 'Free • Terrain & trails, no key',
+      subtitle: 'Free • Terrain & trails (max zoom 17)',
       requiresApiKey: false,
+      minZoom: 3.0,
+      maxZoom: 17.0,
+      maxNativeZoom: 17,
+      attribution: '© OpenTopoMap (CC-BY-SA) · © OpenStreetMap',
     ),
     MapProviderOption(
       id: 'carto',
       name: 'Carto Basemaps',
       subtitle: 'Requires your Carto API key',
       requiresApiKey: true,
+      minZoom: 3.0,
+      maxZoom: 19.0,
+      maxNativeZoom: 19,
+      attribution: '© CARTO · © OpenStreetMap contributors',
     ),
   ];
 
@@ -118,6 +144,11 @@ class MapTileConfig {
       (p) => p.id == id,
       orElse: () => providers.first,
     );
+  }
+
+  static double clampZoom(String providerId, double zoom) {
+    final option = getOption(providerId);
+    return zoom.clamp(option.minZoom, option.maxZoom).toDouble();
   }
 
   static MapColorOption getColorOption(String id) {

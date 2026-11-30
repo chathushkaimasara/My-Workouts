@@ -23,16 +23,18 @@ class RoutePreviewCanvas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _RoutePreviewPainter(
-        points: points,
-        routeColor: routeColor,
-        gridColor: gridColor,
-        showGrid: showGrid,
-        strokeWidth: strokeWidth,
-        padding: padding,
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: _RoutePreviewPainter(
+          points: points,
+          routeColor: routeColor,
+          gridColor: gridColor,
+          showGrid: showGrid,
+          strokeWidth: strokeWidth,
+          padding: padding,
+        ),
+        size: Size.infinite,
       ),
-      size: Size.infinite,
     );
   }
 }
@@ -133,9 +135,21 @@ class _RoutePreviewPainter extends CustomPainter {
     final Path path = Path();
     final Offset first = project(points.first);
     path.moveTo(first.dx, first.dy);
-    for (int i = 1; i < points.length; i++) {
-      final Offset pt = project(points[i]);
-      path.lineTo(pt.dx, pt.dy);
+    const int maxDrawnPoints = 140;
+    if (points.length <= maxDrawnPoints) {
+      for (int i = 1; i < points.length; i++) {
+        final Offset pt = project(points[i]);
+        path.lineTo(pt.dx, pt.dy);
+      }
+    } else {
+      final double step = (points.length - 1) / (maxDrawnPoints - 1);
+      for (int i = 1; i < maxDrawnPoints - 1; i++) {
+        final int idx = (i * step).round().clamp(1, points.length - 2);
+        final Offset pt = project(points[idx]);
+        path.lineTo(pt.dx, pt.dy);
+      }
+      final Offset endPt = project(points.last);
+      path.lineTo(endPt.dx, endPt.dy);
     }
 
     // Outer glow
@@ -185,9 +199,19 @@ class _RoutePreviewPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _RoutePreviewPainter oldDelegate) {
+    if (identical(oldDelegate.points, points) &&
+        oldDelegate.routeColor == routeColor &&
+        oldDelegate.gridColor == gridColor &&
+        oldDelegate.showGrid == showGrid &&
+        oldDelegate.strokeWidth == strokeWidth &&
+        oldDelegate.padding == padding) {
+      return false;
+    }
     return oldDelegate.points.length != points.length ||
         oldDelegate.routeColor != routeColor ||
         oldDelegate.gridColor != gridColor ||
-        oldDelegate.showGrid != showGrid;
+        oldDelegate.showGrid != showGrid ||
+        oldDelegate.strokeWidth != strokeWidth ||
+        oldDelegate.padding != padding;
   }
 }

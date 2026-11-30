@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../state/workout_state.dart';
@@ -275,8 +274,8 @@ class _MainShellPageState extends State<MainShellPage>
                     : scheme.onSurface.withValues(alpha: 0.68);
 
                 final Color barBg = isDark
-                    ? const Color(0xFF1C1C1E).withValues(alpha: 0.80)
-                    : Colors.white.withValues(alpha: 0.88);
+                    ? const Color(0xEC1C1C1E)
+                    : const Color(0xF5FFFFFF);
                 final Color barBorder = isDark
                     ? Colors.white.withValues(alpha: 0.14)
                     : Colors.black.withValues(alpha: 0.08);
@@ -287,84 +286,80 @@ class _MainShellPageState extends State<MainShellPage>
                     ? (isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.05))
                     : accentColor.withValues(alpha: 0.30);
 
-                return ClipRRect(
-                  borderRadius: BorderRadius.circular(34),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                    child: Container(
-                      height: 60,
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        color: barBg,
-                        borderRadius: BorderRadius.circular(34),
-                        border: Border.all(color: barBorder, width: 0.8),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.14),
-                            blurRadius: 24,
-                            offset: const Offset(0, 8),
+                return RepaintBoundary(
+                  child: Container(
+                    height: 60,
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: barBg,
+                      borderRadius: BorderRadius.circular(34),
+                      border: Border.all(color: barBorder, width: 0.8),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.14),
+                          blurRadius: 18,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: Stack(
+                      children: [
+                        LiquidPillIndicator(
+                          itemCount: 4,
+                          selectedIndex: _currentIndex,
+                          borderRadius: BorderRadius.circular(28),
+                          color: activePillBg,
+                          border: Border.all(
+                            color: activePillBorder,
+                            width: 0.7,
                           ),
-                        ],
-                      ),
-                      child: Stack(
-                        children: [
-                          LiquidPillIndicator(
-                            itemCount: 4,
-                            selectedIndex: _currentIndex,
-                            borderRadius: BorderRadius.circular(28),
-                            color: activePillBg,
-                            border: Border.all(
-                              color: activePillBorder,
-                              width: 0.7,
+                        ),
+                        Row(
+                          children: [
+                            _NavBarIconItem(
+                              isSelected: _currentIndex == 0,
+                              onTap: () => _selectTab(0),
+                              builder: (color, size) => Icon(
+                                Icons.fitness_center_rounded,
+                                color: color,
+                                size: size,
+                              ),
+                              accentColor: accentColor,
+                              inactiveColor: inactiveColor,
                             ),
-                          ),
-                          Row(
-                            children: [
-                              _NavBarIconItem(
-                                isSelected: _currentIndex == 0,
-                                onTap: () => _selectTab(0),
-                                builder: (color, size) => Icon(
-                                  Icons.fitness_center_rounded,
-                                  color: color,
-                                  size: size,
-                                ),
-                                accentColor: accentColor,
-                                inactiveColor: inactiveColor,
+                            _NavBarIconItem(
+                              isSelected: _currentIndex == 1,
+                              onTap: () => _selectTab(1),
+                              builder: (color, size) => RunningShoeIcon(
+                                color: color,
+                                size: size,
                               ),
-                              _NavBarIconItem(
-                                isSelected: _currentIndex == 1,
-                                onTap: () => _selectTab(1),
-                                builder: (color, size) => RunningShoeIcon(
-                                  color: color,
-                                  size: size,
-                                ),
-                                accentColor: accentColor,
-                                inactiveColor: inactiveColor,
+                              accentColor: accentColor,
+                              inactiveColor: inactiveColor,
+                            ),
+                            _NavBarIconItem(
+                              isSelected: _currentIndex == 2,
+                              onTap: () => _selectTab(2),
+                              builder: (color, size) => _MuscularManIcon(
+                                color: color,
+                                size: size,
                               ),
-                              _NavBarIconItem(
-                                isSelected: _currentIndex == 2,
-                                onTap: () => _selectTab(2),
-                                builder: (color, size) => _MuscularManIcon(
-                                  color: color,
-                                  size: size,
-                                ),
-                                accentColor: accentColor,
-                                inactiveColor: inactiveColor,
+                              accentColor: accentColor,
+                              inactiveColor: inactiveColor,
+                            ),
+                            _NavBarIconItem(
+                              isSelected: _currentIndex == 3,
+                              onTap: () => _selectTab(3),
+                              builder: (color, size) => _StockUpIcon(
+                                color: color,
+                                size: size,
                               ),
-                              _NavBarIconItem(
-                                isSelected: _currentIndex == 3,
-                                onTap: () => _selectTab(3),
-                                builder: (color, size) => _StockUpIcon(
-                                  color: color,
-                                  size: size,
-                                ),
-                                accentColor: accentColor,
-                                inactiveColor: inactiveColor,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                              accentColor: accentColor,
+                              inactiveColor: inactiveColor,
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 );

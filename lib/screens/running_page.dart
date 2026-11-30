@@ -37,6 +37,7 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
   final MapController _mapController = MapController();
   NetworkTileProvider? _activeTileProvider;
   String? _tileProviderKey;
+  String? _lastClampedProviderId;
   StreamSubscription<RunTrackingSnapshot>? _eventSub;
 
   // Granular ValueNotifiers prevent rebuilding the whole page/map every second
@@ -152,7 +153,11 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
 
   void _safeMoveMap(LatLng target, double zoom) {
     try {
-      _mapController.move(target, zoom);
+      final double clamped = MapTileConfig.clampZoom(
+        widget.appState.runMapProvider,
+        zoom,
+      );
+      _mapController.move(target, clamped);
     } catch (_) {}
   }
 
@@ -484,6 +489,43 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
         onAccent: onAccent,
         onRequestConsentDialog: () => _showMapDataWarningDialog(
           anchorContext: _mapToggleKey.currentContext,
+        ),
+      ),
+    );
+  }
+
+  /// Renders the tile provider's legally required attribution cleanly above the bottom HUD.
+  Widget _buildMapAttributionPill({
+    required MapProviderOption providerOpt,
+    required bool isDark,
+    required double bottomSafe,
+  }) {
+    return RepaintBoundary(
+      child: Align(
+        alignment: Alignment.bottomLeft,
+        child: IgnorePointer(
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: 20,
+              bottom: bottomSafe + 248,
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: (isDark ? Colors.black : Colors.white)
+                    .withValues(alpha: 0.62),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                providerOpt.attribution,
+                style: TextStyle(
+                  color: isDark ? Colors.white70 : Colors.black87,
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -1504,6 +1546,24 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
             : (mapColorOpt.darkBg ?? const Color(0xFF0A0C10)))
         : const Color(0xFFF2F2F7);
 
+    final providerOpt = MapTileConfig.getOption(providerId);
+    if (_lastClampedProviderId != providerId) {
+      _lastClampedProviderId = providerId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        try {
+          final camera = _mapController.camera;
+          if (camera.zoom > providerOpt.maxZoom ||
+              camera.zoom < providerOpt.minZoom) {
+            _mapController.move(
+              camera.center,
+              camera.zoom.clamp(providerOpt.minZoom, providerOpt.maxZoom).toDouble(),
+            );
+          }
+        } catch (_) {}
+      });
+    }
+
     final String providerKey = '${providerId}_${isDark}_${mapColorId}_$cartoApiKey';
     if (_tileProviderKey != providerKey || _activeTileProvider == null) {
       _tileProviderKey = providerKey;
@@ -1518,7 +1578,9 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
       subdomains: subdomains,
       tileProvider: _activeTileProvider!,
       userAgentPackageName: 'com.chathushka.workouts',
-      maxZoom: 19,
+      minZoom: providerOpt.minZoom,
+      maxZoom: providerOpt.maxZoom,
+      maxNativeZoom: providerOpt.maxNativeZoom,
       keepBuffer: 1,
       panBuffer: 1,
       tileDisplay: const TileDisplay.instantaneous(),
@@ -1542,7 +1604,12 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
           options: MapOptions(
             backgroundColor: mapBg,
             initialCenter: _locationNotifier.value ?? _defaultCenter,
-            initialZoom: _locationNotifier.value != null ? 16.0 : 14.0,
+            initialZoom: MapTileConfig.clampZoom(
+              providerId,
+              _locationNotifier.value != null ? 16.0 : 14.0,
+            ),
+            minZoom: providerOpt.minZoom,
+            maxZoom: providerOpt.maxZoom,
             interactionOptions: const InteractionOptions(
               flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
             ),
@@ -1645,6 +1712,11 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                   );
                 },
               ),
+            ),
+            _buildMapAttributionPill(
+              providerOpt: providerOpt,
+              isDark: isDark,
+              bottomSafe: MediaQuery.of(context).padding.bottom,
             ),
           ],
         ),

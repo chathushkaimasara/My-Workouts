@@ -226,6 +226,9 @@ class WorkoutState extends ChangeNotifier {
   }
 
   Future<void>? _activeLoadFuture;
+  SharedPreferences? _prefs;
+  Future<void>? _activeSaveFuture;
+  bool _saveRequestedAgain = false;
 
   WorkoutState() {
     loadData();
@@ -1783,9 +1786,31 @@ class WorkoutState extends ChangeNotifier {
     _saveData();
   }
 
-  Future<void> _saveData() async {
+  Future<void> _saveData() {
     notifyListeners();
-    final prefs = await SharedPreferences.getInstance();
+    if (_activeSaveFuture != null) {
+      _saveRequestedAgain = true;
+      return _activeSaveFuture!;
+    }
+    final future = _saveDataQueue();
+    _activeSaveFuture = future;
+    future.whenComplete(() {
+      if (identical(_activeSaveFuture, future)) {
+        _activeSaveFuture = null;
+      }
+    });
+    return future;
+  }
+
+  Future<void> _saveDataQueue() async {
+    do {
+      _saveRequestedAgain = false;
+      await _persistPrefsImpl();
+    } while (_saveRequestedAgain);
+  }
+
+  Future<void> _persistPrefsImpl() async {
+    final prefs = _prefs ??= await SharedPreferences.getInstance();
     
     await prefs.setBool('is_first_launch', isFirstLaunch);
     await prefs.setBool('is_dark_mode', isDarkMode);
@@ -1912,7 +1937,7 @@ class WorkoutState extends ChangeNotifier {
   }
 
   Future<void> _loadDataImpl() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = _prefs ??= await SharedPreferences.getInstance();
     
     isFirstLaunch = prefs.getBool('is_first_launch') ?? true; 
     isDarkMode = prefs.getBool('is_dark_mode') ?? true;
