@@ -60,11 +60,39 @@ Future<T?> showAnchoredGeneralDialog<T>({
 }
 
 /// Builds a crisp native-feeling horizontal slide [Route] with edge swipe-back
-/// for full-screen navigation pushes.
+/// for full-screen navigation pushes, tuned to zero-jank GPU pacing.
 Route<T> buildSlidePageRoute<T>({
   required WidgetBuilder builder,
 }) {
-  return CupertinoPageRoute<T>(builder: builder);
+  return _FastCupertinoPageRoute<T>(builder: builder);
+}
+
+class _FastCupertinoPageRoute<T> extends CupertinoPageRoute<T> {
+  _FastCupertinoPageRoute({required super.builder});
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 280);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 240);
+
+  @override
+  Color? get barrierColor => null;
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return super.buildTransitions(
+      context,
+      animation,
+      secondaryAnimation,
+      RepaintBoundary(child: child),
+    );
+  }
 }
 
 /// Builds a [PageRouteBuilder] that pops & expands smoothly out from
@@ -73,14 +101,15 @@ Route<T> buildAnchoredPageRoute<T>({
   required WidgetBuilder builder,
   BuildContext? anchorContext,
   Alignment? alignment,
-  double beginScale = 0.05,
-  Duration transitionDuration = const Duration(milliseconds: 270),
-  Duration reverseTransitionDuration = const Duration(milliseconds: 200),
+  double beginScale = 0.12,
+  Duration transitionDuration = const Duration(milliseconds: 280),
+  Duration reverseTransitionDuration = const Duration(milliseconds: 210),
 }) {
   final Alignment resolvedAlignment =
       alignment ?? computeSourceAlignment(anchorContext);
 
   return PageRouteBuilder<T>(
+    opaque: false,
     transitionDuration: transitionDuration,
     reverseTransitionDuration: reverseTransitionDuration,
     pageBuilder: (context, animation, secondaryAnimation) => builder(context),
@@ -89,10 +118,12 @@ Route<T> buildAnchoredPageRoute<T>({
         animation: animation,
         alignment: resolvedAlignment,
         beginScale: beginScale,
-        scaleCurve: const Cubic(0.18, 1.04, 0.32, 1.0),
+        scaleCurve: const Cubic(0.16, 1.0, 0.30, 1.0),
         scaleReverseCurve: Curves.easeInCubic,
         fadeCurve: Curves.easeOut,
         fadeReverseCurve: Curves.easeInCubic,
+        useFadeOnChild: false,
+        showBackdropScrim: true,
         child: child,
       );
     },
@@ -107,6 +138,8 @@ class _AnchoredPopTransition extends StatefulWidget {
   final Curve scaleReverseCurve;
   final Curve fadeCurve;
   final Curve fadeReverseCurve;
+  final bool useFadeOnChild;
+  final bool showBackdropScrim;
   final Widget child;
 
   const _AnchoredPopTransition({
@@ -117,6 +150,8 @@ class _AnchoredPopTransition extends StatefulWidget {
     required this.scaleReverseCurve,
     required this.fadeCurve,
     required this.fadeReverseCurve,
+    this.useFadeOnChild = true,
+    this.showBackdropScrim = false,
     required this.child,
   });
 
@@ -138,14 +173,20 @@ class _AnchoredPopTransitionState extends State<_AnchoredPopTransition> {
     // Complete fade quickly so GPU saveLayer exits early while scale settles.
     _fadeCurved = CurvedAnimation(
       parent: widget.animation,
-      curve: Interval(0.0, 0.38, curve: widget.fadeCurve),
+      curve: Interval(
+        0.0,
+        widget.useFadeOnChild ? 0.38 : 0.75,
+        curve: widget.fadeCurve,
+      ),
       reverseCurve: widget.fadeReverseCurve,
     );
     _scaleAnimation = Tween<double>(
       begin: widget.beginScale,
       end: 1.0,
     ).animate(_scaleCurved);
-    widget.animation.addStatusListener(_handleStatus);
+    if (widget.useFadeOnChild) {
+      widget.animation.addStatusListener(_handleStatus);
+    }
   }
 
   void _handleStatus(AnimationStatus status) {
@@ -155,7 +196,9 @@ class _AnchoredPopTransitionState extends State<_AnchoredPopTransition> {
   }
 
   void _disposeAnimations() {
-    widget.animation.removeStatusListener(_handleStatus);
+    if (widget.useFadeOnChild) {
+      widget.animation.removeStatusListener(_handleStatus);
+    }
     _scaleCurved.dispose();
     _fadeCurved.dispose();
   }
@@ -174,8 +217,11 @@ class _AnchoredPopTransitionState extends State<_AnchoredPopTransition> {
         oldWidget.scaleReverseCurve != widget.scaleReverseCurve ||
         oldWidget.fadeCurve != widget.fadeCurve ||
         oldWidget.fadeReverseCurve != widget.fadeReverseCurve ||
-        oldWidget.beginScale != widget.beginScale) {
-      oldWidget.animation.removeStatusListener(_handleStatus);
+        oldWidget.beginScale != widget.beginScale ||
+        oldWidget.useFadeOnChild != widget.useFadeOnChild) {
+      if (oldWidget.useFadeOnChild) {
+        oldWidget.animation.removeStatusListener(_handleStatus);
+      }
       _scaleCurved.dispose();
       _fadeCurved.dispose();
       _initAnimations();
@@ -191,9 +237,36 @@ class _AnchoredPopTransitionState extends State<_AnchoredPopTransition> {
   @override
   Widget build(BuildContext context) {
     final Widget isolatedChild = RepaintBoundary(child: widget.child);
-    if (widget.animation.status == AnimationStatus.completed) {
+    if (widget.useFadeOnChild &&
+        widget.animation.status == AnimationStatus.completed) {
       return isolatedChild;
     }
+
+    if (!widget.useFadeOnChild) {
+      // Scale purely on the cached RepaintBoundary texture without wrapping the page
+      // in an offscreen FadeTransition saveLayer.
+      final Widget scaled = ScaleTransition(
+        alignment: widget.alignment,
+        scale: _scaleAnimation,
+        child: isolatedChild,
+      );
+      if (!widget.showBackdropScrim) {
+        return scaled;
+      }
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          IgnorePointer(
+            child: FadeTransition(
+              opacity: _fadeCurved,
+              child: const ColoredBox(color: Color(0x52000000)),
+            ),
+          ),
+          scaled,
+        ],
+      );
+    }
+
     return FadeTransition(
       opacity: _fadeCurved,
       child: ScaleTransition(

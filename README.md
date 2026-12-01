@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Flutter" src="https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white&style=for-the-badge"/>
   <img alt="Dart" src="https://img.shields.io/badge/Dart-0175C2?logo=dart&logoColor=white&style=for-the-badge"/>
-  <img alt="Version" src="https://img.shields.io/badge/Version-2.5.1-brightgreen.svg?style=for-the-badge"/>
+  <img alt="Version" src="https://img.shields.io/badge/Version-2.5.2-brightgreen.svg?style=for-the-badge"/>
   <br/>
   <br/>
   <a href="https://hits.sh/github.com/chathushkaimasara/My-Workouts/">
@@ -63,13 +63,13 @@
 
 ---
 
-## ✨ Key Features & v2.5.1 Highlights
+## ✨ Key Features & v2.5.2 Highlights
 
-* **Fluid Navigation & Tactile Micro-Animations:** Horizontal `PageView` tab sliding across the floating bottom dock, iOS-style slide sub-pages, top-right anchored Settings pop-out, damped spring-bounce buttons (`BouncyPlusFab`, inline `+`/trash twists, muscle map tap ripples, rest timer & calendar pops), optional GPU-light **Frosted Glass** blur with custom intensity, and a clean 5-slide onboarding flow.
+* **Fluid Navigation & Tactile Micro-Animations:** Horizontal `PageView` tab sliding across a centered floating bottom dock, snappy iOS-style slide sub-pages (`HomePage <-> WorkoutPage`), smooth top-right anchored Settings pop-out, lazy spring-bounce buttons (`BouncingWidget`, `BouncyPlusFab`), optional GPU-light **Frosted Glass** blur with adjustable intensity, and a clean 5-slide onboarding flow.
 
 * **Smart Workout Routine & Active Sessions:** Build custom workout days (Push, Pull, Legs, etc.) with reorderable cards, background photos, weekly schedule assignment, RPE & rep tracking, warmups/dividers, and live timed workout sessions.
-* **Active Rest Pill & Android Live Notification:** Checking off an exercise launches the floating Active Rest timer and mirrors the countdown to Android's ongoing Live Notification (with countdown chronometer, progress bar, `+15s`, and `Skip` controls synced bi-directionally).
-* **Running Tracker & Multi-Provider Maps:** Track outdoor GPS runs or indoor stopwatch runs with target distance goals, pace & calorie calculation via your Calorie Profile, and switch between OpenStreetMap Standard, OSM Humanitarian, OpenTopoMap, and CARTO with custom tints and safe provider zoom bounds.
+* **Active Rest Pill & Synchronized Android Live Notification:** Checking off an exercise launches the floating Active Rest timer and mirrors the countdown to Android's ongoing Live Notification (countdown chronometer, progress bar, `+15s`, and `Skip` controls synced cleanly so Stop, Skip, Uncheck, or Reset dismisses both the notification and foreground service immediately).
+* **Running Tracker & Animated Multi-Provider Maps:** Track outdoor GPS runs or indoor stopwatch runs with target distance goals, pace & calorie calculation via your Calorie Profile, smooth animated camera panning/recentering to your current location, and switchable map styles across OpenStreetMap Standard, OSM Humanitarian, OpenTopoMap, and CARTO.
 * **Interactive Body Atlas & Measurements:** Switch between Front/Back and Male/Female anatomical muscle diagrams, log per-muscle or custom measurements, convert units seamlessly (`cm`, `in`, `mm`), and view historical trend charts.
 * **Google Health Connect Integration:** Two-way workout & run syncing plus wearable insights (Heart Rate curves, active calories, active minutes, and daily steps) surfaced cleanly across the Google Health Overview Panel and Progress history.
 * **Material You, Presets & Switchable App Icons:** Normalized Material 3 tonal surface contrast for Dark & Light Material You wallpaper themes, curated presets, custom HSV accent colors, customizable Live Indicator color, and in-app **App Icon** switching (**Dark**, **Light**, and **Legacy**).

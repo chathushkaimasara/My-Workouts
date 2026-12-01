@@ -35,8 +35,12 @@ class RunningPage extends StatefulWidget {
   State<RunningPage> createState() => _RunningPageState();
 }
 
-class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
+class _RunningPageState extends State<RunningPage>
+    with WidgetsBindingObserver, TickerProviderStateMixin {
   final MapController _mapController = MapController();
+  AnimationController? _mapMoveController;
+  CurvedAnimation? _mapMoveCurve;
+  VoidCallback? _mapMoveListener;
   NetworkTileProvider? _activeTileProvider;
   String? _tileProviderKey;
   String? _lastClampedProviderId;
@@ -78,6 +82,8 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
     _accuracyNotifier.dispose();
     _followUserNotifier.dispose();
     _fallbackActiveNotifier.dispose();
+    _stopMapAnimation();
+    _mapMoveController?.dispose();
     _mapController.dispose();
     super.dispose();
   }
@@ -154,14 +160,115 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
     }
   }
 
-  void _safeMoveMap(LatLng target, double zoom) {
+  void _stopMapAnimation() {
+    if (_mapMoveListener != null && _mapMoveController != null) {
+      _mapMoveController!.removeListener(_mapMoveListener!);
+      _mapMoveListener = null;
+    }
+    _mapMoveController?.stop();
+    _mapMoveCurve?.dispose();
+    _mapMoveCurve = null;
+  }
+
+  void _safeMoveMap(
+    LatLng target,
+    double zoom, {
+    bool animate = true,
+    Duration duration = const Duration(milliseconds: 520),
+  }) {
+    if (!mounted) return;
+    final double clampedZoom = MapTileConfig.clampZoom(
+      widget.appState.runMapProvider,
+      zoom,
+    );
+    if (!animate) {
+      _stopMapAnimation();
+      try {
+        _mapController.move(target, clampedZoom);
+      } catch (_) {}
+      return;
+    }
+
+    late final LatLng startCenter;
+    late final double startZoom;
     try {
-      final double clamped = MapTileConfig.clampZoom(
-        widget.appState.runMapProvider,
-        zoom,
+      final camera = _mapController.camera;
+      startCenter = camera.center;
+      startZoom = camera.zoom;
+    } catch (_) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !widget.appState.runMapEnabled) return;
+        _safeMoveMap(target, clampedZoom, animate: true, duration: duration);
+      });
+      return;
+    }
+
+    final double distanceMeters = const Distance().as(
+      LengthUnit.Meter,
+      startCenter,
+      target,
+    );
+    if (distanceMeters < 0.5 && (startZoom - clampedZoom).abs() < 0.02) {
+      return;
+    }
+
+    // For very large jumps (e.g. from default city fallback to user's region),
+    // start near the target slightly zoomed out so the camera still eases smoothly in
+    // rather than streaking blank tiles across continents.
+    final providerOpt = MapTileConfig.getOption(widget.appState.runMapProvider);
+    LatLng animStartCenter = startCenter;
+    double animStartZoom = startZoom;
+    if (distanceMeters > 50000) {
+      animStartCenter = LatLng(
+        (target.latitude + 0.008).clamp(-85.0, 85.0).toDouble(),
+        target.longitude - 0.008,
       );
-      _mapController.move(target, clamped);
-    } catch (_) {}
+      animStartZoom = (clampedZoom - 2.0)
+          .clamp(providerOpt.minZoom, providerOpt.maxZoom)
+          .toDouble();
+      try {
+        _mapController.move(animStartCenter, animStartZoom);
+      } catch (_) {}
+    }
+
+    _stopMapAnimation();
+    final AnimationController controller = _mapMoveController ??=
+        AnimationController(vsync: this, duration: duration);
+    controller.duration = duration;
+
+    final CurvedAnimation curved = CurvedAnimation(
+      parent: controller,
+      curve: Curves.easeInOutCubic,
+    );
+    _mapMoveCurve = curved;
+
+    final Tween<double> latTween =
+        Tween<double>(begin: animStartCenter.latitude, end: target.latitude);
+    final Tween<double> lngTween =
+        Tween<double>(begin: animStartCenter.longitude, end: target.longitude);
+    final Tween<double> zoomTween =
+        Tween<double>(begin: animStartZoom, end: clampedZoom);
+
+    void tick() {
+      if (!mounted) return;
+      try {
+        _mapController.move(
+          LatLng(latTween.evaluate(curved), lngTween.evaluate(curved)),
+          zoomTween.evaluate(curved),
+        );
+      } catch (_) {}
+    }
+
+    _mapMoveListener = tick;
+    controller.addListener(tick);
+    controller.forward(from: 0.0).whenComplete(() {
+      if (_mapMoveListener == tick) {
+        controller.removeListener(tick);
+        _mapMoveListener = null;
+        _mapMoveCurve?.dispose();
+        _mapMoveCurve = null;
+      }
+    });
   }
 
   Future<void> _saveCompletedRun(RunTrackingSnapshot snapshot) async {
@@ -1189,37 +1296,54 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                   child: ValueListenableBuilder<bool>(
                     valueListenable: _followUserNotifier,
                     builder: (context, following, _) {
-                      final pos = _locationNotifier.value;
-                      if (following || pos == null) return const SizedBox.shrink();
-                      return BouncingWidget(
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          _followUserNotifier.value = true;
-                          _safeMoveMap(pos, 16.5);
-                        },
-                        child: AppFrostedSurface(
-                          enabled: frostedEnabled,
-                          intensity: blurIntensity,
-                          baseColor: topBtnBg,
-                          isDark: isDark,
-                          width: 40,
-                          height: 40,
-                          shape: BoxShape.circle,
-                          backdropKey: _hudBackdropKey,
-                          border: frostedEnabled
-                              ? Border.all(
-                                  color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
-                                  width: 0.7,
-                                )
-                              : null,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.25),
-                              blurRadius: 10,
+                      return ValueListenableBuilder<LatLng?>(
+                        valueListenable: _locationNotifier,
+                        builder: (context, pos, _) {
+                          final bool showBtn = !following && pos != null;
+                          return AnimatedScale(
+                            scale: showBtn ? 1.0 : 0.0,
+                            duration: const Duration(milliseconds: 220),
+                            curve: showBtn ? Curves.easeOutBack : Curves.easeInCubic,
+                            child: IgnorePointer(
+                              ignoring: !showBtn,
+                              child: BouncingWidget(
+                                onTap: () {
+                                  if (pos == null) return;
+                                  HapticFeedback.selectionClick();
+                                  _followUserNotifier.value = true;
+                                  _safeMoveMap(
+                                    pos,
+                                    16.5,
+                                    duration: const Duration(milliseconds: 560),
+                                  );
+                                },
+                                child: AppFrostedSurface(
+                                  enabled: frostedEnabled,
+                                  intensity: blurIntensity,
+                                  baseColor: topBtnBg,
+                                  isDark: isDark,
+                                  width: 40,
+                                  height: 40,
+                                  shape: BoxShape.circle,
+                                  backdropKey: _hudBackdropKey,
+                                  border: frostedEnabled
+                                      ? Border.all(
+                                          color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
+                                          width: 0.7,
+                                        )
+                                      : null,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.25),
+                                      blurRadius: 10,
+                                    ),
+                                  ],
+                                  child: Icon(Icons.my_location_rounded, color: runAccent, size: 19),
+                                ),
+                              ),
                             ),
-                          ],
-                          child: Icon(Icons.my_location_rounded, color: runAccent, size: 19),
-                        ),
+                          );
+                        },
                       );
                     },
                   ),
@@ -1734,8 +1858,11 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
               flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
             ),
             onPositionChanged: (camera, hasGesture) {
-              if (hasGesture && _followUserNotifier.value) {
-                _followUserNotifier.value = false;
+              if (hasGesture) {
+                _stopMapAnimation();
+                if (_followUserNotifier.value) {
+                  _followUserNotifier.value = false;
+                }
               }
             },
           ),
@@ -1818,10 +1945,17 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                                 else
                                   const SizedBox(height: 24),
                                 const SizedBox(height: 6),
-                                LivePulseDot(
-                                  color: liveColor,
-                                  size: 13,
-                                  isAnimating: true,
+                                TweenAnimationBuilder<double>(
+                                  tween: Tween<double>(begin: 0.0, end: 1.0),
+                                  duration: const Duration(milliseconds: 360),
+                                  curve: Curves.easeOutBack,
+                                  builder: (context, scale, child) =>
+                                      Transform.scale(scale: scale, child: child),
+                                  child: LivePulseDot(
+                                    color: liveColor,
+                                    size: 13,
+                                    isAnimating: true,
+                                  ),
                                 ),
                               ],
                             ),

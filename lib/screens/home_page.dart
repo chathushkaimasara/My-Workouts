@@ -12,7 +12,6 @@ import '../widgets/anchored_popup.dart';
 import '../widgets/bouncing_widget.dart';
 import '../widgets/live_pulse_dot.dart';
 import '../widgets/profile_avatar_button.dart';
-import '../widgets/animated_entrance.dart';
 import '../widgets/frosted_surface.dart';
 import 'workout_page.dart';
 
@@ -493,7 +492,8 @@ class _HomePageState extends State<HomePage> {
           body: Stack(
             children: [
               Positioned.fill(
-                child: GestureDetector(
+                child: RepaintBoundary(
+                  child: GestureDetector(
                   onTap: _closeMenu,
                   behavior: HitTestBehavior.translucent,
                   child: Listener(
@@ -575,14 +575,10 @@ class _HomePageState extends State<HomePage> {
                               child: RepaintBoundary(
                                 child: Builder(
                                   builder: (dayCardCtx) {
-                                    return AnimatedEntrance(
-                                      index: index,
-                                      slideOffset: 25.0,
-                                      delay: const Duration(milliseconds: 60),
-                                      child: _DayCard(
+                                    return _DayCard(
                                       day: day,
-                                      index: index, 
-                                      selectedIdNotifier: _selectedDayIdNotifier, 
+                                      index: index,
+                                      selectedIdNotifier: _selectedDayIdNotifier,
                                       isDark: isDark,
                                       useMaterialYou: useMaterialYou,
                                       textColor: textColor,
@@ -597,7 +593,6 @@ class _HomePageState extends State<HomePage> {
                                       },
                                       onOpenMenu: (pos) => _openMenu(day.id, pos),
                                       onCloseMenu: _closeMenu,
-                                    ),
                                     );
                                   },
                                 ),
@@ -606,6 +601,7 @@ class _HomePageState extends State<HomePage> {
                           },
                         ),
                   ),
+                ),
                 ),
               ),
 
@@ -705,68 +701,63 @@ class _HomePageState extends State<HomePage> {
                               return const SizedBox.shrink();
                             }),
                             
-                            AnimatedEntrance(
-                              index: 3,
-                              delay: const Duration(milliseconds: 50),
-                              slideOffset: 8.0,
-                              child: BouncingWidget(
-                                pressedScale: 0.94,
-                                releaseOvershoot: 1.07,
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  if (_listScrollController.hasClients && _listScrollController.offset > 4) {
-                                    _listScrollController.animateTo(
-                                      0.0,
-                                      duration: const Duration(milliseconds: 300),
-                                      curve: Curves.easeOutCubic,
-                                    );
-                                  }
-                                },
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      'My Schedule',
-                                      style: TextStyle(
-                                        color: textColor,
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.bold,
-                                        letterSpacing: -0.2,
-                                      ),
+                            BouncingWidget(
+                              pressedScale: 0.94,
+                              releaseOvershoot: 1.07,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                if (_listScrollController.hasClients && _listScrollController.offset > 4) {
+                                  _listScrollController.animateTo(
+                                    0.0,
+                                    duration: const Duration(milliseconds: 300),
+                                    curve: Curves.easeOutCubic,
+                                  );
+                                }
+                              },
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    'My Schedule',
+                                    style: TextStyle(
+                                      color: textColor,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: -0.2,
                                     ),
-                                    if (days.isNotEmpty) ...[
-                                      const SizedBox(width: 8),
-                                      AnimatedSwitcher(
-                                        duration: const Duration(milliseconds: 220),
-                                        transitionBuilder: (child, anim) =>
-                                            ScaleTransition(scale: anim, child: child),
-                                        child: Container(
-                                          key: ValueKey('sched_count_${days.length}'),
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: primaryColor.withValues(alpha: 0.14),
-                                            borderRadius: BorderRadius.circular(10),
-                                          ),
-                                          child: Text(
-                                            '${days.length}',
-                                            style: TextStyle(
-                                              color: primaryColor,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                              fontFeatures: const [FontFeature.tabularFigures()],
-                                            ),
+                                  ),
+                                  if (days.isNotEmpty) ...[
+                                    const SizedBox(width: 8),
+                                    AnimatedSwitcher(
+                                      duration: const Duration(milliseconds: 220),
+                                      transitionBuilder: (child, anim) =>
+                                          ScaleTransition(scale: anim, child: child),
+                                      child: Container(
+                                        key: ValueKey('sched_count_${days.length}'),
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: primaryColor.withValues(alpha: 0.14),
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        child: Text(
+                                          '${days.length}',
+                                          style: TextStyle(
+                                            color: primaryColor,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            fontFeatures: const [FontFeature.tabularFigures()],
                                           ),
                                         ),
                                       ),
-                                    ],
-                                    const SizedBox(width: 4),
-                                    Icon(
-                                      Icons.chevron_right_rounded,
-                                      size: 20,
-                                      color: textColor.withValues(alpha: 0.55),
                                     ),
                                   ],
-                                ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 20,
+                                    color: textColor.withValues(alpha: 0.55),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
@@ -837,147 +828,97 @@ class _HomeCalendarWidgetState extends State<_HomeCalendarWidget> {
     DateTime today = DateTime.now();
     String monthYear = "${_getMonthName(today.month)}, ${today.year}";
 
-    final double listViewWidth = MediaQuery.sizeOf(context).width - 40;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(monthYear, style: TextStyle(color: widget.textColor, fontSize: 18, fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
         RepaintBoundary(
-          child: ShaderMask(
-            shaderCallback: (Rect bounds) {
-              return const LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [Colors.transparent, Colors.black, Colors.black, Colors.transparent],
-                stops: [0.0, 0.1, 0.9, 1.0], 
-              ).createShader(bounds);
-            },
-            blendMode: BlendMode.dstIn,
-            child: SizedBox(
-              height: 75,
-              child: NotificationListener<ScrollUpdateNotification>(
-                onNotification: (notification) {
-                  if ((notification.metrics.pixels - _lastHapticOffset).abs() > 40) {
-                    HapticFeedback.selectionClick();
-                    _lastHapticOffset = notification.metrics.pixels;
-                  }
-                  return false;
-                },
-                child: ListView.builder(
-                  controller: _calendarScrollController,
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  itemCount: 30,
-                  itemBuilder: (context, index) {
-                    DateTime date = today.add(Duration(days: index - 15));
-                    bool isToday = date.day == today.day && date.month == today.month && date.year == today.year;
-                    
-                    final Color unselectedChipBg = widget.useMaterialYou
-                        ? widget.scheme.surfaceContainerHigh
-                        : (widget.isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.05));
-          
-                    return AnimatedBuilder(
-                      animation: _calendarScrollController,
-                      builder: (context, child) {
-                        double scrollOffset = (_calendarScrollController.hasClients && _calendarScrollController.positions.length == 1)
-                            ? _calendarScrollController.offset
-                            : 1004.0;
-                        
-                        double itemCenter = (index * 72.0) + 30.0; 
-                        
-                        double distanceFromLeft = itemCenter - scrollOffset;
-                        double distanceFromRight = (scrollOffset + listViewWidth) - itemCenter;
-                        double edgeDistance = distanceFromLeft < distanceFromRight ? distanceFromLeft : distanceFromRight;
-                        
-                        double scale = 1.0;
-                        if (edgeDistance < 60) {
-                          scale = (edgeDistance / 60).clamp(0.88, 1.0);
-                        }
-                        
-                        return Transform.scale(
-                          scale: scale,
-                          child: child,
-                        );
-                      },
-                      child: BouncingWidget(
-                        pressedScale: 0.85,
-                        releaseOvershoot: 1.11,
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          setState(() => _focusedDayOffset = index - 15);
-                        },
-                        child: AnimatedSlide(
-                          offset: Offset(
-                            0.0,
-                            _focusedDayOffset == index - 15 ? -0.05 : 0.0,
-                          ),
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeOutBack,
-                          child: AnimatedScale(
-                            scale: _focusedDayOffset == index - 15
-                                ? 1.07
-                                : (isToday ? 1.03 : 1.0),
-                            duration: const Duration(milliseconds: 220),
-                            curve: Curves.easeOutBack,
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 220),
-                              curve: const Cubic(0.16, 1.0, 0.3, 1.0),
-                              margin: const EdgeInsets.only(right: 12),
-                              width: 60,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(18),
-                                color: isToday
-                                    ? widget.primaryColor
-                                    : (_focusedDayOffset == index - 15
-                                        ? widget.primaryColor.withValues(alpha: 0.16)
-                                        : unselectedChipBg),
-                                border: (!isToday && _focusedDayOffset == index - 15)
-                                    ? Border.all(
-                                        color: widget.primaryColor.withValues(alpha: 0.45),
-                                        width: 1.0,
-                                      )
-                                    : null,
-                                boxShadow: !widget.isDark && !isToday
-                                    ? [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)]
-                                    : [],
-                              ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    _getDayName(date.weekday),
-                                    style: TextStyle(
-                                      color: isToday
-                                          ? widget.invertedColor
-                                          : (_focusedDayOffset == index - 15
-                                              ? widget.primaryColor
-                                              : Colors.grey),
-                                      fontSize: 13,
-                                      fontWeight: isToday || _focusedDayOffset == index - 15
-                                          ? FontWeight.bold
-                                          : FontWeight.normal,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '${date.day}',
-                                    style: TextStyle(
-                                      color: isToday ? widget.invertedColor : widget.textColor,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
+          child: SizedBox(
+            height: 75,
+            child: NotificationListener<ScrollUpdateNotification>(
+              onNotification: (notification) {
+                if ((notification.metrics.pixels - _lastHapticOffset).abs() > 40) {
+                  HapticFeedback.selectionClick();
+                  _lastHapticOffset = notification.metrics.pixels;
+                }
+                return false;
+              },
+              child: ListView.builder(
+                controller: _calendarScrollController,
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                physics: const BouncingScrollPhysics(),
+                itemCount: 30,
+                itemBuilder: (context, index) {
+                  DateTime date = today.add(Duration(days: index - 15));
+                  bool isToday = date.day == today.day && date.month == today.month && date.year == today.year;
+                  bool isFocused = _focusedDayOffset == index - 15;
+
+                  final Color unselectedChipBg = widget.useMaterialYou
+                      ? widget.scheme.surfaceContainerHigh
+                      : (widget.isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.05));
+
+                  return BouncingWidget(
+                    pressedScale: 0.85,
+                    releaseOvershoot: 1.11,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _focusedDayOffset = index - 15);
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
+                      margin: const EdgeInsets.only(right: 12),
+                      width: 60,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        color: isToday
+                            ? widget.primaryColor
+                            : (isFocused
+                                ? widget.primaryColor.withValues(alpha: 0.16)
+                                : unselectedChipBg),
+                        border: (!isToday && isFocused)
+                            ? Border.all(
+                                color: widget.primaryColor.withValues(alpha: 0.45),
+                                width: 1.0,
+                              )
+                            : null,
+                        boxShadow: !widget.isDark && !isToday
+                            ? [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)]
+                            : [],
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            _getDayName(date.weekday),
+                            style: TextStyle(
+                              color: isToday
+                                  ? widget.invertedColor
+                                  : (isFocused
+                                      ? widget.primaryColor
+                                      : Colors.grey),
+                              fontSize: 13,
+                              fontWeight: isToday || isFocused
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
                             ),
                           ),
-                        ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${date.day}',
+                            style: TextStyle(
+                              color: isToday ? widget.invertedColor : widget.textColor,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  );
+                },
               ),
             ),
           ),
@@ -1294,9 +1235,8 @@ class _DayCard extends StatefulWidget {
   State<_DayCard> createState() => _DayCardState();
 }
 
-class _DayCardState extends State<_DayCard> with SingleTickerProviderStateMixin {
+class _DayCardState extends State<_DayCard> {
   bool _isPressed = false;
-  late AnimationController _pulseController;
   Timer? _menuTimer;
   Offset _tapPosition = Offset.zero;
   DateTime _downTime = DateTime.now();
@@ -1304,27 +1244,19 @@ class _DayCardState extends State<_DayCard> with SingleTickerProviderStateMixin 
   @override
   void initState() {
     super.initState();
-    _pulseController = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
-    widget.selectedIdNotifier.addListener(_onSelectionChanged); 
+    widget.selectedIdNotifier.addListener(_onSelectionChanged);
   }
 
   @override
   void dispose() {
     widget.selectedIdNotifier.removeListener(_onSelectionChanged);
     _menuTimer?.cancel();
-    _pulseController.dispose();
     super.dispose();
   }
 
   void _onSelectionChanged() {
     if (!mounted) return;
-    bool isSelected = widget.selectedIdNotifier.value == widget.day.id;
-    if (isSelected) {
-      _pulseController.repeat(reverse: true);
-    } else {
-      _pulseController.animateTo(0.0, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
-    }
-    setState(() {}); 
+    setState(() {});
   }
 
   void _handlePointerDown(PointerDownEvent event) {
@@ -1383,118 +1315,98 @@ class _DayCardState extends State<_DayCard> with SingleTickerProviderStateMixin 
         onPointerUp: _handlePointerUp,
         onPointerCancel: _handlePointerCancel,
         behavior: HitTestBehavior.opaque,
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 1.0, end: 1.02).animate(_pulseController),
-          child: AnimatedScale(
-            scale: baseScale,
-            duration: Duration(milliseconds: _isPressed ? 75 : 260),
-            curve: _isPressed ? Curves.easeOutCubic : Curves.easeOutBack,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              height: 180,
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(24),
-                border: _isPressed || isSelected
-                    ? Border.all(
-                        color: (hasImage ? Colors.white : widget.textColor).withValues(alpha: 0.22),
-                        width: 1.2,
-                      )
-                    : null,
-                boxShadow: !widget.isDark && !widget.useMaterialYou
-                    ? [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: _isPressed ? 0.02 : 0.05),
-                          blurRadius: _isPressed ? 6 : 15,
-                        ),
-                      ]
-                    : [],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(24),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (hasImage)
-                      Image.file(
-                        File(widget.day.imagePath!),
-                        fit: BoxFit.cover,
-                        cacheWidth: 720,
-                        filterQuality: FilterQuality.medium,
-                        gaplessPlayback: true,
-                        colorBlendMode: BlendMode.darken,
-                        color: Colors.black.withValues(alpha: 0.4),
+        child: AnimatedScale(
+          scale: baseScale,
+          duration: Duration(milliseconds: _isPressed ? 75 : 220),
+          curve: _isPressed ? Curves.easeOutCubic : Curves.easeOutBack,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            height: 180,
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(24),
+              border: _isPressed || isSelected
+                  ? Border.all(
+                      color: (hasImage ? Colors.white : widget.textColor).withValues(alpha: 0.22),
+                      width: 1.2,
+                    )
+                  : null,
+              boxShadow: !widget.isDark && !widget.useMaterialYou
+                  ? [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: _isPressed ? 0.02 : 0.05),
+                        blurRadius: _isPressed ? 6 : 15,
                       ),
-                    Padding(
-                      padding: const EdgeInsets.all(24.0),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.day.name,
-                            maxLines: 3, 
-                            style: TextStyle(
-                              color: displayTextColor, 
-                              fontSize: 22, 
-                              fontWeight: FontWeight.bold,
-                              height: 1.15, 
-                            ),
+                    ]
+                  : [],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (hasImage)
+                    Image.file(
+                      File(widget.day.imagePath!),
+                      fit: BoxFit.cover,
+                      cacheWidth: 720,
+                      filterQuality: FilterQuality.medium,
+                      gaplessPlayback: true,
+                      colorBlendMode: BlendMode.darken,
+                      color: Colors.black.withValues(alpha: 0.4),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.day.name,
+                          maxLines: 3, 
+                          style: TextStyle(
+                            color: displayTextColor, 
+                            fontSize: 22, 
+                            fontWeight: FontWeight.bold,
+                            height: 1.15, 
                           ),
-                          if (widget.day.scheduledDays.isNotEmpty) ...[                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                Icon(Icons.calendar_today, color: displayTextColor.withValues(alpha: 0.7), size: 12),
-                                const SizedBox(width: 4),
-                                Text(
-                                  widget.day.scheduledDays.map((d) {
-                                    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-                                    return names[d - 1];
-                                  }).join(', '),
-                                  style: TextStyle(color: displayTextColor.withValues(alpha: 0.7), fontSize: 12, fontWeight: FontWeight.w500),
-                                ),
-                              ],
-                            ),
-                          ],
+                        ),
+                        if (widget.day.scheduledDays.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Icon(Icons.calendar_today, color: displayTextColor.withValues(alpha: 0.7), size: 12),
+                              const SizedBox(width: 4),
+                              Text(
+                                widget.day.scheduledDays.map((d) {
+                                  const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                                  return names[d - 1];
+                                }).join(', '),
+                                style: TextStyle(color: displayTextColor.withValues(alpha: 0.7), fontSize: 12, fontWeight: FontWeight.w500),
+                              ),
+                            ],
+                          ),
                         ],
-                      ),
+                      ],
                     ),
-                    if (widget.day.isPinned)
-                      Positioned(
-                        top: 20,
-                        right: 22,
-                        child: SpringScaleIn(
-                          duration: const Duration(milliseconds: 260),
-                          child: AnimatedRotation(
-                            turns: _isPressed ? -0.07 : 0.0,
-                            duration: const Duration(milliseconds: 160),
-                            curve: Curves.easeOutBack,
-                            child: Icon(Icons.push_pin, color: displayTextColor.withValues(alpha: 0.8), size: 22),
-                          ),
-                        ),
-                      ),
+                  ),
+                  if (widget.day.isPinned)
                     Positioned(
-                      bottom: 22,
+                      top: 20,
                       right: 22,
-                      child: AnimatedSlide(
-                        offset: _isPressed ? const Offset(0.28, 0.0) : Offset.zero,
-                        duration: const Duration(milliseconds: 160),
-                        curve: Curves.easeOutBack,
-                        child: AnimatedScale(
-                          scale: _isPressed ? 1.15 : 1.0,
-                          duration: const Duration(milliseconds: 160),
-                          curve: Curves.easeOutBack,
-                          child: Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            size: 16,
-                            color: displayTextColor.withValues(alpha: _isPressed ? 0.72 : 0.28),
-                          ),
-                        ),
-                      ),
+                      child: Icon(Icons.push_pin, color: displayTextColor.withValues(alpha: 0.8), size: 22),
                     ),
-                  ],
-                ),
+                  Positioned(
+                    bottom: 22,
+                    right: 22,
+                    child: Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 16,
+                      color: displayTextColor.withValues(alpha: _isPressed ? 0.72 : 0.28),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

@@ -389,6 +389,7 @@ class MainActivity : FlutterFragmentActivity() {
                 val dayId = call.argument<String>("dayId") ?: ""
                 val dayName = call.argument<String>("dayName") ?: ""
                 val progressColorArgb = call.argument<Number>("progressColorArgb")?.toInt() ?: 0xFFFFFFFF.toInt()
+                val generation = ++RestTimerService.activeGeneration
                 val intent = Intent(this, RestTimerService::class.java).apply {
                     action = RestTimerService.ACTION_START_REST
                     putExtra(RestTimerService.EXTRA_DURATION_SECONDS, durationSeconds)
@@ -396,6 +397,7 @@ class MainActivity : FlutterFragmentActivity() {
                     putExtra(RestTimerService.EXTRA_DAY_ID, dayId)
                     putExtra(RestTimerService.EXTRA_DAY_NAME, dayName)
                     putExtra(RestTimerService.EXTRA_PROGRESS_COLOR, progressColorArgb)
+                    putExtra(RestTimerService.EXTRA_GENERATION, generation)
                 }
                 ContextCompat.startForegroundService(this, intent)
                 result.success(true)
@@ -411,12 +413,7 @@ class MainActivity : FlutterFragmentActivity() {
                 result.success(true)
             }
             "stopRest" -> {
-                RestTimerService.lastSnapshot = null
-                if (RestTimerService.currentInstance != null) {
-                    startService(Intent(this, RestTimerService::class.java).apply {
-                        action = RestTimerService.ACTION_STOP
-                    })
-                }
+                RestTimerService.stopFromApp(this)
                 result.success(true)
             }
             "getActiveRestState" -> {

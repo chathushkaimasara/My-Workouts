@@ -157,7 +157,7 @@ void main() {
       expect(state.blurIntensity, closeTo(0.9, 0.001));
 
       await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
     });
   });
 
@@ -186,7 +186,7 @@ void main() {
       expect(find.text('My Schedule >'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
     });
 
     testWidgets('ProfileAvatarButton pops SettingsPage out from profile icon and buildSlidePageRoute slides',
@@ -368,7 +368,7 @@ void main() {
       expect(state.isFirstLaunch, isFalse);
 
       await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
     });
   });
 }

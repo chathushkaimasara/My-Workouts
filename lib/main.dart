@@ -99,11 +99,40 @@ class WorkoutApp extends StatefulWidget {
 
 class _WorkoutAppState extends State<WorkoutApp> {
   final WorkoutState appState = WorkoutState();
+  final ValueNotifier<int> _themeVersionNotifier = ValueNotifier<int>(0);
+  late String _lastThemeSignature;
+  late final Widget _homeWidget = SplashScreen(appState: appState);
+
+  String _computeThemeSignature() {
+    return '${appState.isDarkMode}|${appState.useMaterialYou}|${appState.themePresetId}|${appState.customThemeColor.toARGB32()}';
+  }
+
+  void _onAppStateChanged() {
+    final String sig = _computeThemeSignature();
+    if (sig != _lastThemeSignature) {
+      _lastThemeSignature = sig;
+      _themeVersionNotifier.value++;
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _lastThemeSignature = _computeThemeSignature();
+    appState.addListener(_onAppStateChanged);
+  }
+
+  @override
+  void dispose() {
+    appState.removeListener(_onAppStateChanged);
+    _themeVersionNotifier.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: appState,
+      listenable: _themeVersionNotifier,
       builder: (context, child) {
         
         return DynamicColorBuilder(
@@ -257,7 +286,7 @@ class _WorkoutAppState extends State<WorkoutApp> {
                 ),
               ),
               
-              home: SplashScreen(appState: appState),
+              home: _homeWidget,
             );
           },
         );

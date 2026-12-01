@@ -198,7 +198,7 @@ void main() {
         expect(scheme.surfaceContainerHigh, isNot(scaffoldBg));
 
         await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
       });
 
       testWidgets('SettingsPage, ProgressPage & GoogleHealthPage render cleanly in Material You (${isDark ? "dark" : "light"})', (tester) async {
@@ -236,7 +236,7 @@ void main() {
         expect(scheme.surfaceContainer, isNot(scheme.surface));
 
         await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
       });
     }
   });

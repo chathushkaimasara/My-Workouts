@@ -89,12 +89,12 @@ class _MainShellPageState extends State<MainShellPage> {
     });
 
     if (!_pageController.hasClients) return;
-    final int durationMs = (280 + distance * 55).clamp(320, 420);
+    final int durationMs = (250 + distance * 45).clamp(280, 360);
     _pageController
         .animateToPage(
           index,
           duration: Duration(milliseconds: durationMs),
-          curve: const Cubic(0.32, 0.72, 0.0, 1.0),
+          curve: const Cubic(0.28, 0.80, 0.28, 1.0),
         )
         .whenComplete(() {
       if (!mounted || token != _navAnimToken) return;
@@ -131,7 +131,7 @@ class _MainShellPageState extends State<MainShellPage> {
               return PageView(
                 key: const Key('main_shell_page_view'),
                 controller: _pageController,
-                allowImplicitScrolling: true,
+                allowImplicitScrolling: false,
                 physics: lockSwipe
                     ? const NeverScrollableScrollPhysics()
                     : const BouncingScrollPhysics(parent: PageScrollPhysics()),
@@ -290,8 +290,7 @@ class _NavBarIconItemState extends State<_NavBarIconItem> {
 
   @override
   Widget build(BuildContext context) {
-    final double targetScale = _isPressed ? 0.78 : (widget.isSelected ? 1.18 : 1.0);
-    final double targetLiftY = _isPressed ? 1.0 : (widget.isSelected ? -1.8 : 0.0);
+    final double targetScale = _isPressed ? 0.78 : (widget.isSelected ? 1.16 : 1.0);
     final Color iconColor =
         widget.isSelected ? widget.accentColor : widget.inactiveColor;
 
@@ -307,27 +306,16 @@ class _NavBarIconItemState extends State<_NavBarIconItem> {
         child: SizedBox(
           height: double.infinity,
           child: Center(
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(end: targetLiftY),
+            child: AnimatedScale(
+              scale: targetScale,
               duration: Duration(milliseconds: _isPressed ? 80 : 300),
-              curve: Curves.easeOutCubic,
-              builder: (context, dy, child) {
-                return Transform.translate(
-                  offset: Offset(0, dy),
-                  child: child,
-                );
-              },
-              child: AnimatedScale(
-                scale: targetScale,
-                duration: Duration(milliseconds: _isPressed ? 80 : 340),
-                curve: _isPressed ? Curves.easeOut : Curves.easeOutBack,
-                child: TweenAnimationBuilder<Color?>(
-                  tween: ColorTween(end: iconColor),
-                  duration: const Duration(milliseconds: 220),
-                  builder: (context, animatedColor, _) {
-                    return widget.builder(animatedColor ?? iconColor, 25);
-                  },
-                ),
+              curve: _isPressed ? Curves.easeOut : Curves.easeOutBack,
+              child: TweenAnimationBuilder<Color?>(
+                tween: ColorTween(end: iconColor),
+                duration: const Duration(milliseconds: 220),
+                builder: (context, animatedColor, _) {
+                  return widget.builder(animatedColor ?? iconColor, 25);
+                },
               ),
             ),
           ),

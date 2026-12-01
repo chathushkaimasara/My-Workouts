@@ -33,24 +33,32 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  String _appVersion = 'Loading...';
+  final ValueNotifier<String> _appVersionNotifier = ValueNotifier<String>('Version 2.5.2');
 
   @override
   void initState() {
     super.initState();
-    _loadAppVersion();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadAppVersion();
+    });
+  }
+
+  @override
+  void dispose() {
+    _appVersionNotifier.dispose();
+    super.dispose();
   }
 
   Future<void> _loadAppVersion() async {
     try {
       PackageInfo packageInfo = await PackageInfo.fromPlatform();
       if (mounted) {
-        setState(() {
-          _appVersion = 'Version ${packageInfo.version}';
-        });
+        _appVersionNotifier.value = 'Version ${packageInfo.version}';
       }
-    } catch (e) {
-      if (mounted) setState(() => _appVersion = 'Version 2.5.1');
+    } catch (_) {
+      if (mounted) {
+        _appVersionNotifier.value = 'Version 2.5.2';
+      }
     }
   }
   
@@ -273,6 +281,8 @@ class _SettingsPageState extends State<SettingsPage> {
                                       width: 44,
                                       height: 44,
                                       fit: BoxFit.cover,
+                                      cacheWidth: 132,
+                                      gaplessPlayback: true,
                                     ),
                                   ),
                                 ),
@@ -879,20 +889,18 @@ class _SettingsPageState extends State<SettingsPage> {
           body: Stack(
             children: [
               Positioned.fill(
-                child: ListView(
-                  physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                  cacheExtent: 800,
-                  padding: EdgeInsets.only(top: topPadding, bottom: 40, left: 20, right: 20),
-                  children: [
-                    const SizedBox(height: 16),
+                child: RepaintBoundary(
+                  child: ListView(
+                    physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                    cacheExtent: 800,
+                    padding: EdgeInsets.only(top: topPadding, bottom: 40, left: 20, right: 20),
+                    children: [
+                      const SizedBox(height: 16),
 
-                    Center(
-                      child: Column(
-                        children: [
-                          SpringScaleIn(
-                            delay: const Duration(milliseconds: 100),
-                            duration: const Duration(milliseconds: 500),
-                            child: BouncingWidget(
+                      Center(
+                        child: Column(
+                          children: [
+                            BouncingWidget(
                               onTap: () => _pickAndCropProfileImage(isDark),
                               child: Stack(
                                 alignment: Alignment.bottomRight,
@@ -921,8 +929,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                 ],
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 14),
+                            const SizedBox(height: 14),
                           Builder(
                             builder: (nameBtnCtx) {
                               return BouncingWidget(
@@ -1215,12 +1222,14 @@ class _SettingsPageState extends State<SettingsPage> {
                                           child: ClipRRect(
                                             key: ValueKey('app_ico_img_${currentIcon.id}'),
                                             borderRadius: BorderRadius.circular(6),
-                                            child: Image.asset(
-                                              currentIcon.assetPath,
-                                              width: 24,
-                                              height: 24,
-                                              fit: BoxFit.cover,
-                                            ),
+                                              child: Image.asset(
+                                                currentIcon.assetPath,
+                                                width: 24,
+                                                height: 24,
+                                                fit: BoxFit.cover,
+                                                cacheWidth: 96,
+                                                gaplessPlayback: true,
+                                              ),
                                           ),
                                         ),
                                       ),
@@ -1998,7 +2007,13 @@ class _SettingsPageState extends State<SettingsPage> {
                                     children: [
                                       Text('My Workout', style: TextStyle(color: textColor, fontSize: 22, fontWeight: FontWeight.bold)),
                                       const SizedBox(height: 4),
-                                      Text(_appVersion, style: TextStyle(color: subTextColor, fontSize: 14)),
+                                      ValueListenableBuilder<String>(
+                                        valueListenable: _appVersionNotifier,
+                                        builder: (context, version, _) => Text(
+                                          version,
+                                          style: TextStyle(color: subTextColor, fontSize: 14),
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -2141,6 +2156,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       ],
                     ),
                   ],
+                  ),
                 ),
               ),
 
@@ -2148,7 +2164,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 top: 0,
                 left: 0,
                 right: 0,
-                child: AppFrostedSurface(
+                child: RepaintBoundary(
+                  child: AppFrostedSurface(
                   enabled: widget.appState.frostedBlurEnabled,
                   intensity: widget.appState.blurIntensity,
                   baseColor: bgColor.withValues(alpha: 0.94),
@@ -2181,6 +2198,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       Text('Settings', style: TextStyle(color: textColor, fontSize: 32, fontWeight: FontWeight.bold)),
                     ],
                   ),
+                ),
                 ),
               ),
 

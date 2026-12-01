@@ -592,23 +592,7 @@ class _ProgressPageState extends State<ProgressPage> {
                                     ),
                                   );
 
-                                  if (index >= 8) {
-                                    return cardWidget;
-                                  }
-
-                                  return TweenAnimationBuilder<double>(
-                                    key: ValueKey('${selectedFilter}_$name'),
-                                    tween: Tween(begin: 0.0, end: isReady ? 1.0 : 0.0),
-                                    duration: Duration(milliseconds: 280 + (index * 35).clamp(0, 240)),
-                                    curve: Curves.easeOutCubic,
-                                    builder: (context, value, child) {
-                                      return Transform.translate(
-                                        offset: Offset(0, 26 * (1 - value)),
-                                        child: Opacity(opacity: value, child: child),
-                                      );
-                                    },
-                                    child: cardWidget,
-                                  );
+                                  return cardWidget;
                                 },
                               );
                             },
@@ -1159,29 +1143,26 @@ class _ProgressPageState extends State<ProgressPage> {
                 const SizedBox(height: 12),
 
                 if (sessions.isEmpty)
-                  AnimatedEntrance(
-                    index: 1,
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
-                      decoration: BoxDecoration(
-                        color: cardColor,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: !isDark && !useMaterialYou ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
-                      ),
-                      child: Column(
-                        children: [
-                          Icon(Icons.history, size: 48, color: subTextColor),
-                          const SizedBox(height: 12),
-                          Text('No Workout Sessions Yet', style: TextStyle(color: textColor, fontSize: 17, fontWeight: FontWeight.bold)),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Tap "Start Session" when working out to track duration, frequency, and your full history.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: subTextColor, fontSize: 14),
-                          ),
-                        ],
-                      ),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
+                    decoration: BoxDecoration(
+                      color: cardColor,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: !isDark && !useMaterialYou ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(Icons.history, size: 48, color: subTextColor),
+                        const SizedBox(height: 12),
+                        Text('No Workout Sessions Yet', style: TextStyle(color: textColor, fontSize: 17, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Tap "Start Session" when working out to track duration, frequency, and your full history.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: subTextColor, fontSize: 14),
+                        ),
+                      ],
                     ),
                   ),
               ],
@@ -1199,25 +1180,22 @@ class _ProgressPageState extends State<ProgressPage> {
                 final bool hasWatch = watchData != null && watchData.hasMetrics;
 
                 return RepaintBoundary(
-                  child: AnimatedEntrance(
-                    key: ValueKey('sess_${session.id}_${session.startTime.millisecondsSinceEpoch}'),
-                    index: idx,
-                    animate: idx < 6,
-                    child: Builder(
-                      builder: (sessionCardCtx) => BouncingWidget(
-                        pressedScale: 0.96,
-                        onTap: () => _showSessionDetailDialog(
-                          context: context,
-                          session: session,
-                          dialogBg: cardColor,
-                          textColor: textColor,
-                          subTextColor: subTextColor,
-                          primaryColor: primaryColor,
-                          invertedColor: invertedColor,
-                          isDark: isDark,
-                          anchorContext: sessionCardCtx,
-                        ),
-                        child: Container(
+                  key: ValueKey('sess_${session.id}_${session.startTime.millisecondsSinceEpoch}'),
+                  child: Builder(
+                    builder: (sessionCardCtx) => BouncingWidget(
+                      pressedScale: 0.96,
+                      onTap: () => _showSessionDetailDialog(
+                        context: context,
+                        session: session,
+                        dialogBg: cardColor,
+                        textColor: textColor,
+                        subTextColor: subTextColor,
+                        primaryColor: primaryColor,
+                        invertedColor: invertedColor,
+                        isDark: isDark,
+                        anchorContext: sessionCardCtx,
+                      ),
+                      child: Container(
                           margin: const EdgeInsets.only(bottom: 10),
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
@@ -1345,9 +1323,8 @@ class _ProgressPageState extends State<ProgressPage> {
                         ),
                       ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
             ),
           )
         else
@@ -1662,138 +1639,134 @@ class _ProgressPageState extends State<ProgressPage> {
               itemBuilder: (context, idx) {
                 final run = runs[idx];
                 return RepaintBoundary(
-                  child: AnimatedEntrance(
-                    key: ValueKey('run_hist_${run.id}'),
-                    index: idx,
-                    animate: idx < 6,
-                    child: Builder(
-                      builder: (runCardCtx) {
-                        return BouncingWidget(
-                          pressedScale: 0.96,
-                          onTap: () => _showRunDetailDialog(
-                            context: context,
-                            run: run,
-                            inMiles: inMiles,
-                            textColor: textColor,
-                            subTextColor: subTextColor,
-                            dialogBg: dialogBg,
-                            routeColor: routeColor,
-                            isDark: isDark,
-                            anchorContext: runCardCtx,
+                  key: ValueKey('run_hist_${run.id}'),
+                  child: Builder(
+                    builder: (runCardCtx) {
+                      return BouncingWidget(
+                        pressedScale: 0.96,
+                        onTap: () => _showRunDetailDialog(
+                          context: context,
+                          run: run,
+                          inMiles: inMiles,
+                          textColor: textColor,
+                          subTextColor: subTextColor,
+                          dialogBg: dialogBg,
+                          routeColor: routeColor,
+                          isDark: isDark,
+                          anchorContext: runCardCtx,
+                        ),
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: cardColor,
+                            borderRadius: BorderRadius.circular(18),
+                            boxShadow: !isDark && !useMaterialYou
+                                ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]
+                                : [],
                           ),
-                          child: Container(
-                            margin: const EdgeInsets.only(bottom: 10),
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: cardColor,
-                              borderRadius: BorderRadius.circular(18),
-                              boxShadow: !isDark && !useMaterialYou
-                                  ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]
-                                  : [],
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 52,
-                                  height: 52,
-                                  decoration: BoxDecoration(
-                                    color: isDark ? Colors.black : const Color(0xFFF2F2F7),
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: run.routePoints.length >= 2
-                                      ? ClipRRect(
-                                          borderRadius: BorderRadius.circular(14),
-                                          child: RoutePreviewCanvas(
-                                            points: run.routePoints,
-                                            routeColor: routeColor,
-                                            gridColor: Colors.transparent,
-                                            showGrid: false,
-                                            strokeWidth: 2.2,
-                                            padding: const EdgeInsets.all(8),
-                                          ),
-                                        )
-                                      : RunningShoeIcon(color: routeColor, size: 24),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 52,
+                                height: 52,
+                                decoration: BoxDecoration(
+                                  color: isDark ? Colors.black : const Color(0xFFF2F2F7),
+                                  borderRadius: BorderRadius.circular(14),
                                 ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        run.title,
-                                        style: TextStyle(
-                                          color: textColor,
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.bold,
+                                child: run.routePoints.length >= 2
+                                    ? ClipRRect(
+                                        borderRadius: BorderRadius.circular(14),
+                                        child: RoutePreviewCanvas(
+                                          points: run.routePoints,
+                                          routeColor: routeColor,
+                                          gridColor: Colors.transparent,
+                                          showGrid: false,
+                                          strokeWidth: 2.2,
+                                          padding: const EdgeInsets.all(8),
                                         ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                                      )
+                                    : RunningShoeIcon(color: routeColor, size: 24),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      run.title,
+                                      style: TextStyle(
+                                        color: textColor,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
                                       ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        _formatDateTime(run.startTime),
-                                        style: TextStyle(color: subTextColor, fontSize: 12),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      _formatDateTime(run.startTime),
+                                      style: TextStyle(color: subTextColor, fontSize: 12),
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Text(
+                                      run.usedGps
+                                          ? '${run.formattedDistance(inMiles: inMiles)} • ${run.formattedDuration()} • ${run.formattedPace(inMiles: inMiles)}'
+                                          : '${run.formattedDuration()} • Timer Mode • ${run.healthData?.displayCalories ?? run.calories} kcal',
+                                      style: TextStyle(
+                                        color: routeColor,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
                                       ),
+                                    ),
+                                    if (run.healthData != null && run.healthData!.avgHeartRate != null) ...[
                                       const SizedBox(height: 5),
-                                      Text(
-                                        run.usedGps
-                                            ? '${run.formattedDistance(inMiles: inMiles)} • ${run.formattedDuration()} • ${run.formattedPace(inMiles: inMiles)}'
-                                            : '${run.formattedDuration()} • Timer Mode • ${run.healthData?.displayCalories ?? run.calories} kcal',
-                                        style: TextStyle(
-                                          color: routeColor,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      if (run.healthData != null && run.healthData!.avgHeartRate != null) ...[
-                                        const SizedBox(height: 5),
-                                        Wrap(
-                                          spacing: 6,
-                                          runSpacing: 4,
-                                          children: [
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        children: [
+                                          _buildHealthMetricPill(
+                                            icon: Icons.favorite_rounded,
+                                            label: '${run.healthData!.avgHeartRate} bpm',
+                                            tint: const Color(0xFFEF4444),
+                                            textColor: textColor,
+                                          ),
+                                          if (run.healthData!.sourceName != null &&
+                                              run.healthData!.sourceName!.isNotEmpty)
                                             _buildHealthMetricPill(
-                                              icon: Icons.favorite_rounded,
-                                              label: '${run.healthData!.avgHeartRate} bpm',
-                                              tint: const Color(0xFFEF4444),
-                                              textColor: textColor,
+                                              icon: Icons.watch_rounded,
+                                              label: run.healthData!.sourceName!,
+                                              tint: subTextColor,
+                                              textColor: subTextColor,
                                             ),
-                                            if (run.healthData!.sourceName != null &&
-                                                run.healthData!.sourceName!.isNotEmpty)
-                                              _buildHealthMetricPill(
-                                                icon: Icons.watch_rounded,
-                                                label: run.healthData!.sourceName!,
-                                                tint: subTextColor,
-                                                textColor: subTextColor,
-                                              ),
-                                          ],
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ],
-                                  ),
+                                  ],
                                 ),
-                                Builder(
-                                  builder: (delRunCtx) {
-                                    return BouncingWidget(
-                                      onTap: () => _confirmDeleteRun(
-                                        context,
-                                        run,
-                                        dialogBg,
-                                        textColor,
-                                        anchorContext: delRunCtx,
-                                      ),
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(8),
-                                        child: Icon(Icons.delete_outline, color: subTextColor, size: 20),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ],
-                            ),
+                              ),
+                              Builder(
+                                builder: (delRunCtx) {
+                                  return BouncingWidget(
+                                    onTap: () => _confirmDeleteRun(
+                                      context,
+                                      run,
+                                      dialogBg,
+                                      textColor,
+                                      anchorContext: delRunCtx,
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(8),
+                                      child: Icon(Icons.delete_outline, color: subTextColor, size: 20),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
                           ),
-                        );
-                      },
-                    ),
+                        ),
+                      );
+                    },
                   ),
                 );
               },

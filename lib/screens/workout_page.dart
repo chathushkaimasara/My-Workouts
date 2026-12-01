@@ -10,7 +10,6 @@ import '../data/exercise_database.dart';
 import '../data/rest_timer_service.dart';
 import '../widgets/anchored_popup.dart';
 import '../widgets/bouncing_widget.dart';
-import '../widgets/animated_entrance.dart';
 import '../widgets/frosted_surface.dart';
 import '../widgets/live_pulse_dot.dart';
 
@@ -56,9 +55,10 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
 
   void _loadRestTime() async {
     final prefs = await SharedPreferences.getInstance();
-    if (mounted) {
+    final int saved = prefs.getInt('workout_timer_duration') ?? 60;
+    if (mounted && saved != _totalRestSeconds) {
       setState(() {
-        _totalRestSeconds = prefs.getInt('workout_timer_duration') ?? 60;
+        _totalRestSeconds = saved;
       });
     }
   }
@@ -160,7 +160,7 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
           _restSecondsNotifier.value--;
         }
       } else {
-        _stopRestTimer(notifyPlatform: false);
+        _stopRestTimer(notifyPlatform: true);
         HapticFeedback.heavyImpact();
       }
     });
@@ -782,11 +782,12 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
           body: Stack(
             children: [
               Positioned.fill(
-                child: GestureDetector(
-                  onTap: _closeMenu,
-                  onPanStart: (_) => _closeMenu(),
-                  behavior: HitTestBehavior.translucent,
-                  child: ReorderableListView.builder(
+                child: RepaintBoundary(
+                  child: GestureDetector(
+                    onTap: _closeMenu,
+                    onPanStart: (_) => _closeMenu(),
+                    behavior: HitTestBehavior.translucent,
+                    child: ReorderableListView.builder(
                     padding: EdgeInsets.only(top: topPadding, bottom: 100, left: 20, right: 20),
                     physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                     cacheExtent: 500,
@@ -802,12 +803,8 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                     },
                     itemBuilder: (context, index) {
                       final item = day.workouts[index];
-                      return AnimatedEntrance(
+                      return _WorkoutRow(
                         key: ValueKey(item.id),
-                        index: index,
-                        slideOffset: 20.0,
-                        delay: const Duration(milliseconds: 50),
-                        child: _WorkoutRow(
                         item: item,
                         index: index,
                         isSelected: _selectedWorkoutId == item.id,
@@ -834,9 +831,9 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                         },
                         onOpenMenu: (pos) => _openMenu(item.id, pos),
                         onCloseMenu: _closeMenu,
-                      ),
                       );
                     },
+                  ),
                   ),
                 ),
               ),
@@ -898,6 +895,9 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                                               onTap: () {
                                                 setState(() => _resetSpinTurns++);
                                                 widget.appState.resetCompletedWorkouts(widget.dayId);
+                                                if (_isResting) {
+                                                  _stopRestTimer();
+                                                }
                                               },
                                               child: CircleAvatar(
                                                 radius: 20,
@@ -1306,6 +1306,7 @@ class _WorkoutRow extends StatefulWidget {
   final VoidCallback onCloseMenu;
 
   const _WorkoutRow({
+    super.key,
     required this.item,
     required this.index,
     required this.isSelected,
@@ -1322,33 +1323,15 @@ class _WorkoutRow extends StatefulWidget {
   State<_WorkoutRow> createState() => _WorkoutRowState();
 }
 
-class _WorkoutRowState extends State<_WorkoutRow> with SingleTickerProviderStateMixin {
+class _WorkoutRowState extends State<_WorkoutRow> {
   bool _isPressed = false;
-  late AnimationController _pulseController;
   Timer? _menuTimer;
   Offset _tapPosition = Offset.zero;
   DateTime _downTime = DateTime.now();
 
   @override
-  void initState() {
-    super.initState();
-    _pulseController = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
-  }
-
-  @override
-  void didUpdateWidget(covariant _WorkoutRow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.isSelected && !oldWidget.isSelected) {
-      _pulseController.repeat(reverse: true);
-    } else if (!widget.isSelected && oldWidget.isSelected) {
-      _pulseController.animateTo(0.0, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
-    }
-  }
-
-  @override
   void dispose() {
     _menuTimer?.cancel();
-    _pulseController.dispose();
     super.dispose();
   }
 
@@ -1411,25 +1394,21 @@ class _WorkoutRowState extends State<_WorkoutRow> with SingleTickerProviderState
             scale: baseScale,
             duration: Duration(milliseconds: _isPressed ? 90 : 190),
             curve: _isPressed ? Curves.easeOutCubic : Curves.easeOutBack,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 1.0, end: 1.02).animate(_pulseController),
-              alignment: Alignment.center,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
-                padding: const EdgeInsets.symmetric(vertical: 18.0, horizontal: 8.0),
-                decoration: BoxDecoration(
-                  color: _isPressed
-                      ? rowHighlightBase.withValues(alpha: 0.08)
-                      : (widget.item.isCompleted && !widget.item.isDivider
-                          ? rowHighlightBase.withValues(alpha: 0.04)
-                          : Colors.transparent),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: widget.item.isDivider
-                    ? _buildDividerUI()
-                    : _buildWorkoutUI(),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOutCubic,
+              padding: const EdgeInsets.symmetric(vertical: 18.0, horizontal: 8.0),
+              decoration: BoxDecoration(
+                color: _isPressed
+                    ? rowHighlightBase.withValues(alpha: 0.08)
+                    : (widget.item.isCompleted && !widget.item.isDivider
+                        ? rowHighlightBase.withValues(alpha: 0.04)
+                        : Colors.transparent),
+                borderRadius: BorderRadius.circular(14),
               ),
+              child: widget.item.isDivider
+                  ? _buildDividerUI()
+                  : _buildWorkoutUI(),
             ),
           ),
         ),
@@ -1455,44 +1434,33 @@ class _WorkoutRowState extends State<_WorkoutRow> with SingleTickerProviderState
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Expanded(
-              child: AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 200),
+              child: Text(
+                widget.item.name,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: itemColor, fontSize: 20),
-                child: Text(widget.item.name, overflow: TextOverflow.ellipsis),
               ),
             ),
             const SizedBox(width: 12),
-            AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 200),
+            Text(
+              widget.item.displayReps,
               style: TextStyle(
                 color: itemColor,
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
-              child: Text(widget.item.displayReps),
             ),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutCubic,
-              child: widget.item.isCompleted
-                  ? Padding(
-                      padding: const EdgeInsets.only(left: 10),
-                      child: AnimatedScale(
-                        scale: widget.item.isCompleted ? 1.0 : 0.0,
-                        duration: const Duration(milliseconds: 240),
-                        curve: Curves.easeOutBack,
-                        child: Icon(
-                          Icons.check_circle_rounded,
-                          size: 18,
-                          color: widget.useMaterialYou
-                              ? widget.scheme.primary
-                              : (widget.isDark ? Colors.white70 : Colors.black54),
-                        ),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
+            if (widget.item.isCompleted)
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: Icon(
+                  Icons.check_circle_rounded,
+                  size: 18,
+                  color: widget.useMaterialYou
+                      ? widget.scheme.primary
+                      : (widget.isDark ? Colors.white70 : Colors.black54),
+                ),
+              ),
           ],
         ),
         Positioned(

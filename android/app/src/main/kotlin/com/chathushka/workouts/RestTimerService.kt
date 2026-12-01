@@ -44,6 +44,7 @@ class RestTimerService : Service() {
         const val EXTRA_DAY_ID = "day_id"
         const val EXTRA_DAY_NAME = "day_name"
         const val EXTRA_PROGRESS_COLOR = "progress_color"
+        const val EXTRA_GENERATION = "generation"
 
         @Volatile
         var stateListener: ((Map<String, Any?>) -> Unit)? = null
@@ -54,6 +55,26 @@ class RestTimerService : Service() {
 
         @Volatile
         var lastSnapshot: Map<String, Any?>? = null
+
+        @Volatile
+        var activeGeneration: Long = 0L
+
+        /**
+         * Synchronously dismisses any active or pending rest notification/service from UI actions
+         * so queued startForegroundService intents cannot keep counting down after app cancellation.
+         */
+        fun stopFromApp(context: Context) {
+            activeGeneration++
+            lastSnapshot = null
+            val instance = currentInstance
+            if (instance != null) {
+                instance.stopRest(completed = false, clearLastSnapshot = true)
+            } else {
+                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                nm.cancel(NOTIFICATION_ID)
+                context.stopService(Intent(context, RestTimerService::class.java))
+            }
+        }
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -90,6 +111,16 @@ class RestTimerService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START_REST -> {
+                val intentGen = intent.getLongExtra(EXTRA_GENERATION, activeGeneration)
+                if (intentGen != activeGeneration) {
+                    // Already stopped from the app while startForegroundService was queued;
+                    // satisfy Android O+ startForeground contract then remove immediately.
+                    exerciseName = intent.getStringExtra(EXTRA_EXERCISE_NAME) ?: ""
+                    dayName = intent.getStringExtra(EXTRA_DAY_NAME) ?: ""
+                    promoteForeground()
+                    stopRest(completed = false, clearLastSnapshot = true)
+                    return START_NOT_STICKY
+                }
                 val durationSec = intent.getIntExtra(EXTRA_DURATION_SECONDS, 60).coerceIn(1, 3600)
                 exerciseName = intent.getStringExtra(EXTRA_EXERCISE_NAME) ?: ""
                 dayId = intent.getStringExtra(EXTRA_DAY_ID) ?: ""
@@ -102,9 +133,12 @@ class RestTimerService : Service() {
                 val delta = intent.getIntExtra(EXTRA_DURATION_SECONDS, 15).coerceIn(1, 600)
                 addSeconds(delta)
             }
-            ACTION_STOP -> stopRest(completed = false)
+            ACTION_STOP -> stopRest(completed = false, clearLastSnapshot = true)
             else -> {
                 if (!isResting) {
+                    ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                    val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    nm.cancel(NOTIFICATION_ID)
                     stopSelf()
                 }
             }
@@ -115,7 +149,9 @@ class RestTimerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        handler.removeCallbacks(tickRunnable)
+        handler.removeCallbacksAndMessages(null)
+        isResting = false
+        endElapsedMs = 0L
         if (currentInstance === this) {
             currentInstance = null
         }
@@ -154,8 +190,8 @@ class RestTimerService : Service() {
         handler.postDelayed(tickRunnable, 1000L)
     }
 
-    private fun stopRest(completed: Boolean) {
-        handler.removeCallbacks(tickRunnable)
+    private fun stopRest(completed: Boolean, clearLastSnapshot: Boolean = false) {
+        handler.removeCallbacksAndMessages(null)
         val wasResting = isResting
         isResting = false
         endElapsedMs = 0L
@@ -173,12 +209,12 @@ class RestTimerService : Service() {
             "dayName" to dayName,
             "completed" to completed
         )
-        lastSnapshot = if (stateListener != null) null else finishedSnapshot
+        lastSnapshot = if (clearLastSnapshot || stateListener != null) null else finishedSnapshot
         stateListener?.invoke(finishedSnapshot)
 
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.cancel(NOTIFICATION_ID)
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
