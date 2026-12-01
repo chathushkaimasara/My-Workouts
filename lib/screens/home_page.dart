@@ -376,8 +376,7 @@ class _HomePageState extends State<HomePage> {
                       _closeMenu();
                       Navigator.push(
                         context,
-                        buildAnchoredPageRoute(
-                          anchorContext: dayTileCtx,
+                        buildSlidePageRoute(
                           builder: (context) => WorkoutPage(appState: widget.appState, dayId: day.id),
                         ),
                       );
@@ -473,11 +472,12 @@ class _HomePageState extends State<HomePage> {
           
           floatingActionButton: Padding(
             padding: const EdgeInsets.only(bottom: 74),
-            child: SpringScaleIn(
-              delay: const Duration(milliseconds: 300),
-              child: Builder(
+            child: Builder(
               builder: (fabCtx) {
-                return BouncingWidget(
+                return BouncyPlusFab(
+                  key: const Key('home_add_fab'),
+                  backgroundColor: primaryColor,
+                  iconColor: invertedColor,
                   onTap: () => _showAddDayDialog(
                     context,
                     isDark,
@@ -485,19 +485,8 @@ class _HomePageState extends State<HomePage> {
                     textColor,
                     anchorContext: fabCtx,
                   ),
-                  child: Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      color: primaryColor,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 5))],
-                    ),
-                    child: Icon(Icons.add, color: invertedColor, size: 30),
-                  ),
                 );
               },
-            ),
             ),
           ),
           
@@ -518,10 +507,33 @@ class _HomePageState extends State<HomePage> {
                     },
                     child: days.isEmpty 
                       ? Padding(
-                          padding: EdgeInsets.only(top: _headerHeight + 20),
-                          child: const Align(
+                          padding: EdgeInsets.only(top: _headerHeight + 28, left: 24, right: 24),
+                          child: Align(
                             alignment: Alignment.topCenter,
-                            child: Text("Tap '+' to create your first workout day", style: TextStyle(color: Colors.grey)),
+                            child: Builder(
+                              builder: (emptyCtx) => BouncingWidget(
+                                pressedScale: 0.92,
+                                releaseOvershoot: 1.07,
+                                onTap: () => _showAddDayDialog(
+                                  context,
+                                  isDark,
+                                  dialogBg,
+                                  textColor,
+                                  anchorContext: emptyCtx,
+                                ),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                                  decoration: BoxDecoration(
+                                    color: primaryColor.withValues(alpha: 0.08),
+                                    borderRadius: BorderRadius.circular(18),
+                                  ),
+                                  child: const Text(
+                                    "Tap '+' to create your first workout day",
+                                    style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w500),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         )
                       // THE FIX: Stripped out the annoying auto-scroll listener entirely, leaving only native physics!
@@ -578,8 +590,7 @@ class _HomePageState extends State<HomePage> {
                                         _closeMenu();
                                         Navigator.push(
                                           context,
-                                          buildAnchoredPageRoute(
-                                            anchorContext: dayCardCtx,
+                                          buildSlidePageRoute(
                                             builder: (context) => WorkoutPage(appState: widget.appState, dayId: day.id),
                                           ),
                                         );
@@ -631,8 +642,17 @@ class _HomePageState extends State<HomePage> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Expanded(
-                                  child: _MyWorkoutsHeaderTitle(
-                                    textColor: textColor,
+                                  child: Text(
+                                    'My Workouts',
+                                    key: const Key('home_header_title'),
+                                    style: TextStyle(
+                                      fontFamily: 'WorkoutFont',
+                                      fontSize: 34,
+                                      color: textColor,
+                                      height: 1.0,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                                 const SizedBox(width: 15),
@@ -689,50 +709,64 @@ class _HomePageState extends State<HomePage> {
                               index: 3,
                               delay: const Duration(milliseconds: 50),
                               slideOffset: 8.0,
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    'My Schedule',
-                                    style: TextStyle(
-                                      color: textColor,
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: -0.2,
+                              child: BouncingWidget(
+                                pressedScale: 0.94,
+                                releaseOvershoot: 1.07,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  if (_listScrollController.hasClients && _listScrollController.offset > 4) {
+                                    _listScrollController.animateTo(
+                                      0.0,
+                                      duration: const Duration(milliseconds: 300),
+                                      curve: Curves.easeOutCubic,
+                                    );
+                                  }
+                                },
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      'My Schedule',
+                                      style: TextStyle(
+                                        color: textColor,
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: -0.2,
+                                      ),
                                     ),
-                                  ),
-                                  if (days.isNotEmpty) ...[
-                                    const SizedBox(width: 8),
-                                    AnimatedSwitcher(
-                                      duration: const Duration(milliseconds: 220),
-                                      transitionBuilder: (child, anim) =>
-                                          ScaleTransition(scale: anim, child: child),
-                                      child: Container(
-                                        key: ValueKey('sched_count_${days.length}'),
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: primaryColor.withValues(alpha: 0.14),
-                                          borderRadius: BorderRadius.circular(10),
-                                        ),
-                                        child: Text(
-                                          '${days.length}',
-                                          style: TextStyle(
-                                            color: primaryColor,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            fontFeatures: const [FontFeature.tabularFigures()],
+                                    if (days.isNotEmpty) ...[
+                                      const SizedBox(width: 8),
+                                      AnimatedSwitcher(
+                                        duration: const Duration(milliseconds: 220),
+                                        transitionBuilder: (child, anim) =>
+                                            ScaleTransition(scale: anim, child: child),
+                                        child: Container(
+                                          key: ValueKey('sched_count_${days.length}'),
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: primaryColor.withValues(alpha: 0.14),
+                                            borderRadius: BorderRadius.circular(10),
+                                          ),
+                                          child: Text(
+                                            '${days.length}',
+                                            style: TextStyle(
+                                              color: primaryColor,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              fontFeatures: const [FontFeature.tabularFigures()],
+                                            ),
                                           ),
                                         ),
                                       ),
+                                    ],
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      Icons.chevron_right_rounded,
+                                      size: 20,
+                                      color: textColor.withValues(alpha: 0.55),
                                     ),
                                   ],
-                                  const SizedBox(width: 4),
-                                  Icon(
-                                    Icons.chevron_right_rounded,
-                                    size: 20,
-                                    color: textColor.withValues(alpha: 0.55),
-                                  ),
-                                ],
+                                ),
                               ),
                             ),
                           ],
@@ -868,60 +902,76 @@ class _HomeCalendarWidgetState extends State<_HomeCalendarWidget> {
                         );
                       },
                       child: BouncingWidget(
-                        pressedScale: 0.90,
+                        pressedScale: 0.85,
+                        releaseOvershoot: 1.11,
                         onTap: () {
                           HapticFeedback.selectionClick();
                           setState(() => _focusedDayOffset = index - 15);
                         },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
-                          curve: const Cubic(0.16, 1.0, 0.3, 1.0),
-                          margin: const EdgeInsets.only(right: 12),
-                          width: 60,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(18),
-                            color: isToday
-                                ? widget.primaryColor
-                                : (_focusedDayOffset == index - 15
-                                    ? widget.primaryColor.withValues(alpha: 0.16)
-                                    : unselectedChipBg),
-                            border: (!isToday && _focusedDayOffset == index - 15)
-                                ? Border.all(
-                                    color: widget.primaryColor.withValues(alpha: 0.45),
-                                    width: 1.0,
-                                  )
-                                : null,
-                            boxShadow: !widget.isDark && !isToday
-                                ? [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)]
-                                : [],
+                        child: AnimatedSlide(
+                          offset: Offset(
+                            0.0,
+                            _focusedDayOffset == index - 15 ? -0.05 : 0.0,
                           ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                _getDayName(date.weekday),
-                                style: TextStyle(
-                                  color: isToday
-                                      ? widget.invertedColor
-                                      : (_focusedDayOffset == index - 15
-                                          ? widget.primaryColor
-                                          : Colors.grey),
-                                  fontSize: 13,
-                                  fontWeight: isToday || _focusedDayOffset == index - 15
-                                      ? FontWeight.bold
-                                      : FontWeight.normal,
-                                ),
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutBack,
+                          child: AnimatedScale(
+                            scale: _focusedDayOffset == index - 15
+                                ? 1.07
+                                : (isToday ? 1.03 : 1.0),
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutBack,
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+                              margin: const EdgeInsets.only(right: 12),
+                              width: 60,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(18),
+                                color: isToday
+                                    ? widget.primaryColor
+                                    : (_focusedDayOffset == index - 15
+                                        ? widget.primaryColor.withValues(alpha: 0.16)
+                                        : unselectedChipBg),
+                                border: (!isToday && _focusedDayOffset == index - 15)
+                                    ? Border.all(
+                                        color: widget.primaryColor.withValues(alpha: 0.45),
+                                        width: 1.0,
+                                      )
+                                    : null,
+                                boxShadow: !widget.isDark && !isToday
+                                    ? [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)]
+                                    : [],
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${date.day}',
-                                style: TextStyle(
-                                  color: isToday ? widget.invertedColor : widget.textColor,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    _getDayName(date.weekday),
+                                    style: TextStyle(
+                                      color: isToday
+                                          ? widget.invertedColor
+                                          : (_focusedDayOffset == index - 15
+                                              ? widget.primaryColor
+                                              : Colors.grey),
+                                      fontSize: 13,
+                                      fontWeight: isToday || _focusedDayOffset == index - 15
+                                          ? FontWeight.bold
+                                          : FontWeight.normal,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${date.day}',
+                                    style: TextStyle(
+                                      color: isToday ? widget.invertedColor : widget.textColor,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
@@ -971,8 +1021,6 @@ class _WorkoutTimerWidgetState extends State<_WorkoutTimerWidget> with SingleTic
   late FixedExtentScrollController _pickerController;
 
   DateTime _lastTapTime = DateTime.now();
-  double _buttonScale = 1.0;
-  Timer? _bounceTimer;
 
   @override
   void initState() {
@@ -983,7 +1031,6 @@ class _WorkoutTimerWidgetState extends State<_WorkoutTimerWidget> with SingleTic
 
   @override
   void dispose() {
-    _bounceTimer?.cancel();
     _timer?.cancel();
     _pickerController.dispose();
     super.dispose();
@@ -1005,20 +1052,10 @@ class _WorkoutTimerWidgetState extends State<_WorkoutTimerWidget> with SingleTic
     }
   }
 
-  void _triggerBounceAnimation() {
-    setState(() => _buttonScale = 1.15);
-    _bounceTimer?.cancel();
-    _bounceTimer = Timer(const Duration(milliseconds: 100), () {
-      if (mounted) setState(() => _buttonScale = 1.0);
-    });
-  }
-
   void _handleTap() {
     final now = DateTime.now();
     final isDoubleTap = now.difference(_lastTapTime).inMilliseconds < 300;
     _lastTapTime = now;
-
-    _triggerBounceAnimation();
 
     if (isDoubleTap && _state != TimerState.stopped) {
       HapticFeedback.mediumImpact();
@@ -1078,46 +1115,54 @@ class _WorkoutTimerWidgetState extends State<_WorkoutTimerWidget> with SingleTic
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          GestureDetector(
+          BouncingWidget(
+            pressedScale: 0.80,
+            releaseOvershoot: 1.15,
             onTap: _handleTap,
             onLongPress: () {
               if (_state != TimerState.stopped) {
                 HapticFeedback.mediumImpact();
-                _triggerBounceAnimation();
                 _resetTimer();
               }
             },
-            behavior: HitTestBehavior.opaque,
-            child: AnimatedScale(
-              scale: _buttonScale,
-              duration: const Duration(milliseconds: 150),
-              curve: Curves.easeOutBack,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _state == TimerState.running ? trackColor : widget.primaryColor,
-                ),
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 280),
-                  switchInCurve: Curves.easeOutBack,
-                  switchOutCurve: Curves.easeInCubic,
-                  transitionBuilder: (child, animation) => ScaleTransition(
-                    scale: animation,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _state == TimerState.running ? trackColor : widget.primaryColor,
+                boxShadow: _state == TimerState.running
+                    ? [
+                        BoxShadow(
+                          color: widget.primaryColor.withValues(alpha: 0.30),
+                          blurRadius: 12,
+                          spreadRadius: 2,
+                        ),
+                      ]
+                    : [],
+              ),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 280),
+                switchInCurve: Curves.easeOutBack,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) => ScaleTransition(
+                  scale: animation,
+                  child: RotationTransition(
+                    turns: Tween<double>(begin: 0.90, end: 1.0).animate(animation),
                     child: child,
                   ),
-                  child: Icon(
-                    _state == TimerState.running
-                        ? Icons.pause_rounded
-                        : _state == TimerState.finished
-                            ? Icons.replay_rounded
-                            : Icons.play_arrow_rounded,
-                    key: ValueKey(_state),
-                    color: _state == TimerState.running ? widget.textColor : widget.invertedColor,
-                    size: 24, 
-                  ),
+                ),
+                child: Icon(
+                  _state == TimerState.running
+                      ? Icons.pause_rounded
+                      : _state == TimerState.finished
+                          ? Icons.replay_rounded
+                          : Icons.play_arrow_rounded,
+                  key: ValueKey(_state),
+                  color: _state == TimerState.running ? widget.textColor : widget.invertedColor,
+                  size: 24,
                 ),
               ),
             ),
@@ -1322,7 +1367,7 @@ class _DayCardState extends State<_DayCard> with SingleTickerProviderStateMixin 
   @override
   Widget build(BuildContext context) {
     bool isSelected = widget.selectedIdNotifier.value == widget.day.id;
-    double baseScale = _isPressed ? 0.95 : (isSelected ? 1.03 : 1.0);
+    double baseScale = _isPressed ? 0.935 : (isSelected ? 1.03 : 1.0);
 
     bool hasImage = widget.day.imagePath != null && widget.day.imagePath!.isNotEmpty;
     final ColorScheme scheme = Theme.of(context).colorScheme;
@@ -1342,7 +1387,7 @@ class _DayCardState extends State<_DayCard> with SingleTickerProviderStateMixin 
           scale: Tween<double>(begin: 1.0, end: 1.02).animate(_pulseController),
           child: AnimatedScale(
             scale: baseScale,
-            duration: Duration(milliseconds: _isPressed ? 90 : 210),
+            duration: Duration(milliseconds: _isPressed ? 75 : 260),
             curve: _isPressed ? Curves.easeOutCubic : Curves.easeOutBack,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
@@ -1419,8 +1464,35 @@ class _DayCardState extends State<_DayCard> with SingleTickerProviderStateMixin 
                       Positioned(
                         top: 20,
                         right: 22,
-                        child: Icon(Icons.push_pin, color: displayTextColor.withValues(alpha: 0.8), size: 22),
+                        child: SpringScaleIn(
+                          duration: const Duration(milliseconds: 260),
+                          child: AnimatedRotation(
+                            turns: _isPressed ? -0.07 : 0.0,
+                            duration: const Duration(milliseconds: 160),
+                            curve: Curves.easeOutBack,
+                            child: Icon(Icons.push_pin, color: displayTextColor.withValues(alpha: 0.8), size: 22),
+                          ),
+                        ),
                       ),
+                    Positioned(
+                      bottom: 22,
+                      right: 22,
+                      child: AnimatedSlide(
+                        offset: _isPressed ? const Offset(0.28, 0.0) : Offset.zero,
+                        duration: const Duration(milliseconds: 160),
+                        curve: Curves.easeOutBack,
+                        child: AnimatedScale(
+                          scale: _isPressed ? 1.15 : 1.0,
+                          duration: const Duration(milliseconds: 160),
+                          curve: Curves.easeOutBack,
+                          child: Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 16,
+                            color: displayTextColor.withValues(alpha: _isPressed ? 0.72 : 0.28),
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -1484,12 +1556,12 @@ class _DayFloatingMenu extends StatelessWidget {
       left: leftPos,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0.0, end: 1.0),
-        duration: const Duration(milliseconds: 185),
-        curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+        duration: const Duration(milliseconds: 230),
+        curve: const Cubic(0.20, 1.12, 0.36, 1.0),
         builder: (context, value, child) {
           if (value >= 0.995) return child!;
           return Transform.scale(
-            scale: 0.86 + (0.14 * value),
+            scale: 0.78 + (0.22 * value),
             alignment: Alignment.bottomCenter,
             child: child,
           );
@@ -1547,102 +1619,6 @@ class _DayFloatingMenu extends StatelessWidget {
             Text(title, style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.w500)),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _MyWorkoutsHeaderTitle extends StatefulWidget {
-  final Color textColor;
-
-  const _MyWorkoutsHeaderTitle({required this.textColor});
-
-  @override
-  State<_MyWorkoutsHeaderTitle> createState() => _MyWorkoutsHeaderTitleState();
-}
-
-class _MyWorkoutsHeaderTitleState extends State<_MyWorkoutsHeaderTitle>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _reveal;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 520),
-    );
-    _reveal = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutCubic,
-    );
-    _controller.addStatusListener((status) {
-      if (status == AnimationStatus.completed && mounted) {
-        setState(() {});
-      }
-    });
-    _controller.forward();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _replayMicroPulse() {
-    HapticFeedback.selectionClick();
-    _controller.forward(from: 0.35);
-    setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final Widget wordmark = Text(
-      'My Workouts',
-      key: const Key('home_header_title'),
-      style: TextStyle(
-        fontFamily: 'WorkoutFont',
-        fontSize: 34,
-        color: widget.textColor,
-        height: 1.0,
-      ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    );
-
-    if (_controller.isCompleted) {
-      return BouncingWidget(
-        pressedScale: 0.96,
-        onTap: _replayMicroPulse,
-        child: wordmark,
-      );
-    }
-
-    return BouncingWidget(
-      pressedScale: 0.96,
-      onTap: _replayMicroPulse,
-      child: AnimatedBuilder(
-        animation: _reveal,
-        builder: (context, child) {
-          final double t = _reveal.value.clamp(0.0, 1.0);
-          return ClipRect(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              widthFactor: (0.22 + t * 0.78).clamp(0.0, 1.0),
-              child: Transform.translate(
-                offset: Offset(-10.0 * (1.0 - t), 0.0),
-                child: Transform.scale(
-                  scale: 0.975 + 0.025 * t,
-                  alignment: Alignment.centerLeft,
-                  child: child,
-                ),
-              ),
-            ),
-          );
-        },
-        child: wordmark,
       ),
     );
   }

@@ -36,6 +36,7 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
   int _totalRestSeconds = 60;
   bool _isResting = false;
   int _restBumpTick = 0;
+  int _resetSpinTurns = 0;
   bool _isAddMenuOpen = false;
 
   // Session tracking
@@ -672,12 +673,12 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                 right: 20,
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0.0, end: 1.0),
-                  duration: const Duration(milliseconds: 185),
-                  curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+                  duration: const Duration(milliseconds: 230),
+                  curve: const Cubic(0.20, 1.12, 0.36, 1.0),
                   builder: (context, value, child) {
                     if (value >= 0.995) return child!;
                     return Transform.scale(
-                      scale: 0.86 + (0.14 * value),
+                      scale: 0.78 + (0.22 * value),
                       alignment: Alignment.topRight,
                       child: child,
                     );
@@ -894,8 +895,20 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                                             duration: const Duration(milliseconds: 250),
                                             opacity: hasCompleted ? 1.0 : 0.0, 
                                             child: BouncingWidget(
-                                              onTap: () => widget.appState.resetCompletedWorkouts(widget.dayId),
-                                              child: CircleAvatar(radius: 20, backgroundColor: cardColor, child: Icon(Icons.refresh, color: textColor, size: 22)),
+                                              onTap: () {
+                                                setState(() => _resetSpinTurns++);
+                                                widget.appState.resetCompletedWorkouts(widget.dayId);
+                                              },
+                                              child: CircleAvatar(
+                                                radius: 20,
+                                                backgroundColor: cardColor,
+                                                child: AnimatedRotation(
+                                                  turns: _resetSpinTurns.toDouble(),
+                                                  duration: const Duration(milliseconds: 420),
+                                                  curve: Curves.easeOutBack,
+                                                  child: Icon(Icons.refresh, color: textColor, size: 22),
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -905,6 +918,8 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                                         child: Builder(
                                           builder: (calBtnCtx) {
                                             return BouncingWidget(
+                                              pressedScale: 0.80,
+                                              releaseOvershoot: 1.14,
                                               onTap: () => _showScheduleDialog(
                                                 context,
                                                 isDark,
@@ -922,6 +937,8 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                                       Positioned(
                                         right: 52.0,
                                         child: BouncingWidget(
+                                          pressedScale: 0.80,
+                                          releaseOvershoot: 1.14,
                                           onTap: () => _shareWorkout(day),
                                           child: CircleAvatar(radius: 20, backgroundColor: cardColor, child: Icon(Icons.ios_share, color: textColor, size: 20)),
                                         ),
@@ -930,13 +947,15 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                                         right: 0.0,
                                         child: BouncingWidget(
                                           key: _plusButtonKey, 
+                                          pressedScale: 0.80,
+                                          releaseOvershoot: 1.15,
                                           onTap: () => _showAddMenu(isDark, useMaterialYou, scheme, textColor),
                                           child: CircleAvatar(
                                             radius: 20,
                                             backgroundColor: cardColor,
                                             child: AnimatedRotation(
                                               turns: _isAddMenuOpen ? 0.125 : 0.0,
-                                              duration: const Duration(milliseconds: 200),
+                                              duration: const Duration(milliseconds: 220),
                                               curve: Curves.easeOutBack,
                                               child: Icon(Icons.add, color: textColor, size: 22),
                                             ),
@@ -1119,24 +1138,51 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                               builder: (context, remaining, _) {
                                 final String formatted =
                                     '${(remaining ~/ 60).toString().padLeft(2, '0')}:${(remaining % 60).toString().padLeft(2, '0')}';
-                                return AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 220),
-                                  switchInCurve: Curves.easeOutBack,
-                                  switchOutCurve: Curves.easeInCubic,
-                                  transitionBuilder: (child, anim) => ScaleTransition(
-                                    scale: Tween<double>(begin: 0.90, end: 1.0).animate(anim),
-                                    child: FadeTransition(opacity: anim, child: child),
-                                  ),
-                                  child: Text(
-                                    formatted,
-                                    key: ValueKey('rest_time_bump_$_restBumpTick'),
-                                    style: TextStyle(
-                                      color: textColor,
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.bold,
-                                      fontFeatures: const [FontFeature.tabularFigures()],
+                                final double ratio = _totalRestSeconds > 0
+                                    ? (remaining / _totalRestSeconds).clamp(0.0, 1.0)
+                                    : 0.0;
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    AnimatedSwitcher(
+                                      duration: const Duration(milliseconds: 220),
+                                      switchInCurve: Curves.easeOutBack,
+                                      switchOutCurve: Curves.easeInCubic,
+                                      transitionBuilder: (child, anim) => ScaleTransition(
+                                        scale: Tween<double>(begin: 0.90, end: 1.0).animate(anim),
+                                        child: FadeTransition(opacity: anim, child: child),
+                                      ),
+                                      child: Text(
+                                        formatted,
+                                        key: ValueKey('rest_time_bump_$_restBumpTick'),
+                                        style: TextStyle(
+                                          color: textColor,
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.bold,
+                                          fontFeatures: const [FontFeature.tabularFigures()],
+                                        ),
+                                      ),
                                     ),
-                                  ),
+                                    const SizedBox(height: 4),
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(99),
+                                      child: Container(
+                                        height: 3,
+                                        width: double.infinity,
+                                        color: textColor.withValues(alpha: 0.12),
+                                        alignment: Alignment.centerLeft,
+                                        child: AnimatedFractionallySizedBox(
+                                          duration: const Duration(milliseconds: 350),
+                                          curve: Curves.easeOutCubic,
+                                          widthFactor: ratio,
+                                          child: Container(
+                                            color: primaryColor,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 );
                               },
                             ),
@@ -1145,7 +1191,8 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                       ),
 
                       BouncingWidget(
-                        pressedScale: 0.90,
+                        pressedScale: 0.82,
+                        releaseOvershoot: 1.14,
                         onTap: () => _addRestSeconds(15),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -1166,6 +1213,8 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                       const SizedBox(width: 5),
 
                       BouncingWidget(
+                        pressedScale: 0.78,
+                        releaseOvershoot: 1.15,
                         onTap: _stopRestTimer,
                         child: Container(
                           width: 48,
@@ -1547,12 +1596,12 @@ class _CustomFloatingMenu extends StatelessWidget {
       left: leftPos,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0.0, end: 1.0),
-        duration: const Duration(milliseconds: 185),
-        curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+        duration: const Duration(milliseconds: 230),
+        curve: const Cubic(0.20, 1.12, 0.36, 1.0),
         builder: (context, value, child) {
           if (value >= 0.995) return child!;
           return Transform.scale(
-            scale: 0.86 + (0.14 * value),
+            scale: 0.78 + (0.22 * value),
             alignment: Alignment.bottomCenter,
             child: child,
           );

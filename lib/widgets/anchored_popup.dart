@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'bouncing_widget.dart';
 
@@ -23,8 +24,7 @@ Alignment computeSourceAlignment(
   return Alignment(ax, ay);
 }
 
-/// Shows a dialog that zooms & fades smoothly out from [anchorContext] (or [alignment]),
-/// mirroring the tactile pop-out feel of the top-right profile avatar -> Settings transition.
+/// Shows a dialog that pops & bounces lightly out from [anchorContext] (or [alignment]).
 Future<T?> showAnchoredGeneralDialog<T>({
   required BuildContext context,
   BuildContext? anchorContext,
@@ -32,7 +32,7 @@ Future<T?> showAnchoredGeneralDialog<T>({
   required Widget Function(BuildContext dialogContext) builder,
   bool barrierDismissible = true,
   Color? barrierColor,
-  Duration transitionDuration = const Duration(milliseconds: 220),
+  Duration transitionDuration = const Duration(milliseconds: 250),
 }) {
   final Alignment resolvedAlignment =
       alignment ?? computeSourceAlignment(anchorContext);
@@ -47,8 +47,8 @@ Future<T?> showAnchoredGeneralDialog<T>({
       return _AnchoredPopTransition(
         animation: animation,
         alignment: resolvedAlignment,
-        beginScale: 0.90,
-        scaleCurve: const Cubic(0.16, 1.0, 0.3, 1.0),
+        beginScale: 0.78,
+        scaleCurve: const Cubic(0.20, 1.12, 0.36, 1.0),
         scaleReverseCurve: Curves.easeInCubic,
         fadeCurve: Curves.easeOut,
         fadeReverseCurve: Curves.easeIn,
@@ -59,14 +59,23 @@ Future<T?> showAnchoredGeneralDialog<T>({
   );
 }
 
-/// Builds a [PageRouteBuilder] that zooms and fades a full page cleanly out
-/// from [anchorContext] (or [alignment]), matching ProfileAvatarButton -> SettingsPage.
+/// Builds a crisp native-feeling horizontal slide [Route] with edge swipe-back
+/// for full-screen navigation pushes.
+Route<T> buildSlidePageRoute<T>({
+  required WidgetBuilder builder,
+}) {
+  return CupertinoPageRoute<T>(builder: builder);
+}
+
+/// Builds a [PageRouteBuilder] that pops & expands smoothly out from
+/// [anchorContext] (or [alignment]), e.g. ProfileAvatarButton -> SettingsPage.
 Route<T> buildAnchoredPageRoute<T>({
   required WidgetBuilder builder,
   BuildContext? anchorContext,
   Alignment? alignment,
-  Duration transitionDuration = const Duration(milliseconds: 240),
-  Duration reverseTransitionDuration = const Duration(milliseconds: 190),
+  double beginScale = 0.05,
+  Duration transitionDuration = const Duration(milliseconds: 270),
+  Duration reverseTransitionDuration = const Duration(milliseconds: 200),
 }) {
   final Alignment resolvedAlignment =
       alignment ?? computeSourceAlignment(anchorContext);
@@ -79,8 +88,8 @@ Route<T> buildAnchoredPageRoute<T>({
       return _AnchoredPopTransition(
         animation: animation,
         alignment: resolvedAlignment,
-        beginScale: 0.94,
-        scaleCurve: const Cubic(0.16, 1.0, 0.3, 1.0),
+        beginScale: beginScale,
+        scaleCurve: const Cubic(0.18, 1.04, 0.32, 1.0),
         scaleReverseCurve: Curves.easeInCubic,
         fadeCurve: Curves.easeOut,
         fadeReverseCurve: Curves.easeInCubic,
@@ -391,17 +400,17 @@ class _PopupStaggerItemState extends State<PopupStaggerItem>
     );
     _slideCurve = CurvedAnimation(
       parent: _controller,
-      curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+      curve: const Cubic(0.20, 1.08, 0.36, 1.0),
     );
     _fadeCurve = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.0, 0.45, curve: Curves.easeOut),
+      curve: const Interval(0.0, 0.36, curve: Curves.easeOut),
     );
     _slideAnimation = Tween<Offset>(
-      begin: const Offset(0.0, 0.08),
+      begin: const Offset(0.0, 0.10),
       end: Offset.zero,
     ).animate(_slideCurve);
-    _scaleAnimation = Tween<double>(begin: 0.97, end: 1.0).animate(_slideCurve);
+    _scaleAnimation = Tween<double>(begin: 0.94, end: 1.0).animate(_slideCurve);
     _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed && mounted) {
         setState(() {});

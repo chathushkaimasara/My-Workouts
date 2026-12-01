@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Flutter" src="https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white&style=for-the-badge"/>
   <img alt="Dart" src="https://img.shields.io/badge/Dart-0175C2?logo=dart&logoColor=white&style=for-the-badge"/>
-  <img alt="Version" src="https://img.shields.io/badge/Version-2.5.0-brightgreen.svg?style=for-the-badge"/>
+  <img alt="Version" src="https://img.shields.io/badge/Version-2.5.1-brightgreen.svg?style=for-the-badge"/>
   <br/>
   <br/>
   <a href="https://hits.sh/github.com/chathushkaimasara/My-Workouts/">
@@ -63,7 +63,9 @@
 
 ---
 
-## ✨ Key Features & v2.5.0 Highlights
+## ✨ Key Features & v2.5.1 Highlights
+
+* **Fluid Navigation & Tactile Micro-Animations:** Horizontal `PageView` tab sliding across the floating bottom dock, iOS-style slide sub-pages, top-right anchored Settings pop-out, damped spring-bounce buttons (`BouncyPlusFab`, inline `+`/trash twists, muscle map tap ripples, rest timer & calendar pops), optional GPU-light **Frosted Glass** blur with custom intensity, and a clean 5-slide onboarding flow.
 
 * **Smart Workout Routine & Active Sessions:** Build custom workout days (Push, Pull, Legs, etc.) with reorderable cards, background photos, weekly schedule assignment, RPE & rep tracking, warmups/dividers, and live timed workout sessions.
 * **Active Rest Pill & Android Live Notification:** Checking off an exercise launches the floating Active Rest timer and mirrors the countdown to Android's ongoing Live Notification (with countdown chronometer, progress bar, `+15s`, and `Skip` controls synced bi-directionally).

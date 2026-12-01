@@ -115,6 +115,45 @@ void main() {
       await tester.pump();
       expect(tapCount, 1);
 
+      // Rebound spring overshoots > 1.0 cleanly before settling back to 1.0.
+      await tester.pump(const Duration(milliseconds: 95));
+      final Transform transform = tester.widget<Transform>(
+        find.descendant(
+          of: find.byType(BouncingWidget),
+          matching: find.byType(Transform),
+        ),
+      );
+      expect(transform.transform.storage[0], greaterThan(1.0));
+
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('BouncyPlusFab rebounds > 1.0 and rotates + icon on tap', (tester) async {
+      int fabTaps = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            floatingActionButton: BouncyPlusFab(
+              backgroundColor: Colors.white,
+              iconColor: Colors.black,
+              onTap: () => fabTaps++,
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byType(BouncyPlusFab));
+      await tester.pump();
+      expect(fabTaps, 1);
+
+      final AnimatedRotation rot = tester.widget<AnimatedRotation>(
+        find.descendant(
+          of: find.byType(BouncyPlusFab),
+          matching: find.byType(AnimatedRotation),
+        ),
+      );
+      expect(rot.turns, closeTo(0.25, 0.001));
+
       await tester.pumpAndSettle();
     });
 

@@ -34,22 +34,11 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   String _appVersion = 'Loading...';
-  bool _isContentReady = false;
-  Timer? _contentTimer;
 
   @override
   void initState() {
     super.initState();
     _loadAppVersion();
-    _contentTimer = Timer(const Duration(milliseconds: 60), () {
-      if (mounted) setState(() => _isContentReady = true);
-    });
-  }
-
-  @override
-  void dispose() {
-    _contentTimer?.cancel();
-    super.dispose();
   }
 
   Future<void> _loadAppVersion() async {
@@ -61,7 +50,7 @@ class _SettingsPageState extends State<SettingsPage> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _appVersion = 'Version 2.5.0');
+      if (mounted) setState(() => _appVersion = 'Version 2.5.1');
     }
   }
   
@@ -973,14 +962,9 @@ class _SettingsPageState extends State<SettingsPage> {
 
                     const SizedBox(height: 36),
 
-                    AnimatedSlide(
-                      offset: _isContentReady ? Offset.zero : const Offset(0, 0.03),
-                      duration: const Duration(milliseconds: 190),
-                      curve: const Cubic(0.16, 1.0, 0.3, 1.0),
-                      child: _isContentReady
-                          ? Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                     Text('Preferences', style: TextStyle(color: subTextColor, fontSize: 16, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 10),
                     Container(
@@ -991,94 +975,109 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                       child: Column(
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Row(
-                                    children: [
-                                      AnimatedSwitcher(
-                                        duration: const Duration(milliseconds: 240),
-                                        switchInCurve: Curves.easeOutBack,
-                                        transitionBuilder: (child, anim) => RotationTransition(
-                                          turns: Tween<double>(begin: 0.75, end: 1.0).animate(anim),
-                                          child: ScaleTransition(scale: anim, child: child),
+                          BouncingWidget(
+                            pressedScale: 0.965,
+                            releaseOvershoot: 1.025,
+                            onTap: () => widget.appState.toggleTheme(),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        AnimatedSwitcher(
+                                          duration: const Duration(milliseconds: 240),
+                                          switchInCurve: Curves.easeOutBack,
+                                          transitionBuilder: (child, anim) => RotationTransition(
+                                            turns: Tween<double>(begin: 0.75, end: 1.0).animate(anim),
+                                            child: ScaleTransition(scale: anim, child: child),
+                                          ),
+                                          child: Icon(
+                                            isDark ? Icons.dark_mode : Icons.light_mode_rounded,
+                                            key: ValueKey('dark_mode_ico_$isDark'),
+                                            color: textColor,
+                                            size: 24,
+                                          ),
                                         ),
-                                        child: Icon(
-                                          isDark ? Icons.dark_mode : Icons.light_mode_rounded,
-                                          key: ValueKey('dark_mode_ico_$isDark'),
-                                          color: textColor,
-                                          size: 24,
+                                        const SizedBox(width: 15),
+                                        Expanded(
+                                          child: Text(
+                                            'Dark Mode',
+                                            style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 15),
-                                      Expanded(
-                                        child: Text(
-                                          'Dark Mode',
-                                          style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                CupertinoSwitch(
-                                  value: widget.appState.isDarkMode,
-                                  activeTrackColor: activeToggleColor,
-                                  thumbColor: activeThumbColor,
-                                  inactiveTrackColor: inactiveTrackColor,
-                                  onChanged: (value) => widget.appState.toggleTheme(),
-                                ),
-                              ],
+                                  const SizedBox(width: 12),
+                                  CupertinoSwitch(
+                                    value: widget.appState.isDarkMode,
+                                    activeTrackColor: activeToggleColor,
+                                    thumbColor: activeThumbColor,
+                                    inactiveTrackColor: inactiveTrackColor,
+                                    onChanged: (value) => widget.appState.toggleTheme(),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           Divider(height: 1, color: dividerColor, indent: 60),
                           
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.color_lens, color: textColor, size: 24),
-                                      const SizedBox(width: 15),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              'Material You',
-                                              style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                            Text(
-                                              'Use system wallpaper colors',
-                                              style: TextStyle(color: subTextColor, fontSize: 12),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ],
+                          BouncingWidget(
+                            pressedScale: 0.965,
+                            releaseOvershoot: 1.025,
+                            onTap: () => widget.appState.toggleMaterialYou(),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        AnimatedRotation(
+                                          turns: useMaterialYou ? 0.12 : 0.0,
+                                          duration: const Duration(milliseconds: 280),
+                                          curve: Curves.easeOutBack,
+                                          child: Icon(Icons.color_lens, color: textColor, size: 24),
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(width: 15),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Material You',
+                                                style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                              Text(
+                                                'Use system wallpaper colors',
+                                                style: TextStyle(color: subTextColor, fontSize: 12),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                CupertinoSwitch(
-                                  value: useMaterialYou,
-                                  activeTrackColor: activeToggleColor,
-                                  thumbColor: activeThumbColor,
-                                  inactiveTrackColor: inactiveTrackColor,
-                                  onChanged: (value) => widget.appState.toggleMaterialYou(),
-                                ),
-                              ],
+                                  const SizedBox(width: 12),
+                                  CupertinoSwitch(
+                                    value: useMaterialYou,
+                                    activeTrackColor: activeToggleColor,
+                                    thumbColor: activeThumbColor,
+                                    inactiveTrackColor: inactiveTrackColor,
+                                    onChanged: (value) => widget.appState.toggleMaterialYou(),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           
@@ -1095,8 +1094,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                         return BouncingWidget(
                                           onTap: () => Navigator.push(
                                             context,
-                                            buildAnchoredPageRoute(
-                                              anchorContext: presetRowCtx,
+                                            buildSlidePageRoute(
                                               builder: (context) => ThemeSelectionPage(appState: widget.appState),
                                             ),
                                           ),
@@ -1259,38 +1257,48 @@ class _SettingsPageState extends State<SettingsPage> {
                               return Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
-                                    child: Row(
-                                      children: [
-                                        Icon(Icons.blur_on_rounded, color: textColor, size: 24),
-                                        const SizedBox(width: 15),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                'Frosted Glass',
-                                                style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
-                                              ),
-                                              const SizedBox(height: 1),
-                                              Text(
-                                                'GPU-light blur for bars & HUD',
-                                                style: TextStyle(color: subTextColor, fontSize: 12),
-                                              ),
-                                            ],
+                                  BouncingWidget(
+                                    pressedScale: 0.965,
+                                    releaseOvershoot: 1.025,
+                                    onTap: () => widget.appState.toggleFrostedBlur(),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+                                      child: Row(
+                                        children: [
+                                          AnimatedScale(
+                                            scale: frostedEnabled ? 1.14 : 1.0,
+                                            duration: const Duration(milliseconds: 240),
+                                            curve: Curves.easeOutBack,
+                                            child: Icon(Icons.blur_on_rounded, color: textColor, size: 24),
                                           ),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        CupertinoSwitch(
-                                          key: const Key('frosted_blur_switch'),
-                                          value: frostedEnabled,
-                                          activeTrackColor: activeToggleColor,
-                                          thumbColor: activeThumbColor,
-                                          inactiveTrackColor: inactiveTrackColor,
-                                          onChanged: (_) => widget.appState.toggleFrostedBlur(),
-                                        ),
-                                      ],
+                                          const SizedBox(width: 15),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  'Frosted Glass',
+                                                  style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
+                                                ),
+                                                const SizedBox(height: 1),
+                                                Text(
+                                                  'GPU-light blur for bars & HUD',
+                                                  style: TextStyle(color: subTextColor, fontSize: 12),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          CupertinoSwitch(
+                                            key: const Key('frosted_blur_switch'),
+                                            value: frostedEnabled,
+                                            activeTrackColor: activeToggleColor,
+                                            thumbColor: activeThumbColor,
+                                            inactiveTrackColor: inactiveTrackColor,
+                                            onChanged: (_) => widget.appState.toggleFrostedBlur(),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                   AnimatedSize(
@@ -1370,104 +1378,134 @@ class _SettingsPageState extends State<SettingsPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.format_quote, color: textColor, size: 24),
-                                      const SizedBox(width: 15),
-                                      Expanded(
-                                        child: Text(
-                                          'Motivational Quote',
-                                          style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                          BouncingWidget(
+                            pressedScale: 0.965,
+                            releaseOvershoot: 1.025,
+                            onTap: () => widget.appState.toggleQuote(),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        AnimatedScale(
+                                          scale: widget.appState.showQuote ? 1.10 : 1.0,
+                                          duration: const Duration(milliseconds: 220),
+                                          curve: Curves.easeOutBack,
+                                          child: Icon(Icons.format_quote, color: textColor, size: 24),
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(width: 15),
+                                        Expanded(
+                                          child: Text(
+                                            'Motivational Quote',
+                                            style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                CupertinoSwitch(
-                                  value: widget.appState.showQuote,
-                                  activeTrackColor: activeToggleColor,
-                                  thumbColor: activeThumbColor,
-                                  inactiveTrackColor: inactiveTrackColor,
-                                  onChanged: (_) => widget.appState.toggleQuote(),
-                                ),
-                              ],
+                                  const SizedBox(width: 12),
+                                  CupertinoSwitch(
+                                    value: widget.appState.showQuote,
+                                    activeTrackColor: activeToggleColor,
+                                    thumbColor: activeThumbColor,
+                                    inactiveTrackColor: inactiveTrackColor,
+                                    onChanged: (_) => widget.appState.toggleQuote(),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           Divider(height: 1, color: dividerColor, indent: 60),
 
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.calendar_month, color: textColor, size: 24),
-                                      const SizedBox(width: 15),
-                                      Expanded(
-                                        child: Text(
-                                          'Calendar',
-                                          style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                          BouncingWidget(
+                            pressedScale: 0.965,
+                            releaseOvershoot: 1.025,
+                            onTap: () => widget.appState.toggleCalendar(),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        AnimatedScale(
+                                          scale: widget.appState.showCalendar ? 1.10 : 1.0,
+                                          duration: const Duration(milliseconds: 220),
+                                          curve: Curves.easeOutBack,
+                                          child: Icon(Icons.calendar_month, color: textColor, size: 24),
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(width: 15),
+                                        Expanded(
+                                          child: Text(
+                                            'Calendar',
+                                            style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                CupertinoSwitch(
-                                  value: widget.appState.showCalendar,
-                                  activeTrackColor: activeToggleColor,
-                                  thumbColor: activeThumbColor,
-                                  inactiveTrackColor: inactiveTrackColor,
-                                  onChanged: (_) => widget.appState.toggleCalendar(),
-                                ),
-                              ],
+                                  const SizedBox(width: 12),
+                                  CupertinoSwitch(
+                                    value: widget.appState.showCalendar,
+                                    activeTrackColor: activeToggleColor,
+                                    thumbColor: activeThumbColor,
+                                    inactiveTrackColor: inactiveTrackColor,
+                                    onChanged: (_) => widget.appState.toggleCalendar(),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           Divider(height: 1, color: dividerColor, indent: 60),
 
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.timer_outlined, color: textColor, size: 24),
-                                      const SizedBox(width: 15),
-                                      Expanded(
-                                        child: Text(
-                                          'Rest Timer',
-                                          style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                          BouncingWidget(
+                            pressedScale: 0.965,
+                            releaseOvershoot: 1.025,
+                            onTap: () => widget.appState.toggleTimer(),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        AnimatedScale(
+                                          scale: widget.appState.showTimer ? 1.10 : 1.0,
+                                          duration: const Duration(milliseconds: 220),
+                                          curve: Curves.easeOutBack,
+                                          child: Icon(Icons.timer_outlined, color: textColor, size: 24),
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(width: 15),
+                                        Expanded(
+                                          child: Text(
+                                            'Rest Timer',
+                                            style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                CupertinoSwitch(
-                                  value: widget.appState.showTimer,
-                                  activeTrackColor: activeToggleColor,
-                                  thumbColor: activeThumbColor,
-                                  inactiveTrackColor: inactiveTrackColor,
-                                  onChanged: (_) => widget.appState.toggleTimer(),
-                                ),
-                              ],
+                                  const SizedBox(width: 12),
+                                  CupertinoSwitch(
+                                    value: widget.appState.showTimer,
+                                    activeTrackColor: activeToggleColor,
+                                    thumbColor: activeThumbColor,
+                                    inactiveTrackColor: inactiveTrackColor,
+                                    onChanged: (_) => widget.appState.toggleTimer(),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           Divider(height: 1, color: dividerColor),
@@ -1525,8 +1563,7 @@ class _SettingsPageState extends State<SettingsPage> {
                               return BouncingWidget(
                                 onTap: () => Navigator.push(
                                   context,
-                                  buildAnchoredPageRoute(
-                                    anchorContext: measCtx,
+                                  buildSlidePageRoute(
                                     builder: (context) => MeasurementsPage(appState: widget.appState),
                                   ),
                                 ),
@@ -1608,8 +1645,7 @@ class _SettingsPageState extends State<SettingsPage> {
                               return BouncingWidget(
                                 onTap: () => Navigator.push(
                                   context,
-                                  buildAnchoredPageRoute(
-                                    anchorContext: healthCtx,
+                                  buildSlidePageRoute(
                                     builder: (context) => GoogleHealthPage(appState: widget.appState),
                                   ),
                                 ),
@@ -1680,8 +1716,7 @@ class _SettingsPageState extends State<SettingsPage> {
                               return BouncingWidget(
                                 onTap: () => Navigator.push(
                                   context,
-                                  buildAnchoredPageRoute(
-                                    anchorContext: guideCtx,
+                                  buildSlidePageRoute(
                                     builder: (context) => GuidePage(appState: widget.appState),
                                   ),
                                 ),
@@ -2019,8 +2054,7 @@ class _SettingsPageState extends State<SettingsPage> {
                               return BouncingWidget(
                                 onTap: () => Navigator.push(
                                   context,
-                                  buildAnchoredPageRoute(
-                                    anchorContext: licCtx,
+                                  buildSlidePageRoute(
                                     builder: (context) => AppLicensesPage(appState: widget.appState),
                                   ),
                                 ),
@@ -2073,8 +2107,7 @@ class _SettingsPageState extends State<SettingsPage> {
                               return BouncingWidget(
                                 onTap: () => Navigator.push(
                                   context,
-                                  buildAnchoredPageRoute(
-                                    anchorContext: legalCtx,
+                                  buildSlidePageRoute(
                                     builder: (context) => LegalCompliancePage(appState: widget.appState),
                                   ),
                                 ),
@@ -2105,9 +2138,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         ],
                       ),
                     ),
-                              ],
-                            )
-                          : const SizedBox(height: 400),
+                      ],
                     ),
                   ],
                 ),

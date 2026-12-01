@@ -927,43 +927,50 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                             // Distance goal & units button (40x40, replaces extra map edit button)
                             BouncingWidget(
                               key: _distanceButtonKey,
+                              pressedScale: 0.80,
+                              releaseOvershoot: 1.14,
                               onTap: () => _showDistanceAndUnitsDialog(
                                 anchorContext: _distanceButtonKey.currentContext,
                               ),
-                              child: AppFrostedSurface(
-                                enabled: frostedEnabled && targetKm <= 0,
-                                intensity: blurIntensity,
-                                baseColor: targetKm > 0 ? runAccent : topBtnBg,
-                                isDark: isDark,
-                                width: 40,
-                                height: 40,
-                                shape: BoxShape.circle,
-                                backdropKey: _hudBackdropKey,
-                                border: frostedEnabled && targetKm <= 0
-                                    ? Border.all(
-                                        color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
-                                        width: 0.7,
-                                      )
-                                    : null,
-                                boxShadow: targetKm > 0
-                                    ? [
-                                        BoxShadow(
-                                          color: runAccent.withValues(alpha: 0.28),
-                                          blurRadius: 10,
-                                        ),
-                                      ]
-                                    : [],
-                                child: AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 200),
-                                  transitionBuilder: (child, anim) =>
-                                      ScaleTransition(scale: anim, child: child),
-                                  child: Icon(
-                                    targetKm > 0
-                                        ? Icons.flag_rounded
-                                        : Icons.flag_outlined,
-                                    key: ValueKey('dist_goal_${targetKm > 0}'),
-                                    color: targetKm > 0 ? onRunAccent : textColor,
-                                    size: 19,
+                              child: AnimatedScale(
+                                scale: targetKm > 0 ? 1.06 : 1.0,
+                                duration: const Duration(milliseconds: 220),
+                                curve: Curves.easeOutBack,
+                                child: AppFrostedSurface(
+                                  enabled: frostedEnabled && targetKm <= 0,
+                                  intensity: blurIntensity,
+                                  baseColor: targetKm > 0 ? runAccent : topBtnBg,
+                                  isDark: isDark,
+                                  width: 40,
+                                  height: 40,
+                                  shape: BoxShape.circle,
+                                  backdropKey: _hudBackdropKey,
+                                  border: frostedEnabled && targetKm <= 0
+                                      ? Border.all(
+                                          color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
+                                          width: 0.7,
+                                        )
+                                      : null,
+                                  boxShadow: targetKm > 0
+                                      ? [
+                                          BoxShadow(
+                                            color: runAccent.withValues(alpha: 0.28),
+                                            blurRadius: 10,
+                                          ),
+                                        ]
+                                      : [],
+                                  child: AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 200),
+                                    transitionBuilder: (child, anim) =>
+                                        ScaleTransition(scale: anim, child: child),
+                                    child: Icon(
+                                      targetKm > 0
+                                          ? Icons.flag_rounded
+                                          : Icons.flag_outlined,
+                                      key: ValueKey('dist_goal_${targetKm > 0}'),
+                                      color: targetKm > 0 ? onRunAccent : textColor,
+                                      size: 19,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -972,39 +979,46 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                             // Icon-only Map toggle (40x40, borderless, micro scale+fade icon switch)
                             BouncingWidget(
                               key: _mapToggleKey,
+                              pressedScale: 0.80,
+                              releaseOvershoot: 1.14,
                               onTap: _toggleMap,
-                              child: AppFrostedSurface(
-                                enabled: frostedEnabled && !mapEnabled,
-                                intensity: blurIntensity,
-                                baseColor: mapEnabled ? runAccent : topBtnBg,
-                                isDark: isDark,
-                                width: 40,
-                                height: 40,
-                                shape: BoxShape.circle,
-                                backdropKey: _hudBackdropKey,
-                                border: frostedEnabled && !mapEnabled
-                                    ? Border.all(
-                                        color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
-                                        width: 0.7,
-                                      )
-                                    : null,
-                                boxShadow: mapEnabled
-                                    ? [
-                                        BoxShadow(
-                                          color: runAccent.withValues(alpha: 0.28),
-                                          blurRadius: 10,
-                                        ),
-                                      ]
-                                    : [],
-                                child: AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 200),
-                                  transitionBuilder: (child, anim) =>
-                                      ScaleTransition(scale: anim, child: child),
-                                  child: Icon(
-                                    mapEnabled ? Icons.map_rounded : Icons.map_outlined,
-                                    key: ValueKey('map_ico_$mapEnabled'),
-                                    size: 19,
-                                    color: mapEnabled ? onRunAccent : textColor,
+                              child: AnimatedScale(
+                                scale: mapEnabled ? 1.06 : 1.0,
+                                duration: const Duration(milliseconds: 220),
+                                curve: Curves.easeOutBack,
+                                child: AppFrostedSurface(
+                                  enabled: frostedEnabled && !mapEnabled,
+                                  intensity: blurIntensity,
+                                  baseColor: mapEnabled ? runAccent : topBtnBg,
+                                  isDark: isDark,
+                                  width: 40,
+                                  height: 40,
+                                  shape: BoxShape.circle,
+                                  backdropKey: _hudBackdropKey,
+                                  border: frostedEnabled && !mapEnabled
+                                      ? Border.all(
+                                          color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
+                                          width: 0.7,
+                                        )
+                                      : null,
+                                  boxShadow: mapEnabled
+                                      ? [
+                                          BoxShadow(
+                                            color: runAccent.withValues(alpha: 0.28),
+                                            blurRadius: 10,
+                                          ),
+                                        ]
+                                      : [],
+                                  child: AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 200),
+                                    transitionBuilder: (child, anim) =>
+                                        ScaleTransition(scale: anim, child: child),
+                                    child: Icon(
+                                      mapEnabled ? Icons.map_rounded : Icons.map_outlined,
+                                      key: ValueKey('map_ico_$mapEnabled'),
+                                      size: 19,
+                                      color: mapEnabled ? onRunAccent : textColor,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1012,41 +1026,48 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                             const SizedBox(width: 8),
                             // Icon-only optional GPS toggle (40x40, borderless)
                             BouncingWidget(
+                              pressedScale: 0.80,
+                              releaseOvershoot: 1.14,
                               onTap: _toggleLocationService,
-                              child: AppFrostedSurface(
-                                enabled: frostedEnabled && !gpsEnabled,
-                                intensity: blurIntensity,
-                                baseColor: gpsEnabled ? runAccent : topBtnBg,
-                                isDark: isDark,
-                                width: 40,
-                                height: 40,
-                                shape: BoxShape.circle,
-                                backdropKey: _hudBackdropKey,
-                                border: frostedEnabled && !gpsEnabled
-                                    ? Border.all(
-                                        color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
-                                        width: 0.7,
-                                      )
-                                    : null,
-                                boxShadow: gpsEnabled
-                                    ? [
-                                        BoxShadow(
-                                          color: runAccent.withValues(alpha: 0.28),
-                                          blurRadius: 10,
-                                        ),
-                                      ]
-                                    : [],
-                                child: AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 200),
-                                  transitionBuilder: (child, anim) =>
-                                      ScaleTransition(scale: anim, child: child),
-                                  child: Icon(
-                                    gpsEnabled
-                                        ? Icons.gps_fixed_rounded
-                                        : Icons.gps_off_rounded,
-                                    key: ValueKey('gps_ico_$gpsEnabled'),
-                                    size: 19,
-                                    color: gpsEnabled ? onRunAccent : textColor,
+                              child: AnimatedScale(
+                                scale: gpsEnabled ? 1.06 : 1.0,
+                                duration: const Duration(milliseconds: 220),
+                                curve: Curves.easeOutBack,
+                                child: AppFrostedSurface(
+                                  enabled: frostedEnabled && !gpsEnabled,
+                                  intensity: blurIntensity,
+                                  baseColor: gpsEnabled ? runAccent : topBtnBg,
+                                  isDark: isDark,
+                                  width: 40,
+                                  height: 40,
+                                  shape: BoxShape.circle,
+                                  backdropKey: _hudBackdropKey,
+                                  border: frostedEnabled && !gpsEnabled
+                                      ? Border.all(
+                                          color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
+                                          width: 0.7,
+                                        )
+                                      : null,
+                                  boxShadow: gpsEnabled
+                                      ? [
+                                          BoxShadow(
+                                            color: runAccent.withValues(alpha: 0.28),
+                                            blurRadius: 10,
+                                          ),
+                                        ]
+                                      : [],
+                                  child: AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 200),
+                                    transitionBuilder: (child, anim) =>
+                                        ScaleTransition(scale: anim, child: child),
+                                    child: Icon(
+                                      gpsEnabled
+                                          ? Icons.gps_fixed_rounded
+                                          : Icons.gps_off_rounded,
+                                      key: ValueKey('gps_ico_$gpsEnabled'),
+                                      size: 19,
+                                      color: gpsEnabled ? onRunAccent : textColor,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1406,6 +1427,8 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                               child: !isRunning
                                   ? BouncingWidget(
                                       key: const ValueKey('run_btn'),
+                                      pressedScale: 0.85,
+                                      releaseOvershoot: 1.12,
                                       onTap: _startRun,
                                       child: Container(
                                         height: 62,
@@ -1447,6 +1470,8 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         BouncingWidget(
+                                          pressedScale: 0.84,
+                                          releaseOvershoot: 1.12,
                                           onTap: _togglePauseResume,
                                           child: AppFrostedSurface(
                                             enabled: frostedEnabled && !isPaused,
@@ -1490,6 +1515,8 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                                         ),
                                         const SizedBox(width: 8),
                                         BouncingWidget(
+                                          pressedScale: 0.84,
+                                          releaseOvershoot: 1.12,
                                           onTap: _finishRun,
                                           child: Container(
                                             height: 62,

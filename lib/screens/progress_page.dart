@@ -126,16 +126,16 @@ class _ProgressPageState extends State<ProgressPage> {
               Center(
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0.0, end: 1.0),
-                  duration: const Duration(milliseconds: 210),
-                  curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+                  duration: const Duration(milliseconds: 240),
+                  curve: const Cubic(0.20, 1.12, 0.36, 1.0),
                   builder: (context, value, child) {
                     if (value >= 0.995) return child!;
                     final Widget scaled = Transform.scale(
-                      scale: 0.90 + (0.10 * value),
+                      scale: 0.78 + (0.22 * value),
                       alignment: originAlignment,
                       child: child,
                     );
-                    final double alpha = (value / 0.42).clamp(0.0, 1.0);
+                    final double alpha = (value / 0.32).clamp(0.0, 1.0);
                     return alpha < 0.99
                         ? Opacity(opacity: alpha, child: scaled)
                         : scaled;
@@ -392,6 +392,8 @@ class _ProgressPageState extends State<ProgressPage> {
                   padding: EdgeInsets.only(bottom: widget.showBackButton ? 0 : 74),
                   child: Builder(
                     builder: (fabCtx) => BouncingWidget(
+                      pressedScale: 0.80,
+                      releaseOvershoot: 1.14,
                       onTap: () {
                         HapticFeedback.lightImpact();
                         _showGoogleHealthFabDialog(
@@ -533,7 +535,11 @@ class _ProgressPageState extends State<ProgressPage> {
                                               children: [
                                                 Builder(
                                                   builder: (addBtnCtx) {
-                                                    return BouncingWidget(
+                                                    return BouncyActionButton(
+                                                      pressedScale: 0.78,
+                                                      releaseOvershoot: 1.15,
+                                                      twistTurns: 0.25,
+                                                      cumulativeTwist: true,
                                                       onTap: () => _showAddWeightDialog(
                                                         context,
                                                         name,
@@ -550,14 +556,17 @@ class _ProgressPageState extends State<ProgressPage> {
                                                 const SizedBox(width: 12),
                                                 Builder(
                                                   builder: (chartBtnCtx) {
-                                                    return BouncingWidget(
+                                                    return BouncyActionButton(
+                                                      pressedScale: 0.80,
+                                                      releaseOvershoot: 1.14,
+                                                      twistTurns: -0.05,
+                                                      cumulativeTwist: false,
                                                       onTap: () {
                                                         if (records.isNotEmpty) {
                                                           HapticFeedback.lightImpact();
                                                           Navigator.push(
                                                             context,
-                                                            buildAnchoredPageRoute(
-                                                              anchorContext: chartBtnCtx,
+                                                            buildSlidePageRoute(
                                                               builder: (context) => ChartPage(
                                                                 appState: widget.appState,
                                                                 exerciseName: name,
@@ -743,14 +752,19 @@ class _ProgressPageState extends State<ProgressPage> {
                                         pressedScale: 0.95,
                                         onTap: () => _switchTab(0),
                                         child: Center(
-                                          child: AnimatedDefaultTextStyle(
-                                            duration: const Duration(milliseconds: 220),
-                                            style: TextStyle(
-                                              color: _selectedTab == 0 ? invertedColor : textColor,
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 13,
+                                          child: AnimatedScale(
+                                            scale: _selectedTab == 0 ? 1.05 : 1.0,
+                                            duration: const Duration(milliseconds: 200),
+                                            curve: Curves.easeOutBack,
+                                            child: AnimatedDefaultTextStyle(
+                                              duration: const Duration(milliseconds: 220),
+                                              style: TextStyle(
+                                                color: _selectedTab == 0 ? invertedColor : textColor,
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 13,
+                                              ),
+                                              child: const Text('Exercises'),
                                             ),
-                                            child: const Text('Exercises'),
                                           ),
                                         ),
                                       ),
@@ -760,27 +774,32 @@ class _ProgressPageState extends State<ProgressPage> {
                                         pressedScale: 0.95,
                                         onTap: () => _switchTab(1),
                                         child: Center(
-                                          child: Row(
-                                            mainAxisAlignment: MainAxisAlignment.center,
-                                            children: [
-                                              AnimatedDefaultTextStyle(
-                                                duration: const Duration(milliseconds: 220),
-                                                style: TextStyle(
-                                                  color: _selectedTab == 1 ? invertedColor : textColor,
-                                                  fontWeight: FontWeight.w600,
-                                                  fontSize: 13,
+                                          child: AnimatedScale(
+                                            scale: _selectedTab == 1 ? 1.05 : 1.0,
+                                            duration: const Duration(milliseconds: 200),
+                                            curve: Curves.easeOutBack,
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                AnimatedDefaultTextStyle(
+                                                  duration: const Duration(milliseconds: 220),
+                                                  style: TextStyle(
+                                                    color: _selectedTab == 1 ? invertedColor : textColor,
+                                                    fontWeight: FontWeight.w600,
+                                                    fontSize: 13,
+                                                  ),
+                                                  child: const Text('Sessions'),
                                                 ),
-                                                child: const Text('Sessions'),
-                                              ),
-                                              if (widget.appState.activeSession != null) ...[
-                                                const SizedBox(width: 6),
-                                                LivePulseDot(
-                                                  color: widget.appState.resolveLiveIndicatorColor(context),
-                                                  size: 7,
-                                                  isAnimating: true,
-                                                ),
+                                                if (widget.appState.activeSession != null) ...[
+                                                  const SizedBox(width: 6),
+                                                  LivePulseDot(
+                                                    color: widget.appState.resolveLiveIndicatorColor(context),
+                                                    size: 7,
+                                                    isAnimating: true,
+                                                  ),
+                                                ],
                                               ],
-                                            ],
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -790,14 +809,19 @@ class _ProgressPageState extends State<ProgressPage> {
                                         pressedScale: 0.95,
                                         onTap: () => _switchTab(2),
                                         child: Center(
-                                          child: AnimatedDefaultTextStyle(
-                                            duration: const Duration(milliseconds: 220),
-                                            style: TextStyle(
-                                              color: _selectedTab == 2 ? invertedColor : textColor,
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 13,
+                                          child: AnimatedScale(
+                                            scale: _selectedTab == 2 ? 1.05 : 1.0,
+                                            duration: const Duration(milliseconds: 200),
+                                            curve: Curves.easeOutBack,
+                                            child: AnimatedDefaultTextStyle(
+                                              duration: const Duration(milliseconds: 220),
+                                              style: TextStyle(
+                                                color: _selectedTab == 2 ? invertedColor : textColor,
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 13,
+                                              ),
+                                              child: const Text('Runs'),
                                             ),
-                                            child: const Text('Runs'),
                                           ),
                                         ),
                                       ),
@@ -2193,8 +2217,7 @@ class _ProgressPageState extends State<ProgressPage> {
                     Navigator.pop(dialogCtx);
                     Navigator.push(
                       context,
-                      buildAnchoredPageRoute(
-                        anchorContext: anchorContext,
+                      buildSlidePageRoute(
                         builder: (_) => GoogleHealthPage(appState: widget.appState),
                       ),
                     );
@@ -2710,7 +2733,8 @@ class _FilterChip extends StatelessWidget {
       builder: (context, selectedFilter, _) {
         bool isSelected = selectedFilter == dayId;
         return BouncingWidget(
-          pressedScale: 0.92,
+          pressedScale: 0.88,
+          releaseOvershoot: 1.09,
           onTap: () {
             HapticFeedback.selectionClick();
             selectedFilterNotifier.value = dayId;

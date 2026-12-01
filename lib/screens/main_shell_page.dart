@@ -18,160 +18,102 @@ class MainShellPage extends StatefulWidget {
   State<MainShellPage> createState() => _MainShellPageState();
 }
 
-class _MainShellPageState extends State<MainShellPage>
-    with SingleTickerProviderStateMixin {
+class _MainShellPageState extends State<MainShellPage> {
   int _currentIndex = 0;
-  int? _fromIndex;
-  int? _toIndex;
-  int _slideDirection = 1;
-  bool _isDragging = false;
-  double _dragAccumulatedDx = 0.0;
+  int? _programmaticTarget;
+  int _navAnimToken = 0;
 
-  late final AnimationController _slideController;
+  late final PageController _pageController;
   final ValueNotifier<bool> _lockOuterSwipeNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _runningPageActiveNotifier = ValueNotifier<bool>(false);
-
-  // Pre-warm secondary tabs in staggered idle intervals so even the very first
-  // tap slides smoothly without frame drops or teleporting.
-  final List<bool> _mountedTabs = [true, false, false, false];
   late final List<Widget> _pages;
 
   @override
   void initState() {
     super.initState();
-    _slideController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 300),
-    );
-    _slideController.addStatusListener(_handleSlideStatus);
+    _pageController = PageController(initialPage: 0);
 
     _pages = [
-      HomePage(appState: widget.appState),
-      RunningPage(
-        appState: widget.appState,
-        isActiveListenable: _runningPageActiveNotifier,
-        onMapTouchActiveChanged: (active) {
-          if (_lockOuterSwipeNotifier.value != active) {
-            _lockOuterSwipeNotifier.value = active;
-          }
-        },
+      _KeepAliveTabPage(
+        key: const ValueKey('tab_slot_0'),
+        child: HomePage(appState: widget.appState),
       ),
-      MeasurementsPage(appState: widget.appState, showBackButton: false),
-      ProgressPage(appState: widget.appState, showBackButton: false),
+      _KeepAliveTabPage(
+        key: const ValueKey('tab_slot_1'),
+        child: RunningPage(
+          appState: widget.appState,
+          isActiveListenable: _runningPageActiveNotifier,
+          onMapTouchActiveChanged: (active) {
+            if (_lockOuterSwipeNotifier.value != active) {
+              _lockOuterSwipeNotifier.value = active;
+            }
+          },
+        ),
+      ),
+      _KeepAliveTabPage(
+        key: const ValueKey('tab_slot_2'),
+        child: MeasurementsPage(appState: widget.appState, showBackButton: false),
+      ),
+      _KeepAliveTabPage(
+        key: const ValueKey('tab_slot_3'),
+        child: ProgressPage(appState: widget.appState, showBackButton: false),
+      ),
     ];
-
-    Future.delayed(const Duration(milliseconds: 160), () => _warmTab(1));
-    Future.delayed(const Duration(milliseconds: 320), () => _warmTab(2));
-    Future.delayed(const Duration(milliseconds: 480), () => _warmTab(3));
-  }
-
-  void _warmTab(int index) {
-    if (!mounted || _mountedTabs[index]) return;
-    setState(() => _mountedTabs[index] = true);
   }
 
   @override
   void dispose() {
-    _slideController.removeStatusListener(_handleSlideStatus);
-    _slideController.dispose();
+    _pageController.dispose();
     _lockOuterSwipeNotifier.dispose();
     _runningPageActiveNotifier.dispose();
     super.dispose();
   }
 
-  void _handleSlideStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed || status == AnimationStatus.dismissed) {
-      if (!mounted) return;
-      setState(() {
-        _fromIndex = null;
-        _toIndex = null;
-        _isDragging = false;
-      });
-      _runningPageActiveNotifier.value = (_currentIndex == 1);
-    }
-  }
-
   void _selectTab(int index) {
-    if (_currentIndex == index && _fromIndex == null) return;
+    final bool isAnimating = _programmaticTarget != null;
+    if (_currentIndex == index && !isAnimating) return;
+
     HapticFeedback.selectionClick();
     FocusManager.instance.primaryFocus?.unfocus();
 
-    final int prev = _currentIndex;
-    final bool needsMountWait = !_mountedTabs[index];
+    final int currentPage = _pageController.hasClients
+        ? (_pageController.page?.round() ?? _currentIndex)
+        : _currentIndex;
+    final int distance = (index - currentPage).abs();
+    final int token = ++_navAnimToken;
 
     _runningPageActiveNotifier.value = false;
     setState(() {
-      _mountedTabs[index] = true;
-      _fromIndex = prev;
-      _toIndex = index;
-      _slideDirection = index >= prev ? 1 : -1;
+      _programmaticTarget = index;
       _currentIndex = index;
-      _isDragging = false;
     });
 
-    if (needsMountWait) {
-      // Let the newly mounted page build & paint its RepaintBoundary before sliding
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _toIndex == index) {
-          _slideController.forward(from: 0.0);
-        }
-      });
-    } else {
-      _slideController.forward(from: 0.0);
-    }
+    if (!_pageController.hasClients) return;
+    final int durationMs = (280 + distance * 55).clamp(320, 420);
+    _pageController
+        .animateToPage(
+          index,
+          duration: Duration(milliseconds: durationMs),
+          curve: const Cubic(0.32, 0.72, 0.0, 1.0),
+        )
+        .whenComplete(() {
+      if (!mounted || token != _navAnimToken) return;
+      _programmaticTarget = null;
+      _runningPageActiveNotifier.value = (_currentIndex == 1);
+    });
   }
 
-  void _onHorizontalDragStart(DragStartDetails details) {
-    if (_lockOuterSwipeNotifier.value || _slideController.isAnimating) return;
-    _dragAccumulatedDx = 0.0;
-    _isDragging = false;
-  }
-
-  void _onHorizontalDragUpdate(DragUpdateDetails details) {
-    if (_lockOuterSwipeNotifier.value || _slideController.isAnimating) return;
-    _dragAccumulatedDx += details.delta.dx;
-
-    if (!_isDragging) {
-      if (_dragAccumulatedDx.abs() < 8.0) return;
-      final int dir = _dragAccumulatedDx < 0 ? 1 : -1;
-      final int target = _currentIndex + dir;
-      if (target < 0 || target >= _pages.length) return;
-
-      _runningPageActiveNotifier.value = false;
-      setState(() {
-        _mountedTabs[target] = true;
-        _fromIndex = _currentIndex;
-        _toIndex = target;
-        _slideDirection = dir;
-        _isDragging = true;
-      });
+  void _onPageChanged(int page) {
+    if (_programmaticTarget != null) {
+      // Ignore intermediate pages crossed during a multi-tab programmatic slide.
+      return;
     }
-
-    if (_isDragging && _toIndex != null) {
-      final double width = MediaQuery.of(context).size.width.clamp(1.0, 2000.0);
-      final double signedProgress = (-_slideDirection * _dragAccumulatedDx) / width;
-      _slideController.value = signedProgress.clamp(0.0, 1.0);
-    }
-  }
-
-  void _onHorizontalDragEnd(DragEndDetails details) {
-    if (!_isDragging || _toIndex == null) return;
-    final double vx = details.primaryVelocity ?? 0.0;
-    final bool flingForward = (_slideDirection == 1 && vx < -320) ||
-        (_slideDirection == -1 && vx > 320);
-
-    if (_slideController.value > 0.28 || flingForward) {
+    if (_currentIndex != page) {
       HapticFeedback.selectionClick();
       FocusManager.instance.primaryFocus?.unfocus();
-      setState(() {
-        _currentIndex = _toIndex!;
-        _isDragging = false;
-      });
-      _slideController.forward();
-    } else {
-      _isDragging = false;
-      _slideController.reverse();
+      setState(() => _currentIndex = page);
     }
+    _runningPageActiveNotifier.value = (page == 1);
   }
 
   @override
@@ -183,91 +125,20 @@ class _MainShellPageState extends State<MainShellPage>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onHorizontalDragStart: _onHorizontalDragStart,
-            onHorizontalDragUpdate: _onHorizontalDragUpdate,
-            onHorizontalDragEnd: _onHorizontalDragEnd,
-            child: AnimatedBuilder(
-              animation: _slideController,
-              builder: (context, _) {
-                final bool isSliding = _fromIndex != null && _toIndex != null;
-                final double t = _isDragging
-                    ? _slideController.value
-                    : Curves.easeOutCubic.transform(_slideController.value);
-
-                return Stack(
-                  fit: StackFit.expand,
-                  children: List.generate(_pages.length, (i) {
-                    if (!_mountedTabs[i]) {
-                      return const SizedBox.shrink();
-                    }
-
-                    if (!isSliding) {
-                      final bool isActive = i == _currentIndex;
-                      return Offstage(
-                        key: ValueKey('tab_slot_$i'),
-                        offstage: !isActive,
-                        child: TickerMode(
-                          enabled: isActive,
-                          child: RepaintBoundary(child: _pages[i]),
-                        ),
-                      );
-                    }
-
-                    if (i == _fromIndex) {
-                      final double parallaxFactor = _isDragging ? 1.0 : 0.32;
-                      final double scrimAlpha = _isDragging ? 0.0 : (0.16 * t);
-                      return IgnorePointer(
-                        key: ValueKey('tab_slot_$i'),
-                        child: TickerMode(
-                          enabled: false,
-                          child: FractionalTranslation(
-                            translation: Offset(-_slideDirection * t * parallaxFactor, 0.0),
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                RepaintBoundary(child: _pages[i]),
-                                if (scrimAlpha > 0.005)
-                                  ColoredBox(
-                                    color: Colors.black.withValues(alpha: scrimAlpha),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    }
-
-                    if (i == _toIndex) {
-                      final double scale = _isDragging ? 1.0 : (0.985 + 0.015 * t);
-                      final Widget translated = FractionalTranslation(
-                        translation: Offset(_slideDirection * (1.0 - t), 0.0),
-                        child: RepaintBoundary(child: _pages[i]),
-                      );
-                      return IgnorePointer(
-                        key: ValueKey('tab_slot_$i'),
-                        child: TickerMode(
-                          enabled: false,
-                          child: scale == 1.0
-                              ? translated
-                              : Transform.scale(scale: scale, child: translated),
-                        ),
-                      );
-                    }
-
-                    return Offstage(
-                      key: ValueKey('tab_slot_$i'),
-                      offstage: true,
-                      child: TickerMode(
-                        enabled: false,
-                        child: RepaintBoundary(child: _pages[i]),
-                      ),
-                    );
-                  }),
-                );
-              },
-            ),
+          ValueListenableBuilder<bool>(
+            valueListenable: _lockOuterSwipeNotifier,
+            builder: (context, lockSwipe, _) {
+              return PageView(
+                key: const Key('main_shell_page_view'),
+                controller: _pageController,
+                allowImplicitScrolling: true,
+                physics: lockSwipe
+                    ? const NeverScrollableScrollPhysics()
+                    : const BouncingScrollPhysics(parent: PageScrollPhysics()),
+                onPageChanged: _onPageChanged,
+                children: _pages,
+              );
+            },
           ),
           Positioned(
             left: 22,
@@ -419,8 +290,8 @@ class _NavBarIconItemState extends State<_NavBarIconItem> {
 
   @override
   Widget build(BuildContext context) {
-    final double targetScale = _isPressed ? 0.84 : (widget.isSelected ? 1.15 : 1.0);
-    final double targetLiftY = _isPressed ? 0.5 : (widget.isSelected ? -1.4 : 0.0);
+    final double targetScale = _isPressed ? 0.78 : (widget.isSelected ? 1.18 : 1.0);
+    final double targetLiftY = _isPressed ? 1.0 : (widget.isSelected ? -1.8 : 0.0);
     final Color iconColor =
         widget.isSelected ? widget.accentColor : widget.inactiveColor;
 
@@ -589,4 +460,25 @@ class _StockUpPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _StockUpPainter oldDelegate) =>
       oldDelegate.color != color;
+}
+
+class _KeepAliveTabPage extends StatefulWidget {
+  final Widget child;
+
+  const _KeepAliveTabPage({super.key, required this.child});
+
+  @override
+  State<_KeepAliveTabPage> createState() => _KeepAliveTabPageState();
+}
+
+class _KeepAliveTabPageState extends State<_KeepAliveTabPage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return RepaintBoundary(child: widget.child);
+  }
 }

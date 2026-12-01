@@ -35,6 +35,7 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
   String _selectedMuscleId = 'chest';
   String _quickUnit = 'cm';
   String _lastStateFingerprint = '';
+  int _logPlusSpinSteps = 0;
 
   @override
   void initState() {
@@ -551,12 +552,20 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Container(
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 240),
+                        curve: Curves.easeOutBack,
                         width: 10,
                         height: 10,
                         decoration: BoxDecoration(
                           color: muscleHighlight,
                           shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: muscleHighlight.withValues(alpha: 0.45),
+                              blurRadius: 6,
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(width: 9),
@@ -564,26 +573,34 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              activeZone.displayName,
-                              style: TextStyle(
-                                color: textColor,
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
+                            MicroValueSwitcher(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                activeZone.displayName,
+                                key: ValueKey('zone_title_${activeZone.id}'),
+                                style: TextStyle(
+                                  color: textColor,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
-                            Text(
-                              matchedCat != null &&
-                                      matchedCat.name.trim().toLowerCase() !=
-                                          activeZone.displayName.trim().toLowerCase()
-                                  ? '${activeZone.subtitle} • ${matchedCat.name}'
-                                  : activeZone.subtitle,
-                              style: TextStyle(
-                                color: subTextColor,
-                                fontSize: 11.5,
+                            MicroValueSwitcher(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                matchedCat != null &&
+                                        matchedCat.name.trim().toLowerCase() !=
+                                            activeZone.displayName.trim().toLowerCase()
+                                    ? '${activeZone.subtitle} • ${matchedCat.name}'
+                                    : activeZone.subtitle,
+                                key: ValueKey('zone_sub_${activeZone.id}_${matchedCat?.name}'),
+                                style: TextStyle(
+                                  color: subTextColor,
+                                  fontSize: 11.5,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
                           ],
                         ),
@@ -618,22 +635,31 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                             (() {
                               final Color deltaCol =
                                   isGain ? primaryColor : Colors.redAccent;
-                              return Container(
-                                margin: const EdgeInsets.only(top: 2),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
+                              return AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 220),
+                                switchInCurve: Curves.easeOutBack,
+                                transitionBuilder: (child, anim) => ScaleTransition(
+                                  scale: Tween<double>(begin: 0.88, end: 1.0).animate(anim),
+                                  child: FadeTransition(opacity: anim, child: child),
                                 ),
-                                decoration: BoxDecoration(
-                                  color: deltaCol.withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  deltaText,
-                                  style: TextStyle(
-                                    color: deltaCol,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
+                                child: Container(
+                                  key: ValueKey('atlas_delta_${activeZone.id}_$deltaText'),
+                                  margin: const EdgeInsets.only(top: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: deltaCol.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    deltaText,
+                                    style: TextStyle(
+                                      color: deltaCol,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               );
@@ -665,7 +691,9 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                         final bool sel = unit.toLowerCase() == u.toLowerCase();
                         return Padding(
                           padding: const EdgeInsets.only(right: 6),
-                          child: GestureDetector(
+                          child: BouncingWidget(
+                            pressedScale: 0.84,
+                            releaseOvershoot: 1.12,
                             onTap: () {
                               if (sel) return;
                               HapticFeedback.selectionClick();
@@ -679,22 +707,27 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                                 setState(() => _quickUnit = u);
                               }
                             },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 180),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: sel ? primaryColor : chipBg,
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: Text(
-                                u,
-                                style: TextStyle(
-                                  color: sel ? invertedColor : subTextColor,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
+                            child: AnimatedScale(
+                              scale: sel ? 1.06 : 0.96,
+                              duration: const Duration(milliseconds: 200),
+                              curve: Curves.easeOutBack,
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 180),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: sel ? primaryColor : chipBg,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Text(
+                                  u,
+                                  style: TextStyle(
+                                    color: sel ? invertedColor : subTextColor,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ),
@@ -705,47 +738,61 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                       Builder(
                         builder: (recCtx) {
                           return BouncingWidget(
-                            onTap: () => _recordForSelectedMuscle(
-                              recCtx,
-                              activeZone,
-                              matchedCat,
-                              isDark,
-                              useMaterialYou,
-                              scheme,
-                              dialogBg,
-                              textColor,
-                              primaryColor,
-                              invertedColor,
-                            ),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: primaryColor,
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.add_rounded,
-                                    color: invertedColor,
-                                    size: 16,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    records.isEmpty
-                                        ? 'Log ${matchedCat?.name ?? activeZone.defaultCategory}'
-                                        : 'Update',
-                                    style: TextStyle(
-                                      color: invertedColor,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
+                            pressedScale: 0.84,
+                            releaseOvershoot: 1.13,
+                            onTap: () {
+                              setState(() => _logPlusSpinSteps++);
+                              _recordForSelectedMuscle(
+                                recCtx,
+                                activeZone,
+                                matchedCat,
+                                isDark,
+                                useMaterialYou,
+                                scheme,
+                                dialogBg,
+                                textColor,
+                                primaryColor,
+                                invertedColor,
+                              );
+                            },
+                            child: AnimatedSize(
+                              duration: const Duration(milliseconds: 200),
+                              curve: Curves.easeOutCubic,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: primaryColor,
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    AnimatedRotation(
+                                      turns: _logPlusSpinSteps * 0.25,
+                                      duration: const Duration(milliseconds: 280),
+                                      curve: Curves.easeOutBack,
+                                      child: Icon(
+                                        Icons.add_rounded,
+                                        color: invertedColor,
+                                        size: 16,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      records.isEmpty
+                                          ? 'Log ${matchedCat?.name ?? activeZone.defaultCategory}'
+                                          : 'Update',
+                                      style: TextStyle(
+                                        color: invertedColor,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           );
@@ -883,39 +930,23 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
       backgroundColor: bgColor,
       floatingActionButton: Padding(
         padding: EdgeInsets.only(bottom: widget.showBackButton ? 0 : 74),
-        child: SpringScaleIn(
-          delay: const Duration(milliseconds: 180),
-          child: Builder(
-            builder: (fabCtx) {
-              return BouncingWidget(
-                onTap: () => _showAddCategoryDialog(
-                  context,
-                  isDark,
-                  useMaterialYou,
-                  scheme,
-                  dialogBg,
-                  textColor,
-                  anchorContext: fabCtx,
-                ),
-                child: Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: primaryColor,
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.3),
-                        blurRadius: 10,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
-                  ),
-                  child: Icon(Icons.add, color: invertedColor, size: 30),
-                ),
-              );
-            },
-          ),
+        child: Builder(
+          builder: (fabCtx) {
+            return BouncyPlusFab(
+              key: const Key('measurements_add_fab'),
+              backgroundColor: primaryColor,
+              iconColor: invertedColor,
+              onTap: () => _showAddCategoryDialog(
+                context,
+                isDark,
+                useMaterialYou,
+                scheme,
+                dialogBg,
+                textColor,
+                anchorContext: fabCtx,
+              ),
+            );
+          },
         ),
       ),
       body: Stack(
@@ -955,43 +986,58 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                 if (categories.isEmpty) {
                   return Padding(
                     padding: const EdgeInsets.only(top: 12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 28,
-                        horizontal: 20,
-                      ),
-                      decoration: BoxDecoration(
-                        color: cardColor,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: !isDark && !useMaterialYou
-                            ? [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.05),
-                                  blurRadius: 10,
+                    child: Builder(
+                      builder: (emptyCtx) => BouncingWidget(
+                        pressedScale: 0.94,
+                        releaseOvershoot: 1.06,
+                        onTap: () => _showAddCategoryDialog(
+                          context,
+                          isDark,
+                          useMaterialYou,
+                          scheme,
+                          dialogBg,
+                          textColor,
+                          anchorContext: emptyCtx,
+                        ),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 28,
+                            horizontal: 20,
+                          ),
+                          decoration: BoxDecoration(
+                            color: cardColor,
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: !isDark && !useMaterialYou
+                                ? [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.05),
+                                      blurRadius: 10,
+                                    ),
+                                  ]
+                                : [],
+                          ),
+                          child: Column(
+                            children: [
+                              Icon(Icons.straighten, color: subTextColor, size: 34),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Tap any muscle above to log its measurement',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: textColor,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
                                 ),
-                              ]
-                            : [],
-                      ),
-                      child: Column(
-                        children: [
-                          Icon(Icons.straighten, color: subTextColor, size: 34),
-                          const SizedBox(height: 10),
-                          Text(
-                            'Tap any muscle above to log its measurement',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: textColor,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                "Or tap '+' to add custom metrics like Weight or Body Fat",
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: subTextColor, fontSize: 13),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            "Or tap '+' to add custom metrics like Weight or Body Fat",
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: subTextColor, fontSize: 13),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   );
@@ -1183,7 +1229,11 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                                 children: [
                                   Builder(
                                     builder: (addRecCtx) {
-                                      return BouncingWidget(
+                                      return BouncyActionButton(
+                                        pressedScale: 0.78,
+                                        releaseOvershoot: 1.16,
+                                        twistTurns: 0.25,
+                                        cumulativeTwist: true,
                                         onTap: () => _showRecordDialog(
                                           context,
                                           category,
@@ -1212,7 +1262,11 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                                   const SizedBox(width: 8),
                                   Builder(
                                     builder: (delBtnCtx) {
-                                      return BouncingWidget(
+                                      return BouncyActionButton(
+                                        pressedScale: 0.80,
+                                        releaseOvershoot: 1.11,
+                                        twistTurns: -0.06,
+                                        cumulativeTwist: false,
                                         onTap: () {
                                           HapticFeedback.mediumImpact();
                                           showAnchoredGeneralDialog(
@@ -1361,7 +1415,9 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    GestureDetector(
+                                    BouncingWidget(
+                                      pressedScale: 0.78,
+                                      releaseOvershoot: 1.14,
                                       onTap: () {
                                         HapticFeedback.lightImpact();
                                         widget.appState.deleteMeasurementRecord(
@@ -1370,7 +1426,7 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                                         );
                                       },
                                       child: Padding(
-                                        padding: const EdgeInsets.all(2),
+                                        padding: const EdgeInsets.all(4),
                                         child: Icon(
                                           Icons.close_rounded,
                                           size: 15,

@@ -157,7 +157,6 @@ class _WelcomePageState extends State<WelcomePage> {
                     _buildFeatureSlide(
                       pageIndex: 0,
                       imagePath: 'assets/welcome_bg.webp',
-                      eyebrow: 'MY WORKOUTS  •  v2.5.0',
                       titleParts: ('Every\n', 'Rep ', 'Counts'),
                       subtitle:
                           'Build daily splits with RPE tracking, personal records, and a live rest notification.',
@@ -170,7 +169,6 @@ class _WelcomePageState extends State<WelcomePage> {
                     _buildFeatureSlide(
                       pageIndex: 1,
                       imagePath: 'assets/onboard2.webp',
-                      eyebrow: 'OUTDOOR GPS & TIMER',
                       titleParts: ('Run With\n', 'Zero ', 'Limits'),
                       subtitle:
                           'Map outdoor runs across four map styles, switch to Indoor Timer, and track calorie burn.',
@@ -183,7 +181,6 @@ class _WelcomePageState extends State<WelcomePage> {
                     _buildFeatureSlide(
                       pageIndex: 2,
                       imagePath: 'assets/onboard3.webp',
-                      eyebrow: 'BODY ATLAS & PR CHARTS',
                       titleParts: ('Master\nYour ', 'Physique', ''),
                       subtitle:
                           'Tap Male & Female anatomical muscle zones, track body metrics, and chart strength growth.',
@@ -196,7 +193,6 @@ class _WelcomePageState extends State<WelcomePage> {
                     _buildFeatureSlide(
                       pageIndex: 3,
                       imagePath: 'assets/onboard4.webp',
-                      eyebrow: 'CONNECTED & CRAFTED',
                       titleParts: ('Private.\nFluid. ', 'Yours.', ''),
                       subtitle:
                           'Sync wearables with Health Connect, theme with Material You & Frosted Glass, and back up to Drive.',
@@ -341,7 +337,6 @@ class _WelcomePageState extends State<WelcomePage> {
   Widget _buildFeatureSlide({
     required int pageIndex,
     required String imagePath,
-    required String eyebrow,
     required (String, String, String) titleParts,
     required String subtitle,
     required List<(IconData, String)> chips,
@@ -373,23 +368,11 @@ class _WelcomePageState extends State<WelcomePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   AnimatedEntrance(
-                    key: ValueKey('eyebrow_${pageIndex}_$isActive'),
-                    index: 0,
-                    slideOffset: 12,
-                    delay: const Duration(milliseconds: 45),
-                    duration: const Duration(milliseconds: 380),
-                    child: _buildEyebrowPill(
-                      key: Key('welcome_eyebrow_$pageIndex'),
-                      label: eyebrow,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  AnimatedEntrance(
                     key: ValueKey('title_${pageIndex}_$isActive'),
-                    index: 1,
+                    index: 0,
                     slideOffset: 16,
-                    delay: const Duration(milliseconds: 55),
-                    duration: const Duration(milliseconds: 420),
+                    delay: const Duration(milliseconds: 45),
+                    duration: const Duration(milliseconds: 400),
                     child: _buildStylishTitle(
                       titleParts.$1,
                       titleParts.$2,
@@ -399,19 +382,21 @@ class _WelcomePageState extends State<WelcomePage> {
                   const SizedBox(height: 16),
                   AnimatedEntrance(
                     key: ValueKey('sub_${pageIndex}_$isActive'),
-                    index: 2,
+                    index: 1,
                     slideOffset: 14,
-                    delay: const Duration(milliseconds: 65),
-                    duration: const Duration(milliseconds: 420),
+                    delay: const Duration(milliseconds: 55),
+                    duration: const Duration(milliseconds: 400),
                     child: _buildSubtitle(subtitle),
                   ),
                   const SizedBox(height: 18),
                   AnimatedEntrance(
                     key: ValueKey('chips_${pageIndex}_$isActive'),
-                    index: 3,
+                    index: 2,
                     slideOffset: 12,
-                    delay: const Duration(milliseconds: 65),
-                    duration: const Duration(milliseconds: 420),
+                    beginScale: 0.94,
+                    delay: const Duration(milliseconds: 55),
+                    duration: const Duration(milliseconds: 400),
+                    curve: const Cubic(0.20, 1.08, 0.36, 1.0),
                     child: Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -466,21 +451,10 @@ class _WelcomePageState extends State<WelcomePage> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     AnimatedEntrance(
-                      key: ValueKey('eyebrow_4_$isActive'),
-                      index: 0,
-                      slideOffset: 12,
-                      delay: const Duration(milliseconds: 45),
-                      child: _buildEyebrowPill(
-                        key: const Key('welcome_eyebrow_4'),
-                        label: 'PROFILE SETUP',
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    AnimatedEntrance(
                       key: ValueKey('title_4_$isActive'),
-                      index: 1,
+                      index: 0,
                       slideOffset: 16,
-                      delay: const Duration(milliseconds: 55),
+                      delay: const Duration(milliseconds: 45),
                       child: const Text(
                         "Who's lifting today?",
                         textAlign: TextAlign.center,
@@ -495,9 +469,11 @@ class _WelcomePageState extends State<WelcomePage> {
                     const SizedBox(height: 28),
                     AnimatedEntrance(
                       key: ValueKey('avatar_4_$isActive'),
-                      index: 2,
+                      index: 1,
                       slideOffset: 14,
-                      delay: const Duration(milliseconds: 65),
+                      beginScale: 0.90,
+                      delay: const Duration(milliseconds: 55),
+                      curve: const Cubic(0.20, 1.08, 0.36, 1.0),
                       child: BouncingWidget(
                         onTap: _pickProfileImage,
                         child: Container(
@@ -599,44 +575,6 @@ class _WelcomePageState extends State<WelcomePage> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildEyebrowPill({Key? key, required String label}) {
-    return Container(
-      key: key,
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.11),
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.18),
-          width: 0.7,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: const BoxDecoration(
-              color: _limeAccent,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 7),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.1,
-            ),
-          ),
-        ],
-      ),
     );
   }
 

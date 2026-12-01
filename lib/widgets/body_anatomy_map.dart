@@ -42,7 +42,7 @@ class _BodyGeometry {
 
 /// Interactive anatomical body widget matching the exact silhouette, proportions,
 /// and muscle anatomy of the reference diagrams across any screen size.
-class BodyAnatomyMap extends StatelessWidget {
+class BodyAnatomyMap extends StatefulWidget {
   final BodySex sex;
   final BodyViewSide side;
   final String? selectedMuscleId;
@@ -66,19 +66,55 @@ class BodyAnatomyMap extends StatelessWidget {
   static const double _vbHeight = 1024.0;
 
   @override
+  State<BodyAnatomyMap> createState() => _BodyAnatomyMapState();
+}
+
+class _BodyAnatomyMapState extends State<BodyAnatomyMap>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _tapController;
+  Offset? _rippleNormPoint;
+
+  @override
+  void initState() {
+    super.initState();
+    _tapController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant BodyAnatomyMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.sex != widget.sex || oldWidget.side != widget.side) {
+      _rippleNormPoint = null;
+      _tapController.reset();
+    }
+  }
+
+  @override
+  void dispose() {
+    _tapController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final _BodyGeometry geometry = _BodyGeometryCache.get(sex, side);
-    final Color activeColor = highlightColor ?? const Color(0xFFEB5344);
+    final _BodyGeometry geometry = _BodyGeometryCache.get(widget.sex, widget.side);
+    final Color activeColor = widget.highlightColor ?? const Color(0xFFEB5344);
 
     return AspectRatio(
-      aspectRatio: _vbWidth / _vbHeight,
+      aspectRatio: BodyAnatomyMap._vbWidth / BodyAnatomyMap._vbHeight,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final double w = constraints.maxWidth;
           final double h = constraints.maxHeight;
-          final double scale = math.min(w / _vbWidth, h / _vbHeight);
-          final double dx = (w - _vbWidth * scale) / 2.0;
-          final double dy = (h - _vbHeight * scale) / 2.0;
+          final double scale = math.min(
+            w / BodyAnatomyMap._vbWidth,
+            h / BodyAnatomyMap._vbHeight,
+          );
+          final double dx = (w - BodyAnatomyMap._vbWidth * scale) / 2.0;
+          final double dy = (h - BodyAnatomyMap._vbHeight * scale) / 2.0;
 
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -91,21 +127,57 @@ class BodyAnatomyMap extends StatelessWidget {
               final BodyMuscleZone? hit = _hitTest(geometry, norm);
               if (hit != null) {
                 HapticFeedback.selectionClick();
-                onMuscleSelected(hit);
+                _rippleNormPoint = norm;
+                _tapController.forward(from: 0.0);
+                widget.onMuscleSelected(hit);
               }
             },
-            child: RepaintBoundary(
-              child: CustomPaint(
-                size: Size(w, h),
-                isComplex: true,
-                willChange: false,
-                painter: _BodyAnatomyPainter(
-                  geometry: geometry,
-                  cacheKey: '${sex.name}_${side.name}_${isDarkSurface ? "d" : "l"}',
-                  selectedMuscleId: selectedMuscleId,
-                  measuredMuscleIds: measuredMuscleIds,
-                  activeColor: activeColor,
-                  isDarkSurface: isDarkSurface,
+            child: AnimatedBuilder(
+              animation: _tapController,
+              builder: (context, child) {
+                final double t = _tapController.value;
+                double flexScale = 1.0;
+                if (_tapController.isAnimating && t > 0.0 && t < 1.0) {
+                  // Crisp 1.0 -> 0.985 -> 1.012 -> 1.0 flex wave on muscle selection
+                  flexScale = 1.0 - math.sin(t * math.pi * 2.0) * (1.0 - t) * 0.014;
+                }
+                return Transform.scale(
+                  scale: flexScale,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      child!,
+                      if (_rippleNormPoint != null && t > 0.0 && t < 1.0)
+                        IgnorePointer(
+                          child: CustomPaint(
+                            painter: _MuscleTapRipplePainter(
+                              center: Offset(
+                                dx + _rippleNormPoint!.dx * scale,
+                                dy + _rippleNormPoint!.dy * scale,
+                              ),
+                              progress: t,
+                              color: activeColor,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  size: Size(w, h),
+                  isComplex: true,
+                  willChange: false,
+                  painter: _BodyAnatomyPainter(
+                    geometry: geometry,
+                    cacheKey:
+                        '${widget.sex.name}_${widget.side.name}_${widget.isDarkSurface ? "d" : "l"}',
+                    selectedMuscleId: widget.selectedMuscleId,
+                    measuredMuscleIds: widget.measuredMuscleIds,
+                    activeColor: activeColor,
+                    isDarkSurface: widget.isDarkSurface,
+                  ),
                 ),
               ),
             ),
@@ -139,6 +211,44 @@ class BodyAnatomyMap extends StatelessWidget {
     }
     return nearest;
   }
+}
+
+class _MuscleTapRipplePainter extends CustomPainter {
+  final Offset center;
+  final double progress;
+  final Color color;
+
+  const _MuscleTapRipplePainter({
+    required this.center,
+    required this.progress,
+    required this.color,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double eased = Curves.easeOutCubic.transform(progress);
+    final double alpha = ((1.0 - progress) * 0.60).clamp(0.0, 1.0);
+    final double radius = 8.0 + eased * 28.0;
+
+    final Paint ringPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.4 * (1.0 - eased * 0.55)
+      ..color = color.withValues(alpha: alpha);
+    canvas.drawCircle(center, radius, ringPaint);
+
+    if (progress < 0.55) {
+      final Paint fillPaint = Paint()
+        ..style = PaintingStyle.fill
+        ..color = color.withValues(alpha: ((0.55 - progress) * 0.35).clamp(0.0, 1.0));
+      canvas.drawCircle(center, radius * 0.72, fillPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MuscleTapRipplePainter oldDelegate) =>
+      oldDelegate.progress != progress ||
+      oldDelegate.center != center ||
+      oldDelegate.color != color;
 }
 
 class BodyAnatomyLookup {

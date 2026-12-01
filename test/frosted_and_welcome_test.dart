@@ -8,7 +8,10 @@ import 'package:flutter_application_8/screens/main_shell_page.dart';
 import 'package:flutter_application_8/screens/settings_page.dart';
 import 'package:flutter_application_8/screens/welcome_page.dart';
 import 'package:flutter_application_8/state/workout_state.dart';
+import 'package:flutter_application_8/widgets/anchored_popup.dart';
 import 'package:flutter_application_8/widgets/frosted_surface.dart';
+import 'package:flutter_application_8/widgets/profile_avatar_button.dart';
+import 'package:flutter_application_8/widgets/running_shoe_icon.dart';
 
 void main() {
   setUp(() {
@@ -158,8 +161,8 @@ void main() {
     });
   });
 
-  group('Home title & MainShell frosted dock', () {
-    testWidgets('HomePage title settles cleanly without infinite ticker and supports tap pulse',
+  group('Home static title, Profile pop-out & MainShell tab slide', () {
+    testWidgets('HomePage renders static My Workouts title cleanly with no animation wrapper',
         (tester) async {
       final state = WorkoutState();
       await state.loadData();
@@ -182,16 +185,56 @@ void main() {
       expect(find.text('My Schedule'), findsOneWidget);
       expect(find.text('My Schedule >'), findsNothing);
 
-      await tester.tap(titleFinder);
-      await tester.pump(const Duration(milliseconds: 120));
-      await tester.pumpAndSettle();
-      expect(titleFinder, findsOneWidget);
-
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     });
 
-    testWidgets('MainShellPage applies capped BackdropFilter to bottom dock only when enabled',
+    testWidgets('ProfileAvatarButton pops SettingsPage out from profile icon and buildSlidePageRoute slides',
+        (tester) async {
+      final state = WorkoutState();
+      await state.loadData();
+
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topRight,
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: ProfileAvatarButton(
+                  appState: state,
+                  textColor: Colors.white,
+                  borderColor: Colors.white24,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byType(ProfileAvatarButton));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+
+      // Pop-out uses anchored ScaleTransition starting near 0.05 (expanded < 1.0 mid-flight)
+      expect(find.byType(ScaleTransition), findsWidgets);
+
+      await tester.pump(const Duration(milliseconds: 360));
+      expect(find.byType(SettingsPage), findsOneWidget);
+
+      final route = buildSlidePageRoute<void>(builder: (_) => const SizedBox());
+      expect(route.runtimeType.toString(), contains('CupertinoPageRoute'));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
+    });
+
+    testWidgets('MainShellPage slides pages cleanly on navbar tap and blurs bottom dock when enabled',
         (tester) async {
       final state = WorkoutState();
       await state.loadData();
@@ -209,17 +252,56 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(BackdropFilter), findsNothing);
 
+      final State homeStateBefore = tester.state(find.byType(HomePage));
+
+      // Tapping Running nav icon slides PageView tabs smoothly side-by-side.
+      await tester.tap(find.byType(RunningShoeIcon));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 140));
+
+      final PageView pageView = tester.widget<PageView>(
+        find.byKey(const Key('main_shell_page_view')),
+      );
+      expect(pageView.controller!.page, greaterThan(0.0));
+      expect(pageView.controller!.page, lessThan(1.0));
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('tab_slot_0'))).dx,
+        lessThan(0.0),
+      );
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('tab_slot_1'))).dx,
+        greaterThan(0.0),
+      );
+
       state.toggleFrostedBlur();
       await tester.pumpAndSettle();
       expect(find.byType(BackdropFilter), findsWidgets);
+      expect(
+        tester.state(find.byType(HomePage, skipOffstage: false)),
+        same(homeStateBefore),
+      );
+
+      // Returning via navbar slides HomePage back cleanly without triggering FAB bounce.
+      await tester.tap(find.byIcon(Icons.fitness_center_rounded).last);
+      await tester.pumpAndSettle();
+      expect(tester.state(find.byType(HomePage)), same(homeStateBefore));
+      final Transform fabTransform = tester.widget<Transform>(
+        find
+            .descendant(
+              of: find.byKey(const Key('home_add_fab')),
+              matching: find.byType(Transform),
+            )
+            .first,
+      );
+      expect(fabTransform.transform.storage[0], closeTo(1.0, 0.001));
 
       await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
     });
   });
 
-  group('WelcomePage v2.5.0 showcase and onboarding flow', () {
-    testWidgets('displays v2.5.0 feature slides cleanly and completes profile setup',
+  group('WelcomePage clean slides without eyebrow clutter', () {
+    testWidgets('renders big titles + chips without eyebrow pills above titles and completes onboarding',
         (tester) async {
       final state = WorkoutState();
       await state.loadData();
@@ -237,8 +319,9 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 600));
 
-      // Slide 0: v2.5.0 badge & compact feature chips
-      expect(find.textContaining('v2.5.0'), findsOneWidget);
+      // Slide 0: clean title + feature chips, NO extra eyebrow text pill above title
+      expect(find.byKey(const Key('welcome_eyebrow_0')), findsNothing);
+      expect(find.textContaining('v2.5.0'), findsNothing);
       expect(find.text('Daily Splits'), findsOneWidget);
       expect(find.text('Live Rest Pill'), findsOneWidget);
 
