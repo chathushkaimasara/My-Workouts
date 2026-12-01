@@ -12,6 +12,7 @@ import '../state/workout_state.dart';
 import '../widgets/anchored_popup.dart';
 import '../widgets/body_profile_dialog.dart';
 import '../widgets/bouncing_widget.dart';
+import '../widgets/frosted_surface.dart';
 import '../widgets/live_pulse_dot.dart';
 import '../widgets/profile_avatar_button.dart';
 import '../widgets/route_preview_canvas.dart';
@@ -50,6 +51,7 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
 
   final GlobalKey _mapToggleKey = GlobalKey();
   final GlobalKey _distanceButtonKey = GlobalKey();
+  final BackdropKey _hudBackdropKey = BackdropKey();
 
   bool _hasHandledStop = false;
   String? _lastSavedStopKey;
@@ -812,9 +814,14 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
         final double topSafe = MediaQuery.of(context).padding.top;
         final double bottomSafe = MediaQuery.of(context).padding.bottom;
 
+        final bool frostedEnabled = widget.appState.frostedBlurEnabled;
+        final double blurIntensity = widget.appState.blurIntensity;
+
         return Scaffold(
           backgroundColor: bgColor,
-          body: Stack(
+          body: BackdropGroup(
+            backdropKey: _hudBackdropKey,
+            child: Stack(
             fit: StackFit.expand,
             children: [
               // 1. FULL-BLEED MAP OR ZERO-DATA ROUTE CANVAS
@@ -922,23 +929,29 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                               onTap: () => _showDistanceAndUnitsDialog(
                                 anchorContext: _distanceButtonKey.currentContext,
                               ),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 220),
-                                curve: Curves.easeOutCubic,
+                              child: AppFrostedSurface(
+                                enabled: frostedEnabled && targetKm <= 0,
+                                intensity: blurIntensity,
+                                baseColor: targetKm > 0 ? runAccent : topBtnBg,
+                                isDark: isDark,
                                 width: 40,
                                 height: 40,
-                                decoration: BoxDecoration(
-                                  color: targetKm > 0 ? runAccent : topBtnBg,
-                                  shape: BoxShape.circle,
-                                  boxShadow: targetKm > 0
-                                      ? [
-                                          BoxShadow(
-                                            color: runAccent.withValues(alpha: 0.28),
-                                            blurRadius: 10,
-                                          ),
-                                        ]
-                                      : [],
-                                ),
+                                shape: BoxShape.circle,
+                                backdropKey: _hudBackdropKey,
+                                border: frostedEnabled && targetKm <= 0
+                                    ? Border.all(
+                                        color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
+                                        width: 0.7,
+                                      )
+                                    : null,
+                                boxShadow: targetKm > 0
+                                    ? [
+                                        BoxShadow(
+                                          color: runAccent.withValues(alpha: 0.28),
+                                          blurRadius: 10,
+                                        ),
+                                      ]
+                                    : [],
                                 child: AnimatedSwitcher(
                                   duration: const Duration(milliseconds: 200),
                                   transitionBuilder: (child, anim) =>
@@ -959,23 +972,29 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                             BouncingWidget(
                               key: _mapToggleKey,
                               onTap: _toggleMap,
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 220),
-                                curve: Curves.easeOutCubic,
+                              child: AppFrostedSurface(
+                                enabled: frostedEnabled && !mapEnabled,
+                                intensity: blurIntensity,
+                                baseColor: mapEnabled ? runAccent : topBtnBg,
+                                isDark: isDark,
                                 width: 40,
                                 height: 40,
-                                decoration: BoxDecoration(
-                                  color: mapEnabled ? runAccent : topBtnBg,
-                                  shape: BoxShape.circle,
-                                  boxShadow: mapEnabled
-                                      ? [
-                                          BoxShadow(
-                                            color: runAccent.withValues(alpha: 0.28),
-                                            blurRadius: 10,
-                                          ),
-                                        ]
-                                      : [],
-                                ),
+                                shape: BoxShape.circle,
+                                backdropKey: _hudBackdropKey,
+                                border: frostedEnabled && !mapEnabled
+                                    ? Border.all(
+                                        color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
+                                        width: 0.7,
+                                      )
+                                    : null,
+                                boxShadow: mapEnabled
+                                    ? [
+                                        BoxShadow(
+                                          color: runAccent.withValues(alpha: 0.28),
+                                          blurRadius: 10,
+                                        ),
+                                      ]
+                                    : [],
                                 child: AnimatedSwitcher(
                                   duration: const Duration(milliseconds: 200),
                                   transitionBuilder: (child, anim) =>
@@ -993,23 +1012,29 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                             // Icon-only optional GPS toggle (40x40, borderless)
                             BouncingWidget(
                               onTap: _toggleLocationService,
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 220),
-                                curve: Curves.easeOutCubic,
+                              child: AppFrostedSurface(
+                                enabled: frostedEnabled && !gpsEnabled,
+                                intensity: blurIntensity,
+                                baseColor: gpsEnabled ? runAccent : topBtnBg,
+                                isDark: isDark,
                                 width: 40,
                                 height: 40,
-                                decoration: BoxDecoration(
-                                  color: gpsEnabled ? runAccent : topBtnBg,
-                                  shape: BoxShape.circle,
-                                  boxShadow: gpsEnabled
-                                      ? [
-                                          BoxShadow(
-                                            color: runAccent.withValues(alpha: 0.28),
-                                            blurRadius: 10,
-                                          ),
-                                        ]
-                                      : [],
-                                ),
+                                shape: BoxShape.circle,
+                                backdropKey: _hudBackdropKey,
+                                border: frostedEnabled && !gpsEnabled
+                                    ? Border.all(
+                                        color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
+                                        width: 0.7,
+                                      )
+                                    : null,
+                                boxShadow: gpsEnabled
+                                    ? [
+                                        BoxShadow(
+                                          color: runAccent.withValues(alpha: 0.28),
+                                          blurRadius: 10,
+                                        ),
+                                      ]
+                                    : [],
                                 child: AnimatedSwitcher(
                                   duration: const Duration(milliseconds: 200),
                                   transitionBuilder: (child, anim) =>
@@ -1067,20 +1092,27 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                                 onTap: () => _showMapSettingsDialog(
                                   anchorContext: pillCtx,
                                 ),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 240),
+                                child: AppFrostedSurface(
+                                  enabled: frostedEnabled,
+                                  intensity: blurIntensity,
+                                  baseColor: hudBg,
+                                  isDark: isDark,
                                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: hudBg,
-                                    borderRadius: BorderRadius.circular(20),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.08),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 3),
-                                      ),
-                                    ],
-                                  ),
+                                  borderRadius: BorderRadius.circular(20),
+                                  backdropKey: _hudBackdropKey,
+                                  border: frostedEnabled
+                                      ? Border.all(
+                                          color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
+                                          width: 0.7,
+                                        )
+                                      : null,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.08),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
@@ -1143,19 +1175,27 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                           _followUserNotifier.value = true;
                           _safeMoveMap(pos, 16.5);
                         },
-                        child: Container(
+                        child: AppFrostedSurface(
+                          enabled: frostedEnabled,
+                          intensity: blurIntensity,
+                          baseColor: topBtnBg,
+                          isDark: isDark,
                           width: 40,
                           height: 40,
-                          decoration: BoxDecoration(
-                            color: topBtnBg,
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.25),
-                                blurRadius: 10,
-                              ),
-                            ],
-                          ),
+                          shape: BoxShape.circle,
+                          backdropKey: _hudBackdropKey,
+                          border: frostedEnabled
+                              ? Border.all(
+                                  color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
+                                  width: 0.7,
+                                )
+                              : null,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.25),
+                              blurRadius: 10,
+                            ),
+                          ],
                           child: Icon(Icons.my_location_rounded, color: runAccent, size: 19),
                         ),
                       );
@@ -1214,6 +1254,10 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                                 hudBg: hudBg,
                                 textColor: textColor,
                                 subTextColor: subTextColor,
+                                frostedEnabled: frostedEnabled,
+                                blurIntensity: blurIntensity,
+                                isDark: isDark,
+                                backdropKey: _hudBackdropKey,
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -1231,6 +1275,10 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                                     hudBg: hudBg,
                                     textColor: textColor,
                                     subTextColor: subTextColor,
+                                    frostedEnabled: frostedEnabled,
+                                    blurIntensity: blurIntensity,
+                                    isDark: isDark,
+                                    backdropKey: _hudBackdropKey,
                                   ),
                                 ),
                               ),
@@ -1252,23 +1300,30 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                                         onTap: () => _showMapSettingsDialog(
                                           anchorContext: locCardCtx,
                                         ),
-                                        child: AnimatedContainer(
-                                          duration: const Duration(milliseconds: 220),
+                                        child: AppFrostedSurface(
+                                          enabled: frostedEnabled,
+                                          intensity: blurIntensity,
+                                          baseColor: hudBg,
+                                          isDark: isDark,
                                           constraints: const BoxConstraints(minHeight: 62),
                                           padding: const EdgeInsets.symmetric(
                                               horizontal: 15, vertical: 8),
-                                          decoration: BoxDecoration(
-                                            color: hudBg,
-                                            borderRadius: BorderRadius.circular(22),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Colors.black.withValues(
-                                                    alpha: isDark ? 0.35 : 0.08),
-                                                blurRadius: 14,
-                                                offset: const Offset(0, 4),
-                                              ),
-                                            ],
-                                          ),
+                                          borderRadius: BorderRadius.circular(22),
+                                          backdropKey: _hudBackdropKey,
+                                          border: frostedEnabled
+                                              ? Border.all(
+                                                  color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.11 : 0.08),
+                                                  width: 0.7,
+                                                )
+                                              : null,
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black.withValues(
+                                                  alpha: isDark ? 0.35 : 0.08),
+                                              blurRadius: 14,
+                                              offset: const Offset(0, 4),
+                                            ),
+                                          ],
                                           child: Column(
                                             mainAxisSize: MainAxisSize.min,
                                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1380,21 +1435,29 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                                       children: [
                                         BouncingWidget(
                                           onTap: _togglePauseResume,
-                                          child: Container(
+                                          child: AppFrostedSurface(
+                                            enabled: frostedEnabled && !isPaused,
+                                            intensity: blurIntensity,
+                                            baseColor: isPaused ? runAccent : hudBg,
+                                            isDark: isDark,
                                             height: 62,
                                             padding: const EdgeInsets.symmetric(horizontal: 18),
-                                            decoration: BoxDecoration(
-                                              color: isPaused ? runAccent : hudBg,
-                                              borderRadius: BorderRadius.circular(22),
-                                              boxShadow: [
-                                                BoxShadow(
-                                                  color: Colors.black.withValues(
-                                                      alpha: isDark ? 0.30 : 0.08),
-                                                  blurRadius: 12,
-                                                  offset: const Offset(0, 4),
-                                                ),
-                                              ],
-                                            ),
+                                            borderRadius: BorderRadius.circular(22),
+                                            backdropKey: _hudBackdropKey,
+                                            border: frostedEnabled && !isPaused
+                                                ? Border.all(
+                                                    color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
+                                                    width: 0.7,
+                                                  )
+                                                : null,
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: Colors.black.withValues(
+                                                    alpha: isDark ? 0.30 : 0.08),
+                                                blurRadius: 12,
+                                                offset: const Offset(0, 4),
+                                              ),
+                                            ],
                                             child: AnimatedSwitcher(
                                               duration: const Duration(milliseconds: 200),
                                               switchInCurve: Curves.easeOutBack,
@@ -1441,6 +1504,7 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
               ),
             ],
           ),
+          ),
         );
       },
     );
@@ -1454,20 +1518,32 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
     required Color hudBg,
     required Color textColor,
     required Color subTextColor,
+    required bool frostedEnabled,
+    required double blurIntensity,
+    required bool isDark,
+    BackdropKey? backdropKey,
   }) {
-    return Container(
+    return AppFrostedSurface(
+      enabled: frostedEnabled,
+      intensity: blurIntensity,
+      baseColor: hudBg,
+      isDark: isDark,
+      backdropKey: backdropKey,
       padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-      decoration: BoxDecoration(
-        color: hudBg,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.18),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      borderRadius: BorderRadius.circular(22),
+      border: frostedEnabled
+          ? Border.all(
+              color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.11 : 0.08),
+              width: 0.7,
+            )
+          : null,
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.18),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

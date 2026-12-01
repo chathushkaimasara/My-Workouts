@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../state/workout_state.dart';
+import '../widgets/frosted_surface.dart';
 import '../widgets/liquid_pill_indicator.dart';
 import '../widgets/running_shoe_icon.dart';
 import 'home_page.dart';
@@ -215,27 +216,51 @@ class _MainShellPageState extends State<MainShellPage>
                     }
 
                     if (i == _fromIndex) {
-                      return FractionalTranslation(
-                        key: ValueKey('tab_slot_$i'),
+                      final double opacity = _isDragging
+                          ? 1.0
+                          : (1.0 - t * 0.45).clamp(0.0, 1.0);
+                      final double scale = _isDragging ? 1.0 : (1.0 - 0.025 * t);
+                      final Widget layer = FractionalTranslation(
                         translation: Offset(-_slideDirection * t, 0.0),
+                        child: scale == 1.0
+                            ? RepaintBoundary(child: _pages[i])
+                            : Transform.scale(
+                                scale: scale,
+                                child: RepaintBoundary(child: _pages[i]),
+                              ),
+                      );
+                      return IgnorePointer(
+                        key: ValueKey('tab_slot_$i'),
                         child: TickerMode(
                           enabled: false,
-                          child: IgnorePointer(
-                            child: RepaintBoundary(child: _pages[i]),
-                          ),
+                          child: opacity < 0.99
+                              ? Opacity(opacity: opacity, child: layer)
+                              : layer,
                         ),
                       );
                     }
 
                     if (i == _toIndex) {
-                      return FractionalTranslation(
-                        key: ValueKey('tab_slot_$i'),
+                      final double opacity = _isDragging
+                          ? 1.0
+                          : (0.28 + 0.72 * t).clamp(0.0, 1.0);
+                      final double scale = _isDragging ? 1.0 : (0.975 + 0.025 * t);
+                      final Widget layer = FractionalTranslation(
                         translation: Offset(_slideDirection * (1.0 - t), 0.0),
+                        child: scale == 1.0
+                            ? RepaintBoundary(child: _pages[i])
+                            : Transform.scale(
+                                scale: scale,
+                                child: RepaintBoundary(child: _pages[i]),
+                              ),
+                      );
+                      return IgnorePointer(
+                        key: ValueKey('tab_slot_$i'),
                         child: TickerMode(
                           enabled: false,
-                          child: IgnorePointer(
-                            child: RepaintBoundary(child: _pages[i]),
-                          ),
+                          child: opacity < 0.99
+                              ? Opacity(opacity: opacity, child: layer)
+                              : layer,
                         ),
                       );
                     }
@@ -286,23 +311,31 @@ class _MainShellPageState extends State<MainShellPage>
                     ? (isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.05))
                     : accentColor.withValues(alpha: 0.30);
 
-                return RepaintBoundary(
-                  child: Container(
-                    height: 60,
-                    padding: const EdgeInsets.all(5),
-                    decoration: BoxDecoration(
-                      color: barBg,
-                      borderRadius: BorderRadius.circular(34),
-                      border: Border.all(color: barBorder, width: 0.8),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.14),
-                          blurRadius: 18,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
+                return AppFrostedSurface(
+                  enabled: widget.appState.frostedBlurEnabled,
+                  intensity: widget.appState.blurIntensity,
+                  baseColor: barBg,
+                  isDark: isDark,
+                  frostedColor: useMaterialYou
+                      ? scheme.surfaceContainerHigh.withValues(
+                          alpha: (isDark
+                                  ? (0.64 - widget.appState.blurIntensity * 0.14)
+                                  : (0.74 - widget.appState.blurIntensity * 0.14))
+                              .clamp(0.45, 0.85),
+                        )
+                      : null,
+                  height: 60,
+                  padding: const EdgeInsets.all(5),
+                  borderRadius: BorderRadius.circular(34),
+                  border: Border.all(color: barBorder, width: 0.8),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.14),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
                     ),
-                    child: Stack(
+                  ],
+                  child: Stack(
                       children: [
                         LiquidPillIndicator(
                           itemCount: 4,
@@ -361,7 +394,6 @@ class _MainShellPageState extends State<MainShellPage>
                         ),
                       ],
                     ),
-                  ),
                 );
               },
             ),
@@ -397,6 +429,7 @@ class _NavBarIconItemState extends State<_NavBarIconItem> {
   @override
   Widget build(BuildContext context) {
     final double targetScale = _isPressed ? 0.84 : (widget.isSelected ? 1.15 : 1.0);
+    final double targetLiftY = _isPressed ? 0.5 : (widget.isSelected ? -1.4 : 0.0);
     final Color iconColor =
         widget.isSelected ? widget.accentColor : widget.inactiveColor;
 
@@ -412,16 +445,27 @@ class _NavBarIconItemState extends State<_NavBarIconItem> {
         child: SizedBox(
           height: double.infinity,
           child: Center(
-            child: AnimatedScale(
-              scale: targetScale,
-              duration: Duration(milliseconds: _isPressed ? 80 : 340),
-              curve: _isPressed ? Curves.easeOut : Curves.easeOutBack,
-              child: TweenAnimationBuilder<Color?>(
-                tween: ColorTween(end: iconColor),
-                duration: const Duration(milliseconds: 220),
-                builder: (context, animatedColor, _) {
-                  return widget.builder(animatedColor ?? iconColor, 25);
-                },
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: targetLiftY),
+              duration: Duration(milliseconds: _isPressed ? 80 : 300),
+              curve: Curves.easeOutCubic,
+              builder: (context, dy, child) {
+                return Transform.translate(
+                  offset: Offset(0, dy),
+                  child: child,
+                );
+              },
+              child: AnimatedScale(
+                scale: targetScale,
+                duration: Duration(milliseconds: _isPressed ? 80 : 340),
+                curve: _isPressed ? Curves.easeOut : Curves.easeOutBack,
+                child: TweenAnimationBuilder<Color?>(
+                  tween: ColorTween(end: iconColor),
+                  duration: const Duration(milliseconds: 220),
+                  builder: (context, animatedColor, _) {
+                    return widget.builder(animatedColor ?? iconColor, 25);
+                  },
+                ),
               ),
             ),
           ),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../state/workout_state.dart';
-import '../widgets/anchored_popup.dart';
 import 'welcome_page.dart';
 import 'main_shell_page.dart';
 
@@ -58,12 +57,30 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
 
     Navigator.pushReplacement(
       context,
-      buildAnchoredPageRoute(
-        transitionDuration: const Duration(milliseconds: 520),
-        alignment: Alignment.center,
-        builder: (_) => widget.appState.isFirstLaunch
-            ? WelcomePage(appState: widget.appState)
-            : MainShellPage(appState: widget.appState),
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 460),
+        reverseTransitionDuration: const Duration(milliseconds: 300),
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            widget.appState.isFirstLaunch
+                ? WelcomePage(appState: widget.appState)
+                : MainShellPage(appState: widget.appState),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final Animation<double> curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          final Animation<double> scale = Tween<double>(
+            begin: 0.985,
+            end: 1.0,
+          ).animate(curved);
+          return FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: scale,
+              child: child,
+            ),
+          );
+        },
       ),
     );
   }

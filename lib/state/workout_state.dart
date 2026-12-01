@@ -69,6 +69,9 @@ class WorkoutState extends ChangeNotifier {
 
   String appIconId = 'dark';
 
+  bool frostedBlurEnabled = false;
+  double blurIntensity = 0.55;
+
   Color _customThemeColor = const Color(0xFF6200EE); 
   Color get customThemeColor => _customThemeColor;
 
@@ -269,6 +272,18 @@ class WorkoutState extends ChangeNotifier {
 
   void toggleMaterialYou() {
     _useMaterialYou = !_useMaterialYou;
+    _saveData();
+  }
+
+  void toggleFrostedBlur() {
+    frostedBlurEnabled = !frostedBlurEnabled;
+    _saveData();
+  }
+
+  void setBlurIntensity(double value) {
+    final double clamped = value.clamp(0.15, 1.0);
+    if ((blurIntensity - clamped).abs() < 0.005) return;
+    blurIntensity = clamped;
     _saveData();
   }
 
@@ -1340,6 +1355,8 @@ class WorkoutState extends ChangeNotifier {
       'useMaterialYou': _useMaterialYou,
       'themePresetId': _themePresetId,
       'appIconId': appIconId,
+      'frostedBlurEnabled': frostedBlurEnabled,
+      'blurIntensity': blurIntensity,
       'customThemeColor': _customThemeColor.toARGB32(),
       'customColorHistory': _customColorHistory,
       'liveIndicatorColorValue': _liveIndicatorColorValue,
@@ -1434,6 +1451,12 @@ class WorkoutState extends ChangeNotifier {
     if (backup['appIconId'] is String) {
       appIconId = AppIconService.normalizeIconId(backup['appIconId'] as String);
       unawaited(AppIconService.setAppIcon(appIconId));
+    }
+    if (backup['frostedBlurEnabled'] is bool) {
+      frostedBlurEnabled = backup['frostedBlurEnabled'] as bool;
+    }
+    if (backup['blurIntensity'] is num) {
+      blurIntensity = (backup['blurIntensity'] as num).toDouble().clamp(0.15, 1.0);
     }
     if (backup['customThemeColor'] != null) {
       _customThemeColor = Color((backup['customThemeColor'] as num).toInt());
@@ -1836,6 +1859,8 @@ class WorkoutState extends ChangeNotifier {
     await prefs.setBool('use_material_you', _useMaterialYou);
     await prefs.setString('theme_preset', _themePresetId);
     await prefs.setString('app_icon_id', appIconId);
+    await prefs.setBool('frosted_blur_enabled', frostedBlurEnabled);
+    await prefs.setDouble('blur_intensity', blurIntensity);
     await prefs.setInt('custom_theme_color', _customThemeColor.toARGB32());
     await prefs.setString('custom_color_history', jsonEncode(_customColorHistory)); 
     await prefs.setInt('live_indicator_color', _liveIndicatorColorValue);
@@ -1969,6 +1994,8 @@ class WorkoutState extends ChangeNotifier {
     appIconId = storedIconId != null
         ? AppIconService.normalizeIconId(storedIconId)
         : await AppIconService.getAppIcon();
+    frostedBlurEnabled = prefs.getBool('frosted_blur_enabled') ?? false;
+    blurIntensity = (prefs.getDouble('blur_intensity') ?? 0.55).clamp(0.15, 1.0);
     
     showCalendar = prefs.getBool('show_calendar') ?? true;
     showTimer = prefs.getBool('show_timer') ?? true;

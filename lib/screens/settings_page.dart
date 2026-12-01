@@ -21,6 +21,7 @@ import 'theme_selection_page.dart';
 import 'measurements_page.dart';
 import 'google_health_page.dart';
 import '../widgets/animated_entrance.dart';
+import '../widgets/frosted_surface.dart';
 
 class SettingsPage extends StatefulWidget {
   final WorkoutState appState;
@@ -60,7 +61,7 @@ class _SettingsPageState extends State<SettingsPage> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _appVersion = 'Version 2.0.0');
+      if (mounted) setState(() => _appVersion = 'Version 2.5.0');
     }
   }
   
@@ -890,7 +891,8 @@ class _SettingsPageState extends State<SettingsPage> {
             children: [
               Positioned.fill(
                 child: ListView(
-                  physics: const BouncingScrollPhysics(),
+                  physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                  cacheExtent: 800,
                   padding: EdgeInsets.only(top: topPadding, bottom: 40, left: 20, right: 20),
                   children: [
                     const SizedBox(height: 16),
@@ -911,7 +913,9 @@ class _SettingsPageState extends State<SettingsPage> {
                                     backgroundColor: cardColor,
                                     backgroundImage: hasLocalAvatar
                                         ? ResizeImage(FileImage(File(avatarPath)), width: 250)
-                                        : (hasRemoteAvatar ? NetworkImage(remotePhoto) as ImageProvider : null),
+                                        : (hasRemoteAvatar
+                                            ? ResizeImage(NetworkImage(remotePhoto), width: 250)
+                                            : null),
                                     child: (!hasLocalAvatar && !hasRemoteAvatar)
                                         ? Icon(Icons.person, color: subTextColor, size: 58)
                                         : null,
@@ -1219,6 +1223,111 @@ class _SettingsPageState extends State<SettingsPage> {
                                     ],
                                   ),
                                 ),
+                              );
+                            },
+                          ),
+                          Divider(height: 1, color: dividerColor, indent: 60),
+                          Builder(
+                            builder: (context) {
+                              final bool frostedEnabled = widget.appState.frostedBlurEnabled;
+                              final double blurIntensity = widget.appState.blurIntensity;
+                              final Color sliderThumbColor =
+                                  (isPremiumBlack && activeToggleColor == Colors.white)
+                                      ? Colors.white
+                                      : activeToggleColor;
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.blur_on_rounded, color: textColor, size: 24),
+                                        const SizedBox(width: 15),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Frosted Glass',
+                                                style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
+                                              ),
+                                              const SizedBox(height: 1),
+                                              Text(
+                                                'GPU-light blur for bars & HUD',
+                                                style: TextStyle(color: subTextColor, fontSize: 12),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        CupertinoSwitch(
+                                          key: const Key('frosted_blur_switch'),
+                                          value: frostedEnabled,
+                                          activeTrackColor: activeToggleColor,
+                                          thumbColor: activeThumbColor,
+                                          inactiveTrackColor: inactiveTrackColor,
+                                          onChanged: (_) => widget.appState.toggleFrostedBlur(),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  AnimatedSize(
+                                    duration: const Duration(milliseconds: 260),
+                                    curve: Curves.easeOutCubic,
+                                    child: frostedEnabled
+                                        ? Padding(
+                                            padding: const EdgeInsets.only(left: 59, right: 18, bottom: 12),
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                  children: [
+                                                    Text(
+                                                      'Blur Intensity',
+                                                      style: TextStyle(
+                                                        color: subTextColor,
+                                                        fontSize: 13.5,
+                                                        fontWeight: FontWeight.w600,
+                                                      ),
+                                                    ),
+                                                    Text(
+                                                      '${(blurIntensity * 100).round()}%',
+                                                      key: const Key('blur_intensity_value'),
+                                                      style: TextStyle(
+                                                        color: textColor,
+                                                        fontSize: 13.5,
+                                                        fontWeight: FontWeight.w700,
+                                                        fontFeatures: const [FontFeature.tabularFigures()],
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                                SliderTheme(
+                                                  data: SliderTheme.of(context).copyWith(
+                                                    trackHeight: 4,
+                                                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
+                                                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 15),
+                                                    activeTrackColor: activeToggleColor,
+                                                    inactiveTrackColor: inactiveTrackColor,
+                                                    thumbColor: sliderThumbColor,
+                                                    overlayColor: activeToggleColor.withValues(alpha: 0.14),
+                                                  ),
+                                                  child: Slider(
+                                                    key: const Key('frosted_blur_slider'),
+                                                    value: blurIntensity.clamp(0.15, 1.0),
+                                                    min: 0.15,
+                                                    max: 1.0,
+                                                    onChanged: (value) => widget.appState.setBlurIntensity(value),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          )
+                                        : const SizedBox.shrink(),
+                                  ),
+                                ],
                               );
                             },
                           ),
@@ -1814,11 +1923,11 @@ class _SettingsPageState extends State<SettingsPage> {
                                 ClipRRect(
                                   borderRadius: BorderRadius.circular(14),
                                   child: Image.asset(
-                                    'assets/app_icon.webp', 
-                                    width: 60, 
-                                    height: 60, 
+                                    AppIconService.optionForId(widget.appState.appIconId).assetPath,
+                                    width: 60,
+                                    height: 60,
                                     fit: BoxFit.cover,
-                                    cacheWidth: 120, 
+                                    cacheWidth: 160,
                                     gaplessPlayback: true,
                                     errorBuilder: (context, error, stackTrace) => Container(
                                       width: 60, height: 60, color: isDark ? Colors.white12 : Colors.black12,
@@ -1988,28 +2097,38 @@ class _SettingsPageState extends State<SettingsPage> {
                 top: 0,
                 left: 0,
                 right: 0,
-                child: RepaintBoundary(
-                  child: Container(
-                    color: bgColor.withValues(alpha: 0.94),
-                    padding: EdgeInsets.only(
-                      top: MediaQuery.of(context).padding.top + 10,
-                      left: 20, 
-                      bottom: 15,
-                    ),
-                    child: Row(
-                      children: [
-                        BouncingWidget(
-                          onTap: () => Navigator.pop(context),
-                          child: CircleAvatar(
-                            radius: 20, 
-                            backgroundColor: cardColor, 
-                            child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18)
+                child: AppFrostedSurface(
+                  enabled: widget.appState.frostedBlurEnabled,
+                  intensity: widget.appState.blurIntensity,
+                  baseColor: bgColor.withValues(alpha: 0.94),
+                  isDark: isDark,
+                  border: widget.appState.frostedBlurEnabled
+                      ? Border(
+                          bottom: BorderSide(
+                            color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.08 : 0.06),
+                            width: 0.6,
                           ),
+                        )
+                      : null,
+                  padding: EdgeInsets.only(
+                    top: MediaQuery.of(context).padding.top + 10,
+                    left: 20, 
+                    right: 20,
+                    bottom: 15,
+                  ),
+                  child: Row(
+                    children: [
+                      BouncingWidget(
+                        onTap: () => Navigator.pop(context),
+                        child: CircleAvatar(
+                          radius: 20, 
+                          backgroundColor: cardColor, 
+                          child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18)
                         ),
-                        const SizedBox(width: 15),
-                        Text('Settings', style: TextStyle(color: textColor, fontSize: 32, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 15),
+                      Text('Settings', style: TextStyle(color: textColor, fontSize: 32, fontWeight: FontWeight.bold)),
+                    ],
                   ),
                 ),
               ),
@@ -2089,7 +2208,7 @@ class GuidePage extends StatelessWidget {
       // 2. HOMESCREEN & THEMES
       _buildSectionTitle('Homescreen & Themes', textColor),
       _buildGuideItem(Icons.dashboard_customize_rounded, 'Homescreen Widgets & Quote', 'Toggle the Calendar, Rest Timer, and Motivational Quote in Settings > Homescreen, and drag rows to reorder them. Tap the quote banner to write your own text.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-      _buildGuideItem(Icons.palette_outlined, 'Themes, Material You & App Icon', 'Switch between Dark & Light modes, enable Material You wallpaper colors, pick an accent color or custom Live Indicator color, and choose between Dark, Light, or Legacy app icons in Settings.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.palette_outlined, 'Themes, Material You, Blur & App Icon', 'Switch Dark/Light mode, enable Material You wallpaper colors, enable GPU-light Frosted Glass blur and fine-tune Blur Intensity, pick custom accent colors, and choose Dark, Light, or Legacy app icons.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
 
       // 3. INSIDE THE GYM
       _buildSectionTitle('Inside the Gym', textColor),
@@ -2134,36 +2253,45 @@ class GuidePage extends StatelessWidget {
             top: 0,
             left: 0,
             right: 0,
-            child: RepaintBoundary(
-              child: Container(
-                color: bgColor.withValues(alpha: 0.94),
-                padding: EdgeInsets.only(
-                  top: MediaQuery.of(context).padding.top + 10,
-                  left: 20,
-                  right: 20,
-                  bottom: 14,
-                ),
-                child: Row(
-                  children: [
-                    BouncingWidget(
-                      onTap: () => Navigator.pop(context),
-                      child: CircleAvatar(
-                        radius: 20,
-                        backgroundColor: cardColor,
-                        child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18),
+            child: AppFrostedSurface(
+              enabled: appState.frostedBlurEnabled,
+              intensity: appState.blurIntensity,
+              baseColor: bgColor.withValues(alpha: 0.94),
+              isDark: isDark,
+              border: appState.frostedBlurEnabled
+                  ? Border(
+                      bottom: BorderSide(
+                        color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.08 : 0.06),
+                        width: 0.6,
                       ),
+                    )
+                  : null,
+              padding: EdgeInsets.only(
+                top: MediaQuery.of(context).padding.top + 10,
+                left: 20,
+                right: 20,
+                bottom: 14,
+              ),
+              child: Row(
+                children: [
+                  BouncingWidget(
+                    onTap: () => Navigator.pop(context),
+                    child: CircleAvatar(
+                      radius: 20,
+                      backgroundColor: cardColor,
+                      child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18),
                     ),
-                    const SizedBox(width: 15),
-                    Expanded(
-                      child: Text(
-                        'How to Use',
-                        style: TextStyle(color: textColor, fontSize: 30, fontWeight: FontWeight.bold),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                  ),
+                  const SizedBox(width: 15),
+                  Expanded(
+                    child: Text(
+                      'How to Use',
+                      style: TextStyle(color: textColor, fontSize: 30, fontWeight: FontWeight.bold),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -2230,36 +2358,45 @@ class LegalCompliancePage extends StatelessWidget {
             top: 0,
             left: 0,
             right: 0,
-            child: RepaintBoundary(
-              child: Container(
-                color: bgColor.withValues(alpha: 0.94),
-                padding: EdgeInsets.only(
-                  top: MediaQuery.of(context).padding.top + 10,
-                  left: 20,
-                  right: 20,
-                  bottom: 14,
-                ),
-                child: Row(
-                  children: [
-                    BouncingWidget(
-                      onTap: () => Navigator.pop(context),
-                      child: CircleAvatar(
-                        radius: 20,
-                        backgroundColor: cardColor,
-                        child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18),
+            child: AppFrostedSurface(
+              enabled: appState.frostedBlurEnabled,
+              intensity: appState.blurIntensity,
+              baseColor: bgColor.withValues(alpha: 0.94),
+              isDark: isDark,
+              border: appState.frostedBlurEnabled
+                  ? Border(
+                      bottom: BorderSide(
+                        color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.08 : 0.06),
+                        width: 0.6,
                       ),
+                    )
+                  : null,
+              padding: EdgeInsets.only(
+                top: MediaQuery.of(context).padding.top + 10,
+                left: 20,
+                right: 20,
+                bottom: 14,
+              ),
+              child: Row(
+                children: [
+                  BouncingWidget(
+                    onTap: () => Navigator.pop(context),
+                    child: CircleAvatar(
+                      radius: 20,
+                      backgroundColor: cardColor,
+                      child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18),
                     ),
-                    const SizedBox(width: 15),
-                    Expanded(
-                      child: Text(
-                        'Privacy & Legal',
-                        style: TextStyle(color: textColor, fontSize: 28, fontWeight: FontWeight.bold),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                  ),
+                  const SizedBox(width: 15),
+                  Expanded(
+                    child: Text(
+                      'Privacy & Legal',
+                      style: TextStyle(color: textColor, fontSize: 28, fontWeight: FontWeight.bold),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -2364,36 +2501,45 @@ class _AppLicensesPageState extends State<AppLicensesPage> {
             top: 0,
             left: 0,
             right: 0,
-            child: RepaintBoundary(
-              child: Container(
-                color: bgColor.withValues(alpha: 0.94),
-                padding: EdgeInsets.only(
-                  top: MediaQuery.of(context).padding.top + 10,
-                  left: 20,
-                  right: 20,
-                  bottom: 14,
-                ),
-                child: Row(
-                  children: [
-                    BouncingWidget(
-                      onTap: () => Navigator.pop(context),
-                      child: CircleAvatar(
-                        radius: 20,
-                        backgroundColor: cardColor,
-                        child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18),
+            child: AppFrostedSurface(
+              enabled: widget.appState.frostedBlurEnabled,
+              intensity: widget.appState.blurIntensity,
+              baseColor: bgColor.withValues(alpha: 0.94),
+              isDark: isDark,
+              border: widget.appState.frostedBlurEnabled
+                  ? Border(
+                      bottom: BorderSide(
+                        color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.08 : 0.06),
+                        width: 0.6,
                       ),
+                    )
+                  : null,
+              padding: EdgeInsets.only(
+                top: MediaQuery.of(context).padding.top + 10,
+                left: 20,
+                right: 20,
+                bottom: 14,
+              ),
+              child: Row(
+                children: [
+                  BouncingWidget(
+                    onTap: () => Navigator.pop(context),
+                    child: CircleAvatar(
+                      radius: 20,
+                      backgroundColor: cardColor,
+                      child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18),
                     ),
-                    const SizedBox(width: 15),
-                    Expanded(
-                      child: Text(
-                        'App Licenses',
-                        style: TextStyle(color: textColor, fontSize: 30, fontWeight: FontWeight.bold),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                  ),
+                  const SizedBox(width: 15),
+                  Expanded(
+                    child: Text(
+                      'App Licenses',
+                      style: TextStyle(color: textColor, fontSize: 30, fontWeight: FontWeight.bold),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),

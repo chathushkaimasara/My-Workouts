@@ -8,6 +8,7 @@ import '../state/workout_state.dart';
 import '../widgets/animated_entrance.dart';
 import '../widgets/anchored_popup.dart';
 import '../widgets/bouncing_widget.dart';
+import '../widgets/frosted_surface.dart';
 import '../widgets/health_heart_icon.dart';
 import '../widgets/live_pulse_dot.dart';
 
@@ -318,7 +319,8 @@ class _GoogleHealthPageState extends State<GoogleHealthPage> {
             children: [
               Positioned.fill(
                 child: ListView(
-                  physics: const BouncingScrollPhysics(),
+                  physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                  cacheExtent: 600,
                   padding: EdgeInsets.only(
                     top: topPadding,
                     left: 20,
@@ -544,8 +546,10 @@ class _GoogleHealthPageState extends State<GoogleHealthPage> {
                                     Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Container(
-                                          width: 16,
+                                        AnimatedContainer(
+                                          duration: const Duration(milliseconds: 280),
+                                          curve: Curves.easeOutCubic,
+                                          width: isConnected ? 16 : 8,
                                           height: 4,
                                           decoration: BoxDecoration(
                                             color: isConnected ? liveColor : primaryColor,
@@ -553,8 +557,10 @@ class _GoogleHealthPageState extends State<GoogleHealthPage> {
                                           ),
                                         ),
                                         const SizedBox(width: 4),
-                                        Container(
-                                          width: 5,
+                                        AnimatedContainer(
+                                          duration: const Duration(milliseconds: 280),
+                                          curve: Curves.easeOutCubic,
+                                          width: isConnected ? 5 : 10,
                                           height: 4,
                                           decoration: BoxDecoration(
                                             color: textColor.withValues(alpha: 0.2),
@@ -838,21 +844,31 @@ class _GoogleHealthPageState extends State<GoogleHealthPage> {
                 ),
               ),
 
-              // Minimalist Lightweight Sticky Header (zero costly BackdropFilter pass on scroll)
+              // Sticky Header (uses lightweight Container by default, or optional Frosted Glass)
               Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
-                child: RepaintBoundary(
-                  child: Container(
-                    color: bgColor.withValues(alpha: 0.94),
-                    padding: EdgeInsets.only(
-                      top: MediaQuery.of(context).padding.top + 14,
-                      left: 20,
-                      right: 20,
-                      bottom: 12,
-                    ),
-                    child: Row(
+                child: AppFrostedSurface(
+                  enabled: widget.appState.frostedBlurEnabled,
+                  intensity: widget.appState.blurIntensity,
+                  baseColor: bgColor.withValues(alpha: 0.94),
+                  isDark: isDark,
+                  border: widget.appState.frostedBlurEnabled
+                      ? Border(
+                          bottom: BorderSide(
+                            color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.08 : 0.06),
+                            width: 0.6,
+                          ),
+                        )
+                      : null,
+                  padding: EdgeInsets.only(
+                    top: MediaQuery.of(context).padding.top + 14,
+                    left: 20,
+                    right: 20,
+                    bottom: 12,
+                  ),
+                  child: Row(
                         children: [
                           BouncingWidget(
                             onTap: () => Navigator.pop(context),
@@ -908,7 +924,6 @@ class _GoogleHealthPageState extends State<GoogleHealthPage> {
                           ),
                         ],
                       ),
-                    ),
                 ),
               ),
             ],
@@ -1032,17 +1047,30 @@ class _BentoMetricCard extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Flexible(
-                child: Text(
-                  value,
-                  style: TextStyle(
-                    color: textColor,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.6,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 240),
+                  switchInCurve: Curves.easeOutCubic,
+                  transitionBuilder: (child, anim) => FadeTransition(
+                    opacity: anim,
+                    child: ScaleTransition(
+                      scale: Tween<double>(begin: 0.94, end: 1.0).animate(anim),
+                      alignment: Alignment.centerLeft,
+                      child: child,
+                    ),
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  child: Text(
+                    value,
+                    key: ValueKey('bento_${title}_$value'),
+                    style: TextStyle(
+                      color: textColor,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.6,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
               if (unit.isNotEmpty) ...[

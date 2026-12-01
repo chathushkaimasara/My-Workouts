@@ -222,6 +222,7 @@ class _WorkoutAppState extends State<WorkoutApp> {
             return MaterialApp(
               title: 'Workouts',
               debugShowCheckedModeBanner: false,
+              scrollBehavior: const AppSmoothScrollBehavior(),
               themeMode: appState.isDarkMode ? ThemeMode.dark : ThemeMode.light,
               
               darkTheme: ThemeData.dark(useMaterial3: true).copyWith(
@@ -262,5 +263,27 @@ class _WorkoutAppState extends State<WorkoutApp> {
         );
       },
     );
+  }
+}
+
+/// Applies consistent spring bounce physics across all lists, sheets, and
+/// dialogs while removing redundant Android stretch overscroll texture passes.
+class AppSmoothScrollBehavior extends MaterialScrollBehavior {
+  const AppSmoothScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) {
+    return const BouncingScrollPhysics(
+      parent: AlwaysScrollableScrollPhysics(),
+    );
+  }
+
+  @override
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
+    return child;
   }
 }

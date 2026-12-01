@@ -6,6 +6,7 @@ import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import '../state/workout_state.dart';
 import '../widgets/anchored_popup.dart';
 import '../widgets/bouncing_widget.dart';
+import '../widgets/frosted_surface.dart';
 
 class ThemeSelectionPage extends StatelessWidget {
   final WorkoutState appState;
@@ -93,7 +94,8 @@ class ThemeSelectionPage extends StatelessWidget {
             children: [
               Positioned.fill(
                 child: CustomScrollView(
-                  physics: const BouncingScrollPhysics(),
+                  physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                  cacheExtent: 600,
                   slivers: [
                     SliverPadding(
                       padding: EdgeInsets.only(top: topPadding + 20, left: 20, right: 20),
@@ -197,29 +199,38 @@ class ThemeSelectionPage extends StatelessWidget {
                 top: 0,
                 left: 0,
                 right: 0,
-                child: RepaintBoundary(
-                  child: Container(
-                    color: bgColor.withValues(alpha: 0.94),
-                    padding: EdgeInsets.only(
-                      top: MediaQuery.of(context).padding.top + 10,
-                      left: 20,
-                      right: 20,
-                      bottom: 15,
-                    ),
-                    child: Row(
-                      children: [
-                        BouncingWidget(
-                          onTap: () => Navigator.pop(context),
-                          child: CircleAvatar(
-                            radius: 20,
-                            backgroundColor: cardColor,
-                            child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18),
+                child: AppFrostedSurface(
+                  enabled: appState.frostedBlurEnabled,
+                  intensity: appState.blurIntensity,
+                  baseColor: bgColor.withValues(alpha: 0.94),
+                  isDark: isDark,
+                  border: appState.frostedBlurEnabled
+                      ? Border(
+                          bottom: BorderSide(
+                            color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.08 : 0.06),
+                            width: 0.6,
                           ),
+                        )
+                      : null,
+                  padding: EdgeInsets.only(
+                    top: MediaQuery.of(context).padding.top + 10,
+                    left: 20,
+                    right: 20,
+                    bottom: 15,
+                  ),
+                  child: Row(
+                    children: [
+                      BouncingWidget(
+                        onTap: () => Navigator.pop(context),
+                        child: CircleAvatar(
+                          radius: 20,
+                          backgroundColor: cardColor,
+                          child: Icon(Icons.arrow_back_ios_new, color: textColor, size: 18),
                         ),
-                        const SizedBox(width: 15),
-                        Text('Theme Presets', style: TextStyle(color: textColor, fontSize: 32, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 15),
+                      Text('Theme Presets', style: TextStyle(color: textColor, fontSize: 32, fontWeight: FontWeight.bold)),
+                    ],
                   ),
                 ),
               ),

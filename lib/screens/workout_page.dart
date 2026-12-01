@@ -11,6 +11,7 @@ import '../data/rest_timer_service.dart';
 import '../widgets/anchored_popup.dart';
 import '../widgets/bouncing_widget.dart';
 import '../widgets/animated_entrance.dart';
+import '../widgets/frosted_surface.dart';
 import '../widgets/live_pulse_dot.dart';
 
 class WorkoutPage extends StatefulWidget {
@@ -31,13 +32,15 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
 
   Timer? _restTimer;
   StreamSubscription<RestTimerSnapshot>? _restEventsSub;
-  int _restSecondsRemaining = 0;
+  final ValueNotifier<int> _restSecondsNotifier = ValueNotifier<int>(0);
   int _totalRestSeconds = 60;
   bool _isResting = false;
+  int _restBumpTick = 0;
 
   // Session tracking
   Timer? _sessionTimer;
-  Duration _sessionElapsed = Duration.zero;
+  final ValueNotifier<Duration> _sessionElapsedNotifier =
+      ValueNotifier<Duration>(Duration.zero);
 
   @override
   void initState() {
@@ -77,10 +80,8 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
       if (_isResting) {
         _restTimer?.cancel();
         _restTimer = null;
-        setState(() {
-          _isResting = false;
-          _restSecondsRemaining = 0;
-        });
+        _restSecondsNotifier.value = 0;
+        setState(() => _isResting = false);
         if (snapshot.completed) {
           HapticFeedback.heavyImpact();
         }
@@ -88,21 +89,21 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
       return;
     }
 
-    // Native RestTimerService ticks authoritatively on Android; keep UI pill in sync
-    setState(() {
-      _isResting = true;
-      _restSecondsRemaining = snapshot.remainingSeconds;
-    });
+    // Native RestTimerService ticks authoritatively on Android; only rebuild
+    // whole page on active-state transition, never every 1-second tick.
+    _restSecondsNotifier.value = snapshot.remainingSeconds;
+    if (!_isResting) {
+      setState(() => _isResting = true);
+    }
   }
 
   void _startSessionTimerIfActive() {
     if (widget.appState.activeSession != null && 
         widget.appState.activeSession!.dayId == widget.dayId) {
+      _sessionElapsedNotifier.value = widget.appState.activeSession!.duration;
       _sessionTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) {
-          setState(() {
-            _sessionElapsed = widget.appState.activeSession!.duration;
-          });
+        if (mounted && widget.appState.activeSession != null) {
+          _sessionElapsedNotifier.value = widget.appState.activeSession!.duration;
         }
       });
     }
@@ -115,6 +116,8 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
     _closeAddMenu();
     _restTimer?.cancel();
     _sessionTimer?.cancel();
+    _restSecondsNotifier.dispose();
+    _sessionElapsedNotifier.dispose();
     super.dispose();
   }
 
@@ -122,10 +125,10 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
     _restTimer?.cancel();
     _restTimer = null;
     final int duration = _totalRestSeconds > 0 ? _totalRestSeconds : 60;
-    setState(() {
-      _restSecondsRemaining = duration;
-      _isResting = true;
-    });
+    _restSecondsNotifier.value = duration;
+    if (!_isResting) {
+      setState(() => _isResting = true);
+    }
 
     if (Platform.isAndroid) {
       final int progressColorArgb =
@@ -150,9 +153,9 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
   void _startLocalRestTimer() {
     _restTimer?.cancel();
     _restTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_restSecondsRemaining > 0) {
+      if (_restSecondsNotifier.value > 0) {
         if (mounted) {
-          setState(() => _restSecondsRemaining--);
+          _restSecondsNotifier.value--;
         }
       } else {
         _stopRestTimer(notifyPlatform: false);
@@ -163,8 +166,11 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
 
   void _addRestSeconds(int delta) {
     HapticFeedback.lightImpact();
-    setState(() => _restSecondsRemaining += delta);
+    _restSecondsNotifier.value += delta;
     RestTimerService.addSeconds(delta);
+    if (mounted) {
+      setState(() => _restBumpTick++);
+    }
   }
 
   void _stopRestTimer({bool notifyPlatform = true}) {
@@ -173,7 +179,7 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
     if (notifyPlatform) {
       RestTimerService.stopRest();
     }
-    if (mounted) {
+    if (mounted && _isResting) {
       setState(() => _isResting = false);
     }
   }
@@ -211,12 +217,10 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
     } else {
       // Start session
       widget.appState.startSession(widget.dayId);
-      _sessionElapsed = Duration.zero;
+      _sessionElapsedNotifier.value = Duration.zero;
       _sessionTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted && widget.appState.activeSession != null) {
-          setState(() {
-            _sessionElapsed = widget.appState.activeSession!.duration;
-          });
+          _sessionElapsedNotifier.value = widget.appState.activeSession!.duration;
         }
       });
       HapticFeedback.mediumImpact();
@@ -662,19 +666,28 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                   duration: const Duration(milliseconds: 250), 
                   curve: Curves.easeOutBack, 
                   builder: (context, value, child) {
-                    return Transform.scale(
+                    final Widget scaled = Transform.scale(
                       scale: value,
                       alignment: Alignment.topRight, 
-                      child: Opacity(opacity: value.clamp(0.0, 1.0), child: child),
+                      child: child,
                     );
+                    if (value >= 0.99) return scaled;
+                    return Opacity(opacity: value.clamp(0.0, 1.0), child: scaled);
                   },
-                  child: Container(
+                  child: AppFrostedSurface(
+                    enabled: widget.appState.frostedBlurEnabled,
+                    intensity: widget.appState.blurIntensity,
+                    baseColor: menuBg,
+                    isDark: isDark,
                     width: 200,
-                    decoration: BoxDecoration(
-                      color: menuBg, 
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.6 : 0.15), blurRadius: 20, offset: const Offset(0, 10))],
-                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    border: widget.appState.frostedBlurEnabled
+                        ? Border.all(
+                            color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
+                            width: 0.7,
+                          )
+                        : null,
+                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.6 : 0.15), blurRadius: 20, offset: const Offset(0, 10))],
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -754,8 +767,6 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
         final double extraPadding = titleLength > 30 ? 80.0 : (titleLength > 15 ? 40.0 : 0.0);
         final double schedulePadding = scheduleLabel.isNotEmpty || hasActiveSession ? 30.0 : 0.0;
         final double topPadding = MediaQuery.of(context).padding.top + 129.0 + extraPadding + schedulePadding;
-        
-        String timeFormatted = '${(_restSecondsRemaining ~/ 60).toString().padLeft(2, '0')}:${(_restSecondsRemaining % 60).toString().padLeft(2, '0')}';
 
         return Scaffold(
           backgroundColor: bgColor,
@@ -768,7 +779,8 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                   behavior: HitTestBehavior.translucent,
                   child: ReorderableListView.builder(
                     padding: EdgeInsets.only(top: topPadding, bottom: 100, left: 20, right: 20),
-                    physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()), 
+                    physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                    cacheExtent: 500,
                     buildDefaultDragHandles: false,
                     clipBehavior: Clip.none, 
                     proxyDecorator: (Widget child, int index, Animation<double> animation) {
@@ -824,16 +836,26 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                 top: 0,
                 left: 0,
                 right: 0,
-                child: RepaintBoundary(
-                  child: Container(
-                    color: bgColor.withValues(alpha: 0.94),
-                    padding: EdgeInsets.only(
-                      top: MediaQuery.of(context).padding.top + 10,
-                      left: 20,
-                      right: 20,
-                      bottom: 20,
-                    ),
-                        child: Column(
+                child: AppFrostedSurface(
+                  enabled: widget.appState.frostedBlurEnabled,
+                  intensity: widget.appState.blurIntensity,
+                  baseColor: bgColor.withValues(alpha: 0.94),
+                  isDark: isDark,
+                  border: widget.appState.frostedBlurEnabled
+                      ? Border(
+                          bottom: BorderSide(
+                            color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.08 : 0.06),
+                            width: 0.6,
+                          ),
+                        )
+                      : null,
+                  padding: EdgeInsets.only(
+                    top: MediaQuery.of(context).padding.top + 10,
+                    left: 20,
+                    right: 20,
+                    bottom: 20,
+                  ),
+                      child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -976,17 +998,30 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                                             ),
                                           ),
                                           const SizedBox(width: 4),
-                                          Text(
-                                            hasActiveSession
-                                                ? 'End ${_formatDuration(_sessionElapsed)}'
-                                                : 'Start Session',
-                                            style: TextStyle(
-                                              color: hasActiveSession ? Colors.redAccent : primaryColor,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.bold,
-                                              fontFeatures: const [FontFeature.tabularFigures()],
-                                            ),
-                                          ),
+                                          hasActiveSession
+                                              ? ValueListenableBuilder<Duration>(
+                                                  valueListenable: _sessionElapsedNotifier,
+                                                  builder: (context, elapsed, _) {
+                                                    return Text(
+                                                      'End ${_formatDuration(elapsed)}',
+                                                      style: const TextStyle(
+                                                        color: Colors.redAccent,
+                                                        fontSize: 12,
+                                                        fontWeight: FontWeight.bold,
+                                                        fontFeatures: [FontFeature.tabularFigures()],
+                                                      ),
+                                                    );
+                                                  },
+                                                )
+                                              : Text(
+                                                  'Start Session',
+                                                  style: TextStyle(
+                                                    color: primaryColor,
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.bold,
+                                                    fontFeatures: const [FontFeature.tabularFigures()],
+                                                  ),
+                                                ),
                                         ],
                                       ),
                                     ),
@@ -996,7 +1031,6 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                             ],
                           ],
                         ),
-                  ),
                 ),
               ),
 
@@ -1007,13 +1041,20 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                 right: 15,
                 duration: const Duration(milliseconds: 500),
                 curve: Curves.easeOutBack,
-                child: Container(
+                child: AppFrostedSurface(
+                  enabled: widget.appState.frostedBlurEnabled,
+                  intensity: widget.appState.blurIntensity,
+                  baseColor: useMaterialYou ? scheme.surfaceContainerHigh : (isDark ? const Color(0xFF141414) : Colors.white),
+                  isDark: isDark,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: useMaterialYou ? scheme.surfaceContainerHigh : (isDark ? const Color(0xFF141414) : Colors.white),
-                    borderRadius: BorderRadius.circular(50),
-                    boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 15, offset: const Offset(0, 8))],
-                  ),
+                  borderRadius: BorderRadius.circular(50),
+                  border: widget.appState.frostedBlurEnabled
+                      ? Border.all(
+                          color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.14 : 0.08),
+                          width: 0.7,
+                        )
+                      : null,
+                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 15, offset: const Offset(0, 8))],
                   child: Row(
                     children: [
                       BouncingWidget(
@@ -1056,24 +1097,53 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                               ],
                             ),
                             const SizedBox(height: 2),
-                            Text(
-                              timeFormatted,
-                              style: TextStyle(
-                                color: textColor,
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                fontFeatures: const [FontFeature.tabularFigures()],
-                              ),
+                            ValueListenableBuilder<int>(
+                              valueListenable: _restSecondsNotifier,
+                              builder: (context, remaining, _) {
+                                final String formatted =
+                                    '${(remaining ~/ 60).toString().padLeft(2, '0')}:${(remaining % 60).toString().padLeft(2, '0')}';
+                                return AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 220),
+                                  switchInCurve: Curves.easeOutBack,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  transitionBuilder: (child, anim) => ScaleTransition(
+                                    scale: Tween<double>(begin: 0.90, end: 1.0).animate(anim),
+                                    child: FadeTransition(opacity: anim, child: child),
+                                  ),
+                                  child: Text(
+                                    formatted,
+                                    key: ValueKey('rest_time_bump_$_restBumpTick'),
+                                    style: TextStyle(
+                                      color: textColor,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                      fontFeatures: const [FontFeature.tabularFigures()],
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           ],
                         ),
                       ),
 
                       BouncingWidget(
+                        pressedScale: 0.90,
                         onTap: () => _addRestSeconds(15),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 10.0),
-                          child: Text('+15s', style: TextStyle(color: textColor.withValues(alpha: 0.7), fontWeight: FontWeight.bold, fontSize: 14)),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: primaryColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Text(
+                            '+15s',
+                            style: TextStyle(
+                              color: primaryColor,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13.5,
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 5),
@@ -1125,6 +1195,8 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                     dividerHasText: w.name.isNotEmpty, 
                     isDark: isDark,
                     useMaterialYou: useMaterialYou,
+                    frostedEnabled: widget.appState.frostedBlurEnabled,
+                    blurIntensity: widget.appState.blurIntensity,
                     scheme: scheme,
                     textColor: textColor,
                     highestWeight: highestDisplay, 
@@ -1322,6 +1394,27 @@ class _WorkoutRowState extends State<_WorkoutRow> with SingleTickerProviderState
               ),
               child: Text(widget.item.displayReps),
             ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              child: widget.item.isCompleted
+                  ? Padding(
+                      padding: const EdgeInsets.only(left: 10),
+                      child: AnimatedScale(
+                        scale: widget.item.isCompleted ? 1.0 : 0.0,
+                        duration: const Duration(milliseconds: 240),
+                        curve: Curves.easeOutBack,
+                        child: Icon(
+                          Icons.check_circle_rounded,
+                          size: 18,
+                          color: widget.useMaterialYou
+                              ? widget.scheme.primary
+                              : (widget.isDark ? Colors.white70 : Colors.black54),
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
           ],
         ),
         Positioned(
@@ -1383,6 +1476,8 @@ class _CustomFloatingMenu extends StatelessWidget {
   final bool dividerHasText;
   final bool isDark;
   final bool useMaterialYou;
+  final bool frostedEnabled;
+  final double blurIntensity;
   final ColorScheme scheme;
   final Color textColor;
   final String? highestWeight; 
@@ -1395,6 +1490,8 @@ class _CustomFloatingMenu extends StatelessWidget {
     required this.dividerHasText,
     required this.isDark,
     required this.useMaterialYou,
+    this.frostedEnabled = false,
+    this.blurIntensity = 0.55,
     required this.scheme,
     required this.textColor,
     this.highestWeight,
@@ -1424,19 +1521,28 @@ class _CustomFloatingMenu extends StatelessWidget {
         duration: const Duration(milliseconds: 300), 
         curve: Curves.easeOutBack, 
         builder: (context, value, child) {
-          return Transform.scale(
+          final Widget scaled = Transform.scale(
             scale: value,
             alignment: Alignment.bottomCenter, 
-            child: Opacity(opacity: (value * 1.5).clamp(0.0, 1.0), child: child),
+            child: child,
           );
+          if (value >= 0.99) return scaled;
+          return Opacity(opacity: (value * 1.5).clamp(0.0, 1.0), child: scaled);
         },
-        child: Container(
+        child: AppFrostedSurface(
+          enabled: frostedEnabled,
+          intensity: blurIntensity,
+          baseColor: menuBg,
+          isDark: isDark,
           width: 200,
-          decoration: BoxDecoration(
-            color: menuBg, 
-            borderRadius: BorderRadius.circular(18), 
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.6 : 0.15), blurRadius: 20, offset: const Offset(0, 10))],
-          ),
+          borderRadius: BorderRadius.circular(18),
+          border: frostedEnabled
+              ? Border.all(
+                  color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
+                  width: 0.7,
+                )
+              : null,
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.6 : 0.15), blurRadius: 20, offset: const Offset(0, 10))],
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

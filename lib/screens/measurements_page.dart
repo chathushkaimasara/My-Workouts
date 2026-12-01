@@ -6,6 +6,7 @@ import '../widgets/anchored_popup.dart';
 import '../widgets/animated_entrance.dart';
 import '../widgets/body_anatomy_map.dart';
 import '../widgets/bouncing_widget.dart';
+import '../widgets/frosted_surface.dart';
 import '../widgets/measurement_progress_chart.dart';
 import '../widgets/profile_avatar_button.dart';
 
@@ -78,7 +79,8 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
   String _computeFingerprint() {
     final s = widget.appState;
     return '${s.measurementRevision}|${s.isDarkMode}|${s.useMaterialYou}|'
-        '${s.themePresetId}|${s.customThemeColor.toARGB32()}|${s.profileSex}';
+        '${s.themePresetId}|${s.customThemeColor.toARGB32()}|${s.profileSex}|'
+        '${s.frostedBlurEnabled}|${s.blurIntensity}';
   }
 
   void _handleAppStateChanged() {
@@ -908,7 +910,8 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
         children: [
           Positioned.fill(
             child: ListView.builder(
-              physics: const BouncingScrollPhysics(),
+              physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+              cacheExtent: 600,
               addAutomaticKeepAlives: false,
               padding: EdgeInsets.only(
                 top: topPadding,
@@ -1118,25 +1121,34 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                                             final Color deltaColor = isGain
                                                 ? primaryColor
                                                 : Colors.redAccent;
-                                            return Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 7,
-                                                vertical: 2,
+                                            return AnimatedSwitcher(
+                                              duration: const Duration(milliseconds: 220),
+                                              switchInCurve: Curves.easeOutBack,
+                                              transitionBuilder: (child, anim) => ScaleTransition(
+                                                scale: Tween<double>(begin: 0.90, end: 1.0).animate(anim),
+                                                child: FadeTransition(opacity: anim, child: child),
                                               ),
-                                              decoration: BoxDecoration(
-                                                color: deltaColor.withValues(
-                                                  alpha: 0.14,
+                                              child: Container(
+                                                key: ValueKey('delta_$changeText'),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 7,
+                                                  vertical: 2,
                                                 ),
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                              child: Text(
-                                                changeText,
-                                                style: TextStyle(
-                                                  color: deltaColor,
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
+                                                decoration: BoxDecoration(
+                                                  color: deltaColor.withValues(
+                                                    alpha: 0.14,
+                                                  ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                ),
+                                                child: Text(
+                                                  changeText,
+                                                  style: TextStyle(
+                                                    color: deltaColor,
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
                                                 ),
                                               ),
                                             );
@@ -1377,66 +1389,75 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
             top: 0,
             left: 0,
             right: 0,
-            child: RepaintBoundary(
-              child: Container(
-                color: bgColor.withValues(alpha: 0.94),
-                padding: EdgeInsets.only(
-                  top: MediaQuery.of(context).padding.top + 25,
-                  left: 20,
-                  right: 20,
-                  bottom: 18,
-                ),
-                    child: SizedBox(
-                      height: 44,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          if (widget.showBackButton) ...[
-                            BouncingWidget(
-                              onTap: () => Navigator.pop(context),
-                              child: CircleAvatar(
-                                radius: 20,
-                                backgroundColor: useMaterialYou
-                                    ? scheme.surfaceContainerHigh
-                                    : (isDark
-                                        ? const Color(0xFF1C1C1E)
-                                        : Colors.white),
-                                child: Icon(
-                                  Icons.arrow_back_ios_new,
-                                  color: textColor,
-                                  size: 18,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 15),
-                          ],
-                          Expanded(
-                            child: Text(
-                              'Body Measurements',
-                              style: TextStyle(
+            child: AppFrostedSurface(
+              enabled: widget.appState.frostedBlurEnabled,
+              intensity: widget.appState.blurIntensity,
+              baseColor: bgColor.withValues(alpha: 0.94),
+              isDark: isDark,
+              border: widget.appState.frostedBlurEnabled
+                  ? Border(
+                      bottom: BorderSide(
+                        color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.08 : 0.06),
+                        width: 0.6,
+                      ),
+                    )
+                  : null,
+              padding: EdgeInsets.only(
+                top: MediaQuery.of(context).padding.top + 25,
+                left: 20,
+                right: 20,
+                bottom: 18,
+              ),
+                  child: SizedBox(
+                    height: 44,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        if (widget.showBackButton) ...[
+                          BouncingWidget(
+                            onTap: () => Navigator.pop(context),
+                            child: CircleAvatar(
+                              radius: 20,
+                              backgroundColor: useMaterialYou
+                                  ? scheme.surfaceContainerHigh
+                                  : (isDark
+                                      ? const Color(0xFF1C1C1E)
+                                      : Colors.white),
+                              child: Icon(
+                                Icons.arrow_back_ios_new,
                                 color: textColor,
-                                fontSize: 28,
-                                fontWeight: FontWeight.bold,
-                                height: 1.0,
+                                size: 18,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          if (!widget.showBackButton) ...[
-                            const SizedBox(width: 12),
-                            ProfileAvatarButton(
-                              appState: widget.appState,
-                              textColor: textColor,
-                              borderColor: isPremiumBlack
-                                  ? (isDark ? Colors.white24 : Colors.black12)
-                                  : scheme.outlineVariant,
-                            ),
-                          ],
+                          const SizedBox(width: 15),
                         ],
-                      ),
+                        Expanded(
+                          child: Text(
+                            'Body Measurements',
+                            style: TextStyle(
+                              color: textColor,
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold,
+                              height: 1.0,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (!widget.showBackButton) ...[
+                          const SizedBox(width: 12),
+                          ProfileAvatarButton(
+                            appState: widget.appState,
+                            textColor: textColor,
+                            borderColor: isPremiumBlack
+                                ? (isDark ? Colors.white24 : Colors.black12)
+                                : scheme.outlineVariant,
+                          ),
+                        ],
+                      ],
                     ),
-              ),
+                  ),
             ),
           ),
         ],

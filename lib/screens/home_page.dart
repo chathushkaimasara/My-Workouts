@@ -13,6 +13,7 @@ import '../widgets/bouncing_widget.dart';
 import '../widgets/live_pulse_dot.dart';
 import '../widgets/profile_avatar_button.dart';
 import '../widgets/animated_entrance.dart';
+import '../widgets/frosted_surface.dart';
 import 'workout_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -109,6 +110,8 @@ class _HomePageState extends State<HomePage> {
                 hasImage: hasImage,
                 isDark: isDark,
                 useMaterialYou: useMaterialYou,
+                frostedEnabled: widget.appState.frostedBlurEnabled,
+                blurIntensity: widget.appState.blurIntensity,
                 textColor: textColor,
                 onRename: () {
                   final Size size = MediaQuery.sizeOf(context);
@@ -286,9 +289,18 @@ class _HomePageState extends State<HomePage> {
                   : [],
             ),
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 260),
+              duration: const Duration(milliseconds: 280),
               switchInCurve: Curves.easeOutCubic,
               switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, anim) {
+                return FadeTransition(
+                  opacity: anim,
+                  child: ScaleTransition(
+                    scale: Tween<double>(begin: 0.96, end: 1.0).animate(anim),
+                    child: child,
+                  ),
+                );
+              },
               child: Text(
                 '"${widget.appState.customQuote}"',
                 key: ValueKey(widget.appState.customQuote),
@@ -522,6 +534,7 @@ class _HomePageState extends State<HomePage> {
                             right: 20
                           ),
                           physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                          cacheExtent: 600,
                           buildDefaultDragHandles: false,
                           clipBehavior: Clip.none, 
                           proxyDecorator: (Widget child, int index, Animation<double> animation) {
@@ -589,17 +602,27 @@ class _HomePageState extends State<HomePage> {
                 top: 0,
                 left: 0,
                 right: 0,
-                child: RepaintBoundary(
+                child: AppFrostedSurface(
                   key: _headerKey,
-                  child: Container(
-                    color: bgColor.withValues(alpha: 0.94),
-                    padding: EdgeInsets.only(
-                      top: MediaQuery.of(context).padding.top + 25,
-                      left: 20,
-                      right: 20,
-                      bottom: 20,
-                    ),
-                        child: Column(
+                  enabled: widget.appState.frostedBlurEnabled,
+                  intensity: widget.appState.blurIntensity,
+                  baseColor: bgColor.withValues(alpha: 0.94),
+                  isDark: isDark,
+                  border: widget.appState.frostedBlurEnabled
+                      ? Border(
+                          bottom: BorderSide(
+                            color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.08 : 0.06),
+                            width: 0.6,
+                          ),
+                        )
+                      : null,
+                  padding: EdgeInsets.only(
+                    top: MediaQuery.of(context).padding.top + 25,
+                    left: 20,
+                    right: 20,
+                    bottom: 20,
+                  ),
+                      child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -608,20 +631,8 @@ class _HomePageState extends State<HomePage> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Expanded(
-                                  child: AnimatedEntrance(
-                                    slideOffset: 15.0,
-                                    duration: const Duration(milliseconds: 400),
-                                    child: Text(
-                                      'My Workouts', 
-                                      style: TextStyle(
-                                        fontFamily: 'WorkoutFont', 
-                                        fontSize: 34, 
-                                        color: textColor, 
-                                        height: 1.0
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
+                                  child: _MyWorkoutsHeaderTitle(
+                                    textColor: textColor,
                                   ),
                                 ),
                                 const SizedBox(width: 15),
@@ -675,16 +686,59 @@ class _HomePageState extends State<HomePage> {
                             }),
                             
                             AnimatedEntrance(
-                              index: 4,
-                              delay: const Duration(milliseconds: 80),
-                              slideOffset: 15.0,
-                              child: Text('My Schedule >', style: TextStyle(color: textColor, fontSize: 20, fontWeight: FontWeight.bold)),
+                              index: 3,
+                              delay: const Duration(milliseconds: 50),
+                              slideOffset: 8.0,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    'My Schedule',
+                                    style: TextStyle(
+                                      color: textColor,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: -0.2,
+                                    ),
+                                  ),
+                                  if (days.isNotEmpty) ...[
+                                    const SizedBox(width: 8),
+                                    AnimatedSwitcher(
+                                      duration: const Duration(milliseconds: 220),
+                                      transitionBuilder: (child, anim) =>
+                                          ScaleTransition(scale: anim, child: child),
+                                      child: Container(
+                                        key: ValueKey('sched_count_${days.length}'),
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: primaryColor.withValues(alpha: 0.14),
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        child: Text(
+                                          '${days.length}',
+                                          style: TextStyle(
+                                            color: primaryColor,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            fontFeatures: const [FontFeature.tabularFigures()],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 20,
+                                    color: textColor.withValues(alpha: 0.55),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
-                      ),
-                    ),
-                  ),
+                ),
+              ),
             ],
           ),
         );
@@ -748,6 +802,8 @@ class _HomeCalendarWidgetState extends State<_HomeCalendarWidget> {
     DateTime today = DateTime.now();
     String monthYear = "${_getMonthName(today.month)}, ${today.year}";
 
+    final double listViewWidth = MediaQuery.sizeOf(context).width - 40;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -793,7 +849,6 @@ class _HomeCalendarWidgetState extends State<_HomeCalendarWidget> {
                         double scrollOffset = (_calendarScrollController.hasClients && _calendarScrollController.positions.length == 1)
                             ? _calendarScrollController.offset
                             : 1004.0;
-                        double listViewWidth = MediaQuery.of(context).size.width - 40; 
                         
                         double itemCenter = (index * 72.0) + 30.0; 
                         
@@ -1282,7 +1337,8 @@ class _DayCardState extends State<_DayCard> with SingleTickerProviderStateMixin 
                       Image.file(
                         File(widget.day.imagePath!),
                         fit: BoxFit.cover,
-                        cacheWidth: 500,
+                        cacheWidth: 720,
+                        filterQuality: FilterQuality.medium,
                         gaplessPlayback: true,
                         colorBlendMode: BlendMode.darken,
                         color: Colors.black.withValues(alpha: 0.4),
@@ -1344,6 +1400,8 @@ class _DayFloatingMenu extends StatelessWidget {
   final bool hasImage;
   final bool isDark;
   final bool useMaterialYou;
+  final bool frostedEnabled;
+  final double blurIntensity;
   final Color textColor;
   final VoidCallback onRename;
   final VoidCallback onAddPicture;
@@ -1359,6 +1417,8 @@ class _DayFloatingMenu extends StatelessWidget {
     required this.hasImage,
     required this.isDark,
     required this.useMaterialYou,
+    this.frostedEnabled = false,
+    this.blurIntensity = 0.55,
     required this.textColor,
     required this.onRename,
     required this.onAddPicture,
@@ -1389,19 +1449,28 @@ class _DayFloatingMenu extends StatelessWidget {
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOutBack,
         builder: (context, value, child) {
-          return Transform.scale(
+          final Widget scaled = Transform.scale(
             scale: value,
             alignment: Alignment.bottomCenter,
-            child: Opacity(opacity: (value * 1.5).clamp(0.0, 1.0), child: child),
+            child: child,
           );
+          if (value >= 0.99) return scaled;
+          return Opacity(opacity: (value * 1.5).clamp(0.0, 1.0), child: scaled);
         },
-        child: Container(
+        child: AppFrostedSurface(
+          enabled: frostedEnabled,
+          intensity: blurIntensity,
+          baseColor: menuBg,
+          isDark: isDark,
           width: 220,
-          decoration: BoxDecoration(
-            color: menuBg, 
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.6 : 0.15), blurRadius: 20, offset: const Offset(0, 10))],
-          ),
+          borderRadius: BorderRadius.circular(18),
+          border: frostedEnabled
+              ? Border.all(
+                  color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
+                  width: 0.7,
+                )
+              : null,
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.6 : 0.15), blurRadius: 20, offset: const Offset(0, 10))],
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1441,6 +1510,105 @@ class _DayFloatingMenu extends StatelessWidget {
             Text(title, style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.w500)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _MyWorkoutsHeaderTitle extends StatefulWidget {
+  final Color textColor;
+
+  const _MyWorkoutsHeaderTitle({required this.textColor});
+
+  @override
+  State<_MyWorkoutsHeaderTitle> createState() => _MyWorkoutsHeaderTitleState();
+}
+
+class _MyWorkoutsHeaderTitleState extends State<_MyWorkoutsHeaderTitle>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _reveal;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 520),
+    );
+    _reveal = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    );
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) {
+        setState(() {});
+      }
+    });
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _replayMicroPulse() {
+    HapticFeedback.selectionClick();
+    _controller.forward(from: 0.35);
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget wordmark = Text(
+      'My Workouts',
+      key: const Key('home_header_title'),
+      style: TextStyle(
+        fontFamily: 'WorkoutFont',
+        fontSize: 34,
+        color: widget.textColor,
+        height: 1.0,
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+
+    if (_controller.isCompleted) {
+      return BouncingWidget(
+        pressedScale: 0.96,
+        onTap: _replayMicroPulse,
+        child: wordmark,
+      );
+    }
+
+    return BouncingWidget(
+      pressedScale: 0.96,
+      onTap: _replayMicroPulse,
+      child: AnimatedBuilder(
+        animation: _reveal,
+        builder: (context, child) {
+          final double t = _reveal.value.clamp(0.0, 1.0);
+          return Opacity(
+            opacity: t,
+            child: ClipRect(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                widthFactor: (0.2 + t * 0.8).clamp(0.0, 1.0),
+                child: Transform.translate(
+                  offset: Offset(-10.0 * (1.0 - t), 0.0),
+                  child: Transform.scale(
+                    scale: 0.975 + 0.025 * t,
+                    alignment: Alignment.centerLeft,
+                    child: child,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+        child: wordmark,
       ),
     );
   }

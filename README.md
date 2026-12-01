@@ -1,18 +1,18 @@
 <p align="center">
   <br/>
-  <img src="assets/app_icon.webp" width="200" alt="My Workouts Icon" />
+  <img src="assets/app_icon_dark.png" width="180" alt="My Workouts Icon" />
 </p>
 
 <h1 align="center">My Workouts</h1>
 
 <p align="center">
-  <strong>Your Ultimate Gym Log - Minimal, Ad-Free, and 100% Offline.</strong>
+  <strong>Minimal, Ad-Free Fitness, Strength, Body Atlas & Running Tracker — Local-First with Optional Health Connect & Drive Sync.</strong>
 </p>
 
 <p align="center">
   <img alt="Flutter" src="https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white&style=for-the-badge"/>
   <img alt="Dart" src="https://img.shields.io/badge/Dart-0175C2?logo=dart&logoColor=white&style=for-the-badge"/>
-  <img alt="Version" src="https://img.shields.io/badge/Version-2.0.0-brightgreen.svg?style=for-the-badge"/>
+  <img alt="Version" src="https://img.shields.io/badge/Version-2.5.0-brightgreen.svg?style=for-the-badge"/>
   <br/>
   <br/>
   <a href="https://hits.sh/github.com/chathushkaimasara/My-Workouts/">
@@ -34,7 +34,7 @@
 <h2 align="center">🗺️ Project Overview</h2>
 
 <p align="center">
-  <strong>My Workouts</strong> is a distraction-free fitness tracker designed to help you plan routines, log heavy lifts, and track long-term strength progress. Built with Flutter, it provides a native, highly polished user experience without clutter, ads, or account requirements.
+  <strong>My Workouts</strong> is a fast, distraction-free fitness companion for planning routines, logging lifts, tracking runs, measuring body progress, and syncing wearable telemetry — without ads, subscriptions, or forced accounts.
 </p>
 
 <p align="middle">
@@ -50,7 +50,7 @@
 <h2 align="center">📲 Download</h2>
 
 <p align="center">
-  Download the latest optimized APK directly from GitHub, or find the app on F-Droid!
+  Download the latest split release APKs directly from GitHub Releases, or find the app on F-Droid!
   <br/><br/>
   <a href="https://github.com/chathushkaimasara/My-Workouts/releases/latest">
     <img alt="Get Latest Release" src="https://img.shields.io/badge/Get_Latest_Release-181717?style=for-the-badge&logo=github" height="50"/>
@@ -63,30 +63,32 @@
 
 ---
 
-## ✨ Key Features
+## ✨ Key Features & v2.5.0 Highlights
 
-* **Sleek UI/UX:** iOS-style frosted glass UI, system-adaptive light/dark mode, and custom animations.
-* **Material You & Custom Themes:** Seamlessly adapts to your device's system wallpaper colors (Material You), or lets you personalize the app using curated presets and a precision hex color picker.
-* **Smart Routine Builder:** Custom workout days (e.g., Push, Pull, Legs) with reorderable scheduling and custom background images.
-* **On-The-Fly Logging:** Log sets, reps, and warmups in real time with instant completion checkmarks.
-* **Progress Tracking:** Automatically visualizes personal records over time using built-in line charts.
-* **100% Private & Offline:** Zero tracking and zero account creation. Includes local data export and import for seamless backups.
+* **Smart Workout Routine & Active Sessions:** Build custom workout days (Push, Pull, Legs, etc.) with reorderable cards, background photos, weekly schedule assignment, RPE & rep tracking, warmups/dividers, and live timed workout sessions.
+* **Active Rest Pill & Android Live Notification:** Checking off an exercise launches the floating Active Rest timer and mirrors the countdown to Android's ongoing Live Notification (with countdown chronometer, progress bar, `+15s`, and `Skip` controls synced bi-directionally).
+* **Running Tracker & Multi-Provider Maps:** Track outdoor GPS runs or indoor stopwatch runs with target distance goals, pace & calorie calculation via your Calorie Profile, and switch between OpenStreetMap Standard, OSM Humanitarian, OpenTopoMap, and CARTO with custom tints and safe provider zoom bounds.
+* **Interactive Body Atlas & Measurements:** Switch between Front/Back and Male/Female anatomical muscle diagrams, log per-muscle or custom measurements, convert units seamlessly (`cm`, `in`, `mm`), and view historical trend charts.
+* **Google Health Connect Integration:** Two-way workout & run syncing plus wearable insights (Heart Rate curves, active calories, active minutes, and daily steps) surfaced cleanly across the Google Health Overview Panel and Progress history.
+* **Material You, Presets & Switchable App Icons:** Normalized Material 3 tonal surface contrast for Dark & Light Material You wallpaper themes, curated presets, custom HSV accent colors, customizable Live Indicator color, and in-app **App Icon** switching (**Dark**, **Light**, and **Legacy**).
+* **Home Screen Widgets & Lossless Backups:** Jetpack Glance home screen widgets (*Today's Workout* & *Weekly Stats*), full lossless `.json` Export/Import (including photos, GPS routes, and wearable telemetry), and optional Gmail / Google Drive cloud backup.
+* **Smooth Performance & Complete Privacy:** Local-first storage, tuned spring-bounce scrolling, isolated timer `ValueNotifier` updates, image decoding bounds, zero analytics/ads, and full in-app Privacy Policy, Health Disclaimer & Open-Source License disclosures.
 
 ---
 
 ## 📚 Tech Stack & Libraries
 
-* **[Flutter](https://flutter.dev/)** - Cross-platform UI framework.
-* **[Dart](https://dart.dev/)** - Core programming language.
-* **Offline Storage** - Fully local database implementation ensuring user privacy.
-* **Custom Animations** - Smooth transitions and splash screen logic built natively in Flutter.
+* **[Flutter](https://flutter.dev/) & [Dart](https://dart.dev/)** — Cross-platform reactive UI and native Android platform channels (`RunTrackingService`, `RestTimerService`, `AppIconService`).
+* **Local Persistence & Backups** — `shared_preferences`, `path_provider`, `file_picker`, and optional `google_sign_in` + Google Drive app-data backup.
+* **Charts, Maps & Sensors** — `fl_chart`, `flutter_map`, `latlong2`, Android `LocationManager` foreground service, and `health` (Google Health Connect).
+* **System Integration** — `dynamic_color` (Material You), `home_widget` + Jetpack Glance (`TodayWorkoutWidget`, `WeeklyStatsWidget`), Android 16+ Promoted Ongoing Live Notifications, and `<activity-alias>` dynamic app icons.
 
 ---
 
 <h2 align="center">☕ Support & Community</h2>
 
 <p align="center">
-  If you like this app and find it useful, please consider supporting its development! Leave a star on the repository, join our community, or support me on Ko-fi.
+  If you find this app useful, consider starring the repository, joining our community, or supporting development on Ko-fi.
   <br/><br/>
   <a href="https://github.com/chathushkaimasara/My-Workouts/stargazers">
     <img alt="Star Project" src="https://img.shields.io/badge/⭐_Star_This_Project-FFD700?style=for-the-badge&logo=github&logoColor=black" height="45"/>
@@ -105,58 +107,59 @@
 
 ## 💻 How to Run This Project
 
-To get a local copy up and running, follow these simple steps.
-
 ### Prerequisites
-Make sure you have the Flutter SDK installed on your machine.
+Make sure the Flutter SDK and Android SDK are installed on your machine:
 * [Install Flutter](https://docs.flutter.dev/get-started/install)
-* Ensure your Android environment is set up (Android Studio / Android SDK).
+* Ensure Android Studio / Android SDK is configured (`minSdk 26`, `compileSdk 36`).
 
-Run the following command to verify your setup:
+Verify your setup:
 ```bash
 flutter doctor
-
 ```
+
 ### Installation & Build
- 1. **Clone the repository:**
+1. **Clone the repository:**
 ```bash
-git clone [https://github.com/chathushkaimasara/My-Workouts.git](https://github.com/chathushkaimasara/My-Workouts.git)
-
+git clone https://github.com/chathushkaimasara/My-Workouts.git
 ```
- 2. **Navigate to the project directory:**
+2. **Navigate to the project directory:**
 ```bash
 cd My-Workouts
-
 ```
- 3. **Fetch dependencies:**
+3. **Fetch dependencies:**
 ```bash
 flutter pub get
-
 ```
- 4. **Run the app on a connected device or emulator:**
+4. **Run the app or tests:**
 ```bash
+flutter test
 flutter run
-
 ```
- 5. **(Optional) Build optimized APKs for release:**
+5. **(Optional) Build size-optimized split release APKs:**
 ```bash
-flutter build apk --split-per-abi
-
+flutter build apk --release --split-per-abi --split-debug-info=build/debug-symbols --obfuscate
 ```
-## ⚖️ License
+
+---
+
+## ⚖️ License & Attributions
 ```text
-Designed and developed by 2026 Chathushka
+Copyright (c) 2026 Chathushka Imasara
 
-    Licensed under the MIT License; you may not use this file except in compliance with the License.
-    You may obtain a copy of the License at
+Licensed under the MIT License; you may not use this file except in compliance with the License.
+You may obtain a copy of the License at:
+https://opensource.org/licenses/MIT
 
-    [https://opensource.org/licenses/MIT](https://opensource.org/licenses/MIT)
+Unless required by applicable law or agreed to in writing, software distributed under the License
+is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express
+or implied. See the License for the specific language governing permissions and limitations under
+the License.
 
-    Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS,
-    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-    See the License for the specific language governing permissions and limitations under the License.
+Font Asset:
+The Permanent Marker font used in this project is licensed under the Apache License, Version 2.0.
 
-    Font Asset: 
-    The Permanent Marker font used in this project is licensed under the Apache License, Version 2.0.
-
+Map Tiles & Health Data:
+OpenStreetMap (ODbL 1.0), OSM Humanitarian (CC0 / ODbL), OpenTopoMap (CC-BY-SA 3.0), CARTO,
+and Google Health Connect integrations include full attribution and disclaimers in-app under
+Settings > Privacy, Terms & Legal and Settings > App Licenses.
 ```

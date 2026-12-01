@@ -23,6 +23,7 @@ import '../widgets/profile_avatar_button.dart';
 import '../widgets/route_preview_canvas.dart';
 import '../widgets/running_shoe_icon.dart';
 import '../widgets/health_heart_icon.dart';
+import '../widgets/frosted_surface.dart';
 import 'google_health_page.dart';
 
 class ProgressPage extends StatefulWidget {
@@ -470,7 +471,8 @@ class _ProgressPageState extends State<ProgressPage> {
                             valueListenable: _pageReadyNotifier,
                             builder: (context, isReady, _) {
                               return ListView.builder(
-                                physics: const BouncingScrollPhysics(),
+                                physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                                cacheExtent: 600,
                                 padding: EdgeInsets.only(top: exercisesTopPadding, bottom: widget.showBackButton ? 40 : 120, left: 20, right: 20),
                                 itemCount: exercises.length,
                                 itemBuilder: (context, index) {
@@ -631,15 +633,25 @@ class _ProgressPageState extends State<ProgressPage> {
                 top: 0,
                 left: 0,
                 right: 0,
-                child: RepaintBoundary(
-                  child: Container(
-                    color: bgColor.withValues(alpha: 0.94),
-                    padding: EdgeInsets.only(
-                      top: MediaQuery.of(context).padding.top + 25,
-                      left: 20,
-                      right: 20,
-                      bottom: 18,
-                    ),
+                child: AppFrostedSurface(
+                  enabled: widget.appState.frostedBlurEnabled,
+                  intensity: widget.appState.blurIntensity,
+                  baseColor: bgColor.withValues(alpha: 0.94),
+                  isDark: isDark,
+                  border: widget.appState.frostedBlurEnabled
+                      ? Border(
+                          bottom: BorderSide(
+                            color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.08 : 0.06),
+                            width: 0.6,
+                          ),
+                        )
+                      : null,
+                  padding: EdgeInsets.only(
+                    top: MediaQuery.of(context).padding.top + 25,
+                    left: 20,
+                    right: 20,
+                    bottom: 18,
+                  ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
@@ -828,7 +840,6 @@ class _ProgressPageState extends State<ProgressPage> {
                           ),
                         ],
                       ),
-                    ),
                 ),
               ),
 
@@ -933,7 +944,8 @@ class _ProgressPageState extends State<ProgressPage> {
     final double bottomPad = widget.showBackButton ? 40 : 120;
 
     return CustomScrollView(
-      physics: const BouncingScrollPhysics(),
+      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+      cacheExtent: 600,
       slivers: [
         SliverPadding(
           padding: EdgeInsets.only(
@@ -1348,16 +1360,30 @@ class _ProgressPageState extends State<ProgressPage> {
             ],
           ),
           const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(value, style: TextStyle(color: textColor, fontSize: 24, fontWeight: FontWeight.bold)),
-              if (unit != null) ...[
-                const SizedBox(width: 4),
-                Text(unit, style: TextStyle(color: subTextColor, fontSize: 12)),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (child, anim) => FadeTransition(
+              opacity: anim,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.94, end: 1.0).animate(anim),
+                alignment: Alignment.centerLeft,
+                child: child,
+              ),
+            ),
+            child: Row(
+              key: ValueKey('stat_${label}_${value}_${unit ?? ''}'),
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(value, style: TextStyle(color: textColor, fontSize: 24, fontWeight: FontWeight.bold)),
+                if (unit != null) ...[
+                  const SizedBox(width: 4),
+                  Text(unit, style: TextStyle(color: subTextColor, fontSize: 12)),
+                ],
               ],
-            ],
+            ),
           ),
         ],
       ),
@@ -1404,7 +1430,8 @@ class _ProgressPageState extends State<ProgressPage> {
     final double bottomPad = widget.showBackButton ? 40 : 120;
 
     return CustomScrollView(
-      physics: const BouncingScrollPhysics(),
+      physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+      cacheExtent: 600,
       slivers: [
         SliverPadding(
           padding: EdgeInsets.only(
@@ -3070,16 +3097,26 @@ class _ChartPageState extends State<ChartPage> {
                 top: 0,
                 left: 0,
                 right: 0,
-                child: RepaintBoundary(
-                  child: Container(
-                    color: bgColor.withValues(alpha: 0.94),
-                    padding: EdgeInsets.only(
-                      top: MediaQuery.of(context).padding.top + 10,
-                      left: 20,
-                      right: 20,
-                      bottom: 15,
-                    ),
-                    child: Row(
+                child: AppFrostedSurface(
+                  enabled: widget.appState.frostedBlurEnabled,
+                  intensity: widget.appState.blurIntensity,
+                  baseColor: bgColor.withValues(alpha: 0.94),
+                  isDark: isDark,
+                  border: widget.appState.frostedBlurEnabled
+                      ? Border(
+                          bottom: BorderSide(
+                            color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.08 : 0.06),
+                            width: 0.6,
+                          ),
+                        )
+                      : null,
+                  padding: EdgeInsets.only(
+                    top: MediaQuery.of(context).padding.top + 10,
+                    left: 20,
+                    right: 20,
+                    bottom: 15,
+                  ),
+                  child: Row(
                       children: [
                         BouncingWidget(
                           onTap: () => Navigator.pop(context),
@@ -3108,7 +3145,6 @@ class _ChartPageState extends State<ChartPage> {
                         ),
                       ],
                     ),
-                  ),
                 ),
               ),
             ],
