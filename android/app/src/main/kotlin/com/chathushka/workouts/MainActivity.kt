@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.content.ComponentCallbacks2
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -25,13 +26,23 @@ class MainActivity : FlutterFragmentActivity() {
     companion object {
         private const val METHOD_CHANNEL = "com.chathushka.workouts/run_tracker"
         private const val EVENT_CHANNEL = "com.chathushka.workouts/run_tracker_events"
+        private const val REST_METHOD_CHANNEL = "com.chathushka.workouts/rest_timer"
+        private const val REST_EVENT_CHANNEL = "com.chathushka.workouts/rest_timer_events"
+        private const val APP_ICON_CHANNEL = "com.chathushka.workouts/app_icon"
         private const val REQ_LOCATION_PERMISSION = 9001
         private const val REQ_NOTIFICATION_PERMISSION = 9002
     }
 
+    private val iconAliasMap = mapOf(
+        "dark" to "com.chathushka.workouts.MainActivityDark",
+        "light" to "com.chathushka.workouts.MainActivityLight",
+        "legacy" to "com.chathushka.workouts.MainActivityLegacy"
+    )
+
     private var pendingLocationResult: MethodChannel.Result? = null
     private var pendingNotificationResult: MethodChannel.Result? = null
     private var eventSink: EventChannel.EventSink? = null
+    private var restEventSink: EventChannel.EventSink? = null
     private val singleLocationExecutor = Executors.newSingleThreadExecutor()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -62,6 +73,38 @@ class MainActivity : FlutterFragmentActivity() {
                 override fun onCancel(arguments: Any?) {
                     RunTrackingService.stateListener = null
                     eventSink = null
+                }
+            })
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, REST_METHOD_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                handleRestMethodCall(call, result)
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, APP_ICON_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                handleAppIconMethodCall(call, result)
+            }
+
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, REST_EVENT_CHANNEL)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    restEventSink = events
+                    RestTimerService.stateListener = { snapshot ->
+                        runOnUiThread {
+                            restEventSink?.success(snapshot)
+                        }
+                    }
+                    val active = RestTimerService.currentInstance?.getCurrentSnapshot()
+                        ?: RestTimerService.lastSnapshot
+                    if (active != null) {
+                        events?.success(active)
+                    }
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    RestTimerService.stateListener = null
+                    restEventSink = null
                 }
             })
     }
@@ -327,8 +370,125 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    private fun handleRestMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "hasNotificationPermission" -> {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                    result.success(true)
+                } else {
+                    val granted = ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+                    result.success(granted)
+                }
+            }
+            "startRest" -> {
+                val durationSeconds = call.argument<Int>("durationSeconds") ?: 60
+                val exerciseName = call.argument<String>("exerciseName") ?: ""
+                val dayId = call.argument<String>("dayId") ?: ""
+                val dayName = call.argument<String>("dayName") ?: ""
+                val progressColorArgb = call.argument<Number>("progressColorArgb")?.toInt() ?: 0xFFFFFFFF.toInt()
+                val intent = Intent(this, RestTimerService::class.java).apply {
+                    action = RestTimerService.ACTION_START_REST
+                    putExtra(RestTimerService.EXTRA_DURATION_SECONDS, durationSeconds)
+                    putExtra(RestTimerService.EXTRA_EXERCISE_NAME, exerciseName)
+                    putExtra(RestTimerService.EXTRA_DAY_ID, dayId)
+                    putExtra(RestTimerService.EXTRA_DAY_NAME, dayName)
+                    putExtra(RestTimerService.EXTRA_PROGRESS_COLOR, progressColorArgb)
+                }
+                ContextCompat.startForegroundService(this, intent)
+                result.success(true)
+            }
+            "addRestSeconds" -> {
+                val seconds = call.argument<Int>("seconds") ?: 15
+                if (RestTimerService.currentInstance != null) {
+                    startService(Intent(this, RestTimerService::class.java).apply {
+                        action = RestTimerService.ACTION_ADD_SECONDS
+                        putExtra(RestTimerService.EXTRA_DURATION_SECONDS, seconds)
+                    })
+                }
+                result.success(true)
+            }
+            "stopRest" -> {
+                RestTimerService.lastSnapshot = null
+                if (RestTimerService.currentInstance != null) {
+                    startService(Intent(this, RestTimerService::class.java).apply {
+                        action = RestTimerService.ACTION_STOP
+                    })
+                }
+                result.success(true)
+            }
+            "getActiveRestState" -> {
+                val snapshot = RestTimerService.currentInstance?.getCurrentSnapshot()
+                    ?: RestTimerService.lastSnapshot
+                result.success(snapshot)
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun handleAppIconMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "getAppIcon" -> {
+                result.success(resolveActiveAppIcon())
+            }
+            "setAppIcon" -> {
+                val iconId = call.argument<String>("iconId") ?: "dark"
+                val targetKey = if (iconAliasMap.containsKey(iconId)) iconId else "dark"
+                val targetClass = iconAliasMap.getValue(targetKey)
+                val pm = packageManager
+
+                try {
+                    // Enable the target launcher alias FIRST so the launcher never sees 0 aliases
+                    val targetComponent = ComponentName(packageName, targetClass)
+                    if (pm.getComponentEnabledSetting(targetComponent) !=
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                    ) {
+                        pm.setComponentEnabledSetting(
+                            targetComponent,
+                            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                            PackageManager.DONT_KILL_APP
+                        )
+                    }
+                    for ((key, cls) in iconAliasMap) {
+                        if (key != targetKey) {
+                            val otherComponent = ComponentName(packageName, cls)
+                            if (pm.getComponentEnabledSetting(otherComponent) !=
+                                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                            ) {
+                                pm.setComponentEnabledSetting(
+                                    otherComponent,
+                                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                                    PackageManager.DONT_KILL_APP
+                                )
+                            }
+                        }
+                    }
+                    result.success(true)
+                } catch (_: Exception) {
+                    result.success(false)
+                }
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun resolveActiveAppIcon(): String {
+        val pm = packageManager
+        for ((key, cls) in iconAliasMap) {
+            if (pm.getComponentEnabledSetting(ComponentName(packageName, cls)) ==
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            ) {
+                return key
+            }
+        }
+        return "dark"
+    }
+
     override fun onDestroy() {
         RunTrackingService.stateListener = null
+        RestTimerService.stateListener = null
         singleLocationExecutor.shutdown()
         super.onDestroy()
     }

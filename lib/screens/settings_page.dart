@@ -9,6 +9,7 @@ import 'package:image_cropper/image_cropper.dart';
 import 'package:url_launcher/url_launcher.dart'; 
 import 'package:package_info_plus/package_info_plus.dart'; 
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
+import '../data/app_icon_service.dart';
 import '../data/app_legal_notices.dart';
 import '../state/workout_state.dart';
 import '../widgets/anchored_popup.dart';
@@ -182,6 +183,179 @@ class _SettingsPageState extends State<SettingsPage> {
         primaryColor: primaryColor,
         invertedColor: invertedColor,
       ),
+    );
+  }
+
+  void _showAppIconDialog(
+    BuildContext context,
+    bool isDark,
+    bool isPremiumBlack,
+    ColorScheme scheme,
+    Color dialogBg,
+    Color cardColor,
+    Color textColor,
+    Color subTextColor, {
+    BuildContext? anchorContext,
+  }) {
+    String selectedId = widget.appState.appIconId;
+    final Color accent =
+        isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.primary;
+    final Color onAccent =
+        isPremiumBlack ? (isDark ? Colors.black : Colors.white) : scheme.onPrimary;
+
+    showAnchoredGeneralDialog(
+      context: context,
+      anchorContext: anchorContext,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              backgroundColor: dialogBg,
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+              title: PopupStaggerItem(
+                index: 0,
+                child: Text(
+                  'App Icon',
+                  style: TextStyle(color: textColor, fontSize: 19, fontWeight: FontWeight.bold),
+                ),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  PopupStaggerItem(
+                    index: 1,
+                    child: Text(
+                      'Choose how My Workouts appears on your home screen:',
+                      style: TextStyle(color: subTextColor, fontSize: 13),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  ...appIconOptions.asMap().entries.map((entry) {
+                    final idx = entry.key;
+                    final option = entry.value;
+                    final bool isSelected = selectedId == option.id;
+                    return PopupStaggerItem(
+                      index: idx + 2,
+                      child: Padding(
+                        padding: EdgeInsets.only(bottom: idx == appIconOptions.length - 1 ? 0 : 10),
+                        child: BouncingWidget(
+                          onTap: () {
+                            if (selectedId == option.id) return;
+                            HapticFeedback.lightImpact();
+                            setDialogState(() => selectedId = option.id);
+                            widget.appState.setAppIcon(option.id);
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? accent.withValues(alpha: isDark ? 0.14 : 0.08)
+                                  : cardColor,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: isSelected
+                                    ? accent
+                                    : (isDark
+                                        ? Colors.white.withValues(alpha: 0.08)
+                                        : Colors.black.withValues(alpha: 0.08)),
+                                width: isSelected ? 1.8 : 1.0,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: isDark
+                                          ? Colors.white.withValues(alpha: 0.12)
+                                          : Colors.black.withValues(alpha: 0.12),
+                                      width: 0.8,
+                                    ),
+                                  ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(11),
+                                    child: Image.asset(
+                                      option.assetPath,
+                                      width: 44,
+                                      height: 44,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        option.name,
+                                        style: TextStyle(
+                                          color: textColor,
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        option.subtitle,
+                                        style: TextStyle(
+                                          color: subTextColor,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                AnimatedContainer(
+                                  duration: const Duration(milliseconds: 180),
+                                  width: 24,
+                                  height: 24,
+                                  decoration: BoxDecoration(
+                                    color: isSelected ? accent : Colors.transparent,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? accent
+                                          : subTextColor.withValues(alpha: 0.45),
+                                      width: 1.6,
+                                    ),
+                                  ),
+                                  child: isSelected
+                                      ? Icon(Icons.check_rounded, color: onAccent, size: 15)
+                                      : null,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Launcher icons may take a few seconds to refresh.',
+                    style: TextStyle(color: subTextColor, fontSize: 11.5),
+                  ),
+                ],
+              ),
+              actions: [
+                BouncingWidget(
+                  onTap: () => Navigator.pop(dialogContext),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: Text('Done', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 
@@ -981,6 +1155,63 @@ class _SettingsPageState extends State<SettingsPage> {
                                       const SizedBox(width: 10),
                                       Text(
                                         widget.appState.liveIndicatorColorName,
+                                        style: TextStyle(color: subTextColor, fontSize: 14),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          Divider(height: 1, color: dividerColor, indent: 60),
+                          Builder(
+                            builder: (iconRowCtx) {
+                              final currentIcon = AppIconService.optionForId(widget.appState.appIconId);
+                              return BouncingWidget(
+                                onTap: () => _showAppIconDialog(
+                                  context,
+                                  isDark,
+                                  isPremiumBlack,
+                                  scheme,
+                                  dialogBg,
+                                  cardColor,
+                                  textColor,
+                                  subTextColor,
+                                  anchorContext: iconRowCtx,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(7),
+                                          border: Border.all(
+                                            color: isDark
+                                                ? Colors.white.withValues(alpha: 0.14)
+                                                : Colors.black.withValues(alpha: 0.14),
+                                            width: 0.7,
+                                          ),
+                                        ),
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(6),
+                                          child: Image.asset(
+                                            currentIcon.assetPath,
+                                            width: 24,
+                                            height: 24,
+                                            fit: BoxFit.cover,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 15),
+                                      Expanded(
+                                        child: Text('App Icon', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        currentIcon.name,
                                         style: TextStyle(color: subTextColor, fontSize: 14),
                                       ),
                                       const SizedBox(width: 8),
@@ -1858,12 +2089,12 @@ class GuidePage extends StatelessWidget {
       // 2. HOMESCREEN & THEMES
       _buildSectionTitle('Homescreen & Themes', textColor),
       _buildGuideItem(Icons.dashboard_customize_rounded, 'Homescreen Widgets & Quote', 'Toggle the Calendar, Rest Timer, and Motivational Quote in Settings > Homescreen, and drag rows to reorder them. Tap the quote banner to write your own text.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-      _buildGuideItem(Icons.palette_outlined, 'Themes, Material You & Live Color', 'Switch between Dark & Light modes, enable Material You wallpaper colors, pick or customize any accent color, and choose a custom Live Indicator pulse color in Settings.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.palette_outlined, 'Themes, Material You & App Icon', 'Switch between Dark & Light modes, enable Material You wallpaper colors, pick an accent color or custom Live Indicator color, and choose between Dark, Light, or Legacy app icons in Settings.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
 
       // 3. INSIDE THE GYM
       _buildSectionTitle('Inside the Gym', textColor),
       _buildGuideItem(Icons.fitness_center_rounded, 'Exercises, RPE & Dividers', 'Inside a workout day, tap "+" to search built-in lifts or add custom exercises with sets, reps, optional RPE, and section dividers for warmups or compounds.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-      _buildGuideItem(Icons.timer_outlined, 'Active Rest Pill & All-Time PRs', 'Checking off a set automatically pops up the Active Rest pill with "+15s" and Skip controls. Press and hold any exercise row to inspect your all-time Personal Record.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.timer_outlined, 'Active Rest Pill & Live Notification', 'Checking off a set automatically pops up the Active Rest pill with "+15s" and Skip controls and syncs to your live notification. Press and hold any exercise row to inspect your all-time Personal Record.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
 
       // 4. RUNNING TRACKER & MAPS
       _buildSectionTitle('Running Tracker & Maps', textColor),

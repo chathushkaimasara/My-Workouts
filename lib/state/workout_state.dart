@@ -9,6 +9,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/workout_models.dart';
+import '../data/app_icon_service.dart';
 import '../data/google_drive_service.dart';
 import '../data/health_sync_service.dart';
 import '../data/home_widget_service.dart';
@@ -65,6 +66,8 @@ class WorkoutState extends ChangeNotifier {
 
   String _themePresetId = 'default_black'; 
   String get themePresetId => _themePresetId;
+
+  String appIconId = 'dark';
 
   Color _customThemeColor = const Color(0xFF6200EE); 
   Color get customThemeColor => _customThemeColor;
@@ -267,6 +270,15 @@ class WorkoutState extends ChangeNotifier {
   void toggleMaterialYou() {
     _useMaterialYou = !_useMaterialYou;
     _saveData();
+  }
+
+  Future<void> setAppIcon(String iconId) async {
+    final normalized = AppIconService.normalizeIconId(iconId);
+    appIconId = normalized;
+    notifyListeners();
+    final prefs = _prefs ??= await SharedPreferences.getInstance();
+    await prefs.setString('app_icon_id', normalized);
+    await AppIconService.setAppIcon(normalized);
   }
 
   void setThemePreset(String id) {
@@ -1327,6 +1339,7 @@ class WorkoutState extends ChangeNotifier {
       'isFirstLaunch': isFirstLaunch,
       'useMaterialYou': _useMaterialYou,
       'themePresetId': _themePresetId,
+      'appIconId': appIconId,
       'customThemeColor': _customThemeColor.toARGB32(),
       'customColorHistory': _customColorHistory,
       'liveIndicatorColorValue': _liveIndicatorColorValue,
@@ -1417,6 +1430,10 @@ class WorkoutState extends ChangeNotifier {
       _themePresetId = backup['themePresetId'] as String;
     } else {
       _themePresetId = 'default_black';
+    }
+    if (backup['appIconId'] is String) {
+      appIconId = AppIconService.normalizeIconId(backup['appIconId'] as String);
+      unawaited(AppIconService.setAppIcon(appIconId));
     }
     if (backup['customThemeColor'] != null) {
       _customThemeColor = Color((backup['customThemeColor'] as num).toInt());
@@ -1818,6 +1835,7 @@ class WorkoutState extends ChangeNotifier {
     await prefs.setString('user_name', userName);
     await prefs.setBool('use_material_you', _useMaterialYou);
     await prefs.setString('theme_preset', _themePresetId);
+    await prefs.setString('app_icon_id', appIconId);
     await prefs.setInt('custom_theme_color', _customThemeColor.toARGB32());
     await prefs.setString('custom_color_history', jsonEncode(_customColorHistory)); 
     await prefs.setInt('live_indicator_color', _liveIndicatorColorValue);
@@ -1947,6 +1965,10 @@ class WorkoutState extends ChangeNotifier {
     
     _useMaterialYou = prefs.getBool('use_material_you') ?? false;
     _themePresetId = prefs.getString('theme_preset') ?? 'default_black';
+    final storedIconId = prefs.getString('app_icon_id');
+    appIconId = storedIconId != null
+        ? AppIconService.normalizeIconId(storedIconId)
+        : await AppIconService.getAppIcon();
     
     showCalendar = prefs.getBool('show_calendar') ?? true;
     showTimer = prefs.getBool('show_timer') ?? true;

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -6,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../state/workout_state.dart';
 import '../models/workout_models.dart';
 import '../data/exercise_database.dart';
+import '../data/rest_timer_service.dart';
 import '../widgets/anchored_popup.dart';
 import '../widgets/bouncing_widget.dart';
 import '../widgets/animated_entrance.dart';
@@ -21,13 +23,14 @@ class WorkoutPage extends StatefulWidget {
   State<WorkoutPage> createState() => _WorkoutPageState();
 }
 
-class _WorkoutPageState extends State<WorkoutPage> {
+class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
   String? _selectedWorkoutId;
   Offset _menuPosition = Offset.zero;
   final GlobalKey _plusButtonKey = GlobalKey();
   OverlayEntry? _addMenuOverlayEntry;
 
   Timer? _restTimer;
+  StreamSubscription<RestTimerSnapshot>? _restEventsSub;
   int _restSecondsRemaining = 0;
   int _totalRestSeconds = 60;
   bool _isResting = false;
@@ -39,8 +42,11 @@ class _WorkoutPageState extends State<WorkoutPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadRestTime();
     _startSessionTimerIfActive();
+    _restEventsSub = RestTimerService.events.listen(_handleNativeRestSnapshot);
+    _syncActiveRestState();
   }
 
   void _loadRestTime() async {
@@ -50,6 +56,43 @@ class _WorkoutPageState extends State<WorkoutPage> {
         _totalRestSeconds = prefs.getInt('workout_timer_duration') ?? 60;
       });
     }
+  }
+
+  Future<void> _syncActiveRestState() async {
+    final snapshot = await RestTimerService.getActiveState();
+    if (!mounted || snapshot == null) return;
+    _handleNativeRestSnapshot(snapshot);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _syncActiveRestState();
+    }
+  }
+
+  void _handleNativeRestSnapshot(RestTimerSnapshot snapshot) {
+    if (!mounted) return;
+    if (!snapshot.isResting || snapshot.remainingSeconds <= 0) {
+      if (_isResting) {
+        _restTimer?.cancel();
+        _restTimer = null;
+        setState(() {
+          _isResting = false;
+          _restSecondsRemaining = 0;
+        });
+        if (snapshot.completed) {
+          HapticFeedback.heavyImpact();
+        }
+      }
+      return;
+    }
+
+    // Native RestTimerService ticks authoritatively on Android; keep UI pill in sync
+    setState(() {
+      _isResting = true;
+      _restSecondsRemaining = snapshot.remainingSeconds;
+    });
   }
 
   void _startSessionTimerIfActive() {
@@ -67,30 +110,69 @@ class _WorkoutPageState extends State<WorkoutPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _restEventsSub?.cancel();
     _closeAddMenu();
     _restTimer?.cancel();
     _sessionTimer?.cancel();
     super.dispose();
   }
 
-  void _startRestTimer() {
+  void _startRestTimer({String exerciseName = '', String dayName = ''}) {
     _restTimer?.cancel();
+    _restTimer = null;
+    final int duration = _totalRestSeconds > 0 ? _totalRestSeconds : 60;
     setState(() {
-      _restSecondsRemaining = _totalRestSeconds;
+      _restSecondsRemaining = duration;
       _isResting = true;
     });
+
+    if (Platform.isAndroid) {
+      final int progressColorArgb =
+          widget.appState.resolveLiveIndicatorColor(context).toARGB32();
+      RestTimerService.startRest(
+        durationSeconds: duration,
+        exerciseName: exerciseName,
+        dayId: widget.dayId,
+        dayName: dayName,
+        progressColorArgb: progressColorArgb,
+      ).then((started) {
+        // Fallback to local Dart countdown if platform service could not start
+        if (!started && mounted && _isResting && _restTimer == null) {
+          _startLocalRestTimer();
+        }
+      });
+    } else {
+      _startLocalRestTimer();
+    }
+  }
+
+  void _startLocalRestTimer() {
+    _restTimer?.cancel();
     _restTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_restSecondsRemaining > 0) {
-        setState(() => _restSecondsRemaining--);
+        if (mounted) {
+          setState(() => _restSecondsRemaining--);
+        }
       } else {
-        _stopRestTimer();
-        HapticFeedback.heavyImpact(); 
+        _stopRestTimer(notifyPlatform: false);
+        HapticFeedback.heavyImpact();
       }
     });
   }
 
-  void _stopRestTimer() {
+  void _addRestSeconds(int delta) {
+    HapticFeedback.lightImpact();
+    setState(() => _restSecondsRemaining += delta);
+    RestTimerService.addSeconds(delta);
+  }
+
+  void _stopRestTimer({bool notifyPlatform = true}) {
     _restTimer?.cancel();
+    _restTimer = null;
+    if (notifyPlatform) {
+      RestTimerService.stopRest();
+    }
     if (mounted) {
       setState(() => _isResting = false);
     }
@@ -720,7 +802,10 @@ class _WorkoutPageState extends State<WorkoutPage> {
                             
                             if (!wasCompleted) {
                               HapticFeedback.lightImpact();
-                              _startRestTimer();
+                              _startRestTimer(
+                                exerciseName: item.name,
+                                dayName: day.name,
+                              );
                             } else {
                               if (_isResting) _stopRestTimer();
                             }
@@ -985,10 +1070,7 @@ class _WorkoutPageState extends State<WorkoutPage> {
                       ),
 
                       BouncingWidget(
-                        onTap: () {
-                          HapticFeedback.lightImpact();
-                          setState(() => _restSecondsRemaining += 15);
-                        },
+                        onTap: () => _addRestSeconds(15),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 10.0),
                           child: Text('+15s', style: TextStyle(color: textColor.withValues(alpha: 0.7), fontWeight: FontWeight.bold, fontSize: 14)),
