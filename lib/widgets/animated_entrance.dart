@@ -2,8 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 /// Lightweight staggered entrance animation driven by a single [AnimationController].
-/// Consolidates fade, fractional slide, and optional scale transitions without
-/// allocating multiple nested implicit animation controllers per list item.
+/// Releases transition wrappers once settled so scrolled lists & cards incur zero
+/// ongoing saveLayer overhead.
 class AnimatedEntrance extends StatefulWidget {
   final Widget child;
   final int index;
@@ -19,10 +19,10 @@ class AnimatedEntrance extends StatefulWidget {
     super.key,
     required this.child,
     this.index = 0,
-    this.delay = const Duration(milliseconds: 45),
-    this.duration = const Duration(milliseconds: 360),
-    this.curve = Curves.easeOutCubic,
-    this.slideOffset = 24.0,
+    this.delay = const Duration(milliseconds: 28),
+    this.duration = const Duration(milliseconds: 280),
+    this.curve = const Cubic(0.16, 1.0, 0.3, 1.0),
+    this.slideOffset = 20.0,
     this.horizontalOffset = 0.0,
     this.beginScale = 1.0,
     this.animate = true,
@@ -36,6 +36,7 @@ class _AnimatedEntranceState extends State<AnimatedEntrance>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final CurvedAnimation _curved;
+  late final CurvedAnimation _fadeCurved;
   late final Animation<Offset> _slideAnimation;
   Timer? _timer;
 
@@ -44,10 +45,16 @@ class _AnimatedEntranceState extends State<AnimatedEntrance>
     super.initState();
     _controller = AnimationController(vsync: this, duration: widget.duration);
     _curved = CurvedAnimation(parent: _controller, curve: widget.curve);
+    _fadeCurved = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.0, 0.52, curve: Curves.easeOut),
+    );
     _slideAnimation = Tween<Offset>(
       begin: Offset(widget.horizontalOffset / 100.0, widget.slideOffset / 100.0),
       end: Offset.zero,
     ).animate(_curved);
+
+    _controller.addStatusListener(_onStatusChanged);
 
     if (!widget.animate) {
       _controller.value = 1.0;
@@ -66,9 +73,17 @@ class _AnimatedEntranceState extends State<AnimatedEntrance>
     }
   }
 
+  void _onStatusChanged(AnimationStatus status) {
+    if (status == AnimationStatus.completed && mounted) {
+      setState(() {});
+    }
+  }
+
   @override
   void dispose() {
     _timer?.cancel();
+    _controller.removeStatusListener(_onStatusChanged);
+    _fadeCurved.dispose();
     _curved.dispose();
     _controller.dispose();
     super.dispose();
@@ -76,9 +91,13 @@ class _AnimatedEntranceState extends State<AnimatedEntrance>
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.animate || _controller.isCompleted) {
+      return widget.child;
+    }
+
     Widget body = SlideTransition(
       position: _slideAnimation,
-      child: widget.child,
+      child: RepaintBoundary(child: widget.child),
     );
     if (widget.beginScale != 1.0) {
       body = ScaleTransition(
@@ -87,7 +106,7 @@ class _AnimatedEntranceState extends State<AnimatedEntrance>
       );
     }
     return FadeTransition(
-      opacity: _curved,
+      opacity: _fadeCurved,
       child: body,
     );
   }
@@ -105,9 +124,9 @@ class SpringScaleIn extends StatefulWidget {
     super.key,
     required this.child,
     this.delay = Duration.zero,
-    this.duration = const Duration(milliseconds: 420),
+    this.duration = const Duration(milliseconds: 340),
     this.curve = Curves.easeOutBack,
-    this.beginScale = 0.72,
+    this.beginScale = 0.78,
   });
 
   @override
@@ -128,8 +147,9 @@ class _SpringScaleInState extends State<SpringScaleIn>
     _scaleCurve = CurvedAnimation(parent: _controller, curve: widget.curve);
     _fadeCurve = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.0, 0.65, curve: Curves.easeOut),
+      curve: const Interval(0.0, 0.48, curve: Curves.easeOut),
     );
+    _controller.addStatusListener(_onStatusChanged);
 
     if (widget.delay == Duration.zero) {
       _controller.forward();
@@ -140,9 +160,16 @@ class _SpringScaleInState extends State<SpringScaleIn>
     }
   }
 
+  void _onStatusChanged(AnimationStatus status) {
+    if (status == AnimationStatus.completed && mounted) {
+      setState(() {});
+    }
+  }
+
   @override
   void dispose() {
     _timer?.cancel();
+    _controller.removeStatusListener(_onStatusChanged);
     _scaleCurve.dispose();
     _fadeCurve.dispose();
     _controller.dispose();
@@ -151,12 +178,59 @@ class _SpringScaleInState extends State<SpringScaleIn>
 
   @override
   Widget build(BuildContext context) {
+    if (_controller.isCompleted) {
+      return widget.child;
+    }
     return FadeTransition(
       opacity: _fadeCurve,
       child: ScaleTransition(
         scale: Tween<double>(begin: widget.beginScale, end: 1.0).animate(_scaleCurve),
-        child: widget.child,
+        child: RepaintBoundary(child: widget.child),
       ),
+    );
+  }
+}
+
+/// GPU-light animated value/badge swapper with crisp scale + fade settle.
+class MicroValueSwitcher extends StatelessWidget {
+  final Widget child;
+  final Duration duration;
+  final Alignment alignment;
+  final double beginScale;
+
+  const MicroValueSwitcher({
+    super.key,
+    required this.child,
+    this.duration = const Duration(milliseconds: 210),
+    this.alignment = Alignment.centerLeft,
+    this.beginScale = 0.90,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: duration,
+      switchInCurve: const Cubic(0.16, 1.0, 0.3, 1.0),
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (currentChild, previousChildren) => Stack(
+        alignment: alignment,
+        children: <Widget>[
+          ...previousChildren,
+          ?currentChild,
+        ],
+      ),
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: CurvedAnimation(
+          parent: animation,
+          curve: const Interval(0.0, 0.65, curve: Curves.easeOut),
+        ),
+        child: ScaleTransition(
+          scale: Tween<double>(begin: beginScale, end: 1.0).animate(animation),
+          alignment: alignment,
+          child: child,
+        ),
+      ),
+      child: child,
     );
   }
 }

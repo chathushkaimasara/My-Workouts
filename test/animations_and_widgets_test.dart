@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_application_8/widgets/animated_entrance.dart';
 import 'package:flutter_application_8/widgets/anchored_popup.dart';
+import 'package:flutter_application_8/widgets/bouncing_widget.dart';
 import 'package:flutter_application_8/widgets/sketch_completion_text.dart';
 
 void main() {
@@ -91,6 +92,115 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(confirmedValue, 'Stay consistent');
+    });
+
+    testWidgets('BouncingWidget invokes onTap immediately on release without artificial delay',
+        (tester) async {
+      int tapCount = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: BouncingWidget(
+                onTap: () => tapCount++,
+                child: const Text('Tap Me'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Tap Me'));
+      // Advance a single frame only: must fire without waiting for an 80ms timer.
+      await tester.pump();
+      expect(tapCount, 1);
+
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('AnimatedEntrance and PopupStaggerItem strip FadeTransition wrappers once settled',
+        (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                AnimatedEntrance(
+                  index: 1,
+                  delay: Duration(milliseconds: 20),
+                  duration: Duration(milliseconds: 120),
+                  child: Text('Entrance Child'),
+                ),
+                PopupStaggerItem(
+                  index: 1,
+                  baseDuration: Duration(milliseconds: 100),
+                  child: Text('Popup Child'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        find.descendant(
+          of: find.byType(AnimatedEntrance),
+          matching: find.byType(FadeTransition),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(PopupStaggerItem),
+          matching: find.byType(FadeTransition),
+        ),
+        findsOneWidget,
+      );
+      await tester.pumpAndSettle();
+      // Completed micro-entrances return child directly to eliminate GPU saveLayer cost.
+      expect(
+        find.descendant(
+          of: find.byType(AnimatedEntrance),
+          matching: find.byType(FadeTransition),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(PopupStaggerItem),
+          matching: find.byType(FadeTransition),
+        ),
+        findsNothing,
+      );
+      expect(find.text('Entrance Child'), findsOneWidget);
+      expect(find.text('Popup Child'), findsOneWidget);
+    });
+
+    testWidgets('MicroValueSwitcher transitions keyed badge values smoothly', (tester) async {
+      String label = '10 kg';
+      late StateSetter setLocalState;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) {
+                setLocalState = setState;
+                return MicroValueSwitcher(
+                  child: Text(label, key: ValueKey(label)),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      expect(find.text('10 kg'), findsOneWidget);
+
+      setLocalState(() => label = '22 lbs');
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.pumpAndSettle();
+      expect(find.text('22 lbs'), findsOneWidget);
+      expect(find.text('10 kg'), findsNothing);
     });
   });
 }

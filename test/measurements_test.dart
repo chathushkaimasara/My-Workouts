@@ -142,7 +142,7 @@ void main() {
       expect(find.textContaining('38 cm'), findsOneWidget);
     });
 
-    testWidgets('BouncingWidget cancels tap timer on unmount without errors', (tester) async {
+    testWidgets('BouncingWidget fires immediately on release and disposes mid-spring cleanly', (tester) async {
       bool tapped = false;
       await tester.pumpWidget(
         MaterialApp(
@@ -155,10 +155,11 @@ void main() {
         ),
       );
       await tester.tap(find.byType(BouncingWidget));
-      // Immediately unmount before the 80ms tap timer fires
+      expect(tapped, isTrue);
+      // Unmount immediately mid reverse-bounce spring; must dispose cleanly without errors
       await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(milliseconds: 120));
-      expect(tapped, false);
+      await tester.pump(const Duration(milliseconds: 180));
+      expect(tester.takeException(), isNull);
     });
   });
 }

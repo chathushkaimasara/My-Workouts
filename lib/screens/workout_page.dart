@@ -36,6 +36,7 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
   int _totalRestSeconds = 60;
   bool _isResting = false;
   int _restBumpTick = 0;
+  bool _isAddMenuOpen = false;
 
   // Session tracking
   Timer? _sessionTimer;
@@ -190,6 +191,11 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
       _addMenuOverlayEntry!.remove();
     }
     _addMenuOverlayEntry = null;
+    if (mounted && _isAddMenuOpen) {
+      setState(() => _isAddMenuOpen = false);
+    } else {
+      _isAddMenuOpen = false;
+    }
   }
 
   void _closeMenu() {
@@ -629,7 +635,7 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
     );
   }
 
-   void _showAddMenu(bool isDark, bool useMaterialYou, ColorScheme scheme, Color textColor) {
+  void _showAddMenu(bool isDark, bool useMaterialYou, ColorScheme scheme, Color textColor) {
     if (_addMenuOverlayEntry != null) {
       _closeAddMenu();
       return;
@@ -637,6 +643,9 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
 
     final RenderBox? renderBox = _plusButtonKey.currentContext?.findRenderObject() as RenderBox?;
     if (renderBox == null) return;
+    if (mounted) {
+      setState(() => _isAddMenuOpen = true);
+    }
     
     final position = renderBox.localToGlobal(Offset.zero);
 
@@ -663,16 +672,15 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                 right: 20,
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0.0, end: 1.0),
-                  duration: const Duration(milliseconds: 250), 
-                  curve: Curves.easeOutBack, 
+                  duration: const Duration(milliseconds: 185),
+                  curve: const Cubic(0.16, 1.0, 0.3, 1.0),
                   builder: (context, value, child) {
-                    final Widget scaled = Transform.scale(
-                      scale: value,
-                      alignment: Alignment.topRight, 
+                    if (value >= 0.995) return child!;
+                    return Transform.scale(
+                      scale: 0.86 + (0.14 * value),
+                      alignment: Alignment.topRight,
                       child: child,
                     );
-                    if (value >= 0.99) return scaled;
-                    return Opacity(opacity: value.clamp(0.0, 1.0), child: scaled);
                   },
                   child: AppFrostedSurface(
                     enabled: widget.appState.frostedBlurEnabled,
@@ -923,7 +931,16 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                                         child: BouncingWidget(
                                           key: _plusButtonKey, 
                                           onTap: () => _showAddMenu(isDark, useMaterialYou, scheme, textColor),
-                                          child: CircleAvatar(radius: 20, backgroundColor: cardColor, child: Icon(Icons.add, color: textColor, size: 22)),
+                                          child: CircleAvatar(
+                                            radius: 20,
+                                            backgroundColor: cardColor,
+                                            child: AnimatedRotation(
+                                              turns: _isAddMenuOpen ? 0.125 : 0.0,
+                                              duration: const Duration(milliseconds: 200),
+                                              curve: Curves.easeOutBack,
+                                              child: Icon(Icons.add, color: textColor, size: 22),
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -1327,7 +1344,10 @@ class _WorkoutRowState extends State<_WorkoutRow> with SingleTickerProviderState
 
   @override
   Widget build(BuildContext context) {
-    final double baseScale = _isPressed ? 0.96 : (widget.isSelected ? 1.04 : 1.0);
+    final double baseScale = _isPressed ? 0.965 : (widget.isSelected ? 1.03 : 1.0);
+    final Color rowHighlightBase = widget.useMaterialYou
+        ? widget.scheme.primary
+        : (widget.isDark ? Colors.white : Colors.black);
 
     return RepaintBoundary(
       child: ReorderableDelayedDragStartListener(
@@ -1340,14 +1360,23 @@ class _WorkoutRowState extends State<_WorkoutRow> with SingleTickerProviderState
           behavior: HitTestBehavior.opaque,
           child: AnimatedScale(
             scale: baseScale,
-            duration: const Duration(milliseconds: 350),
-            curve: Curves.easeOutBack,
+            duration: Duration(milliseconds: _isPressed ? 90 : 190),
+            curve: _isPressed ? Curves.easeOutCubic : Curves.easeOutBack,
             child: ScaleTransition(
               scale: Tween<double>(begin: 1.0, end: 1.02).animate(_pulseController),
               alignment: Alignment.center,
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 20.0, horizontal: 5.0),
-                color: Colors.transparent,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                padding: const EdgeInsets.symmetric(vertical: 18.0, horizontal: 8.0),
+                decoration: BoxDecoration(
+                  color: _isPressed
+                      ? rowHighlightBase.withValues(alpha: 0.08)
+                      : (widget.item.isCompleted && !widget.item.isDivider
+                          ? rowHighlightBase.withValues(alpha: 0.04)
+                          : Colors.transparent),
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 child: widget.item.isDivider
                     ? _buildDividerUI()
                     : _buildWorkoutUI(),
@@ -1518,16 +1547,15 @@ class _CustomFloatingMenu extends StatelessWidget {
       left: leftPos,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0.0, end: 1.0),
-        duration: const Duration(milliseconds: 300), 
-        curve: Curves.easeOutBack, 
+        duration: const Duration(milliseconds: 185),
+        curve: const Cubic(0.16, 1.0, 0.3, 1.0),
         builder: (context, value, child) {
-          final Widget scaled = Transform.scale(
-            scale: value,
-            alignment: Alignment.bottomCenter, 
+          if (value >= 0.995) return child!;
+          return Transform.scale(
+            scale: 0.86 + (0.14 * value),
+            alignment: Alignment.bottomCenter,
             child: child,
           );
-          if (value >= 0.99) return scaled;
-          return Opacity(opacity: (value * 1.5).clamp(0.0, 1.0), child: scaled);
         },
         child: AppFrostedSurface(
           enabled: frostedEnabled,

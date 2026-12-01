@@ -774,6 +774,7 @@ class _HomeCalendarWidget extends StatefulWidget {
 class _HomeCalendarWidgetState extends State<_HomeCalendarWidget> {
   late ScrollController _calendarScrollController;
   double _lastHapticOffset = 1004.0;
+  int? _focusedDayOffset;
 
   @override
   void initState() {
@@ -867,16 +868,32 @@ class _HomeCalendarWidgetState extends State<_HomeCalendarWidget> {
                         );
                       },
                       child: BouncingWidget(
-                        pressedScale: 0.92,
-                        onTap: () => HapticFeedback.lightImpact(),
+                        pressedScale: 0.90,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _focusedDayOffset = index - 15);
+                        },
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 220),
+                          curve: const Cubic(0.16, 1.0, 0.3, 1.0),
                           margin: const EdgeInsets.only(right: 12),
                           width: 60,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(18),
-                            color: isToday ? widget.primaryColor : unselectedChipBg,
-                            boxShadow: !widget.isDark && !isToday ? [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)] : [],
+                            color: isToday
+                                ? widget.primaryColor
+                                : (_focusedDayOffset == index - 15
+                                    ? widget.primaryColor.withValues(alpha: 0.16)
+                                    : unselectedChipBg),
+                            border: (!isToday && _focusedDayOffset == index - 15)
+                                ? Border.all(
+                                    color: widget.primaryColor.withValues(alpha: 0.45),
+                                    width: 1.0,
+                                  )
+                                : null,
+                            boxShadow: !widget.isDark && !isToday
+                                ? [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)]
+                                : [],
                           ),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -884,18 +901,24 @@ class _HomeCalendarWidgetState extends State<_HomeCalendarWidget> {
                               Text(
                                 _getDayName(date.weekday),
                                 style: TextStyle(
-                                  color: isToday ? widget.invertedColor : Colors.grey, 
-                                  fontSize: 13, 
-                                  fontWeight: isToday ? FontWeight.bold : FontWeight.normal
+                                  color: isToday
+                                      ? widget.invertedColor
+                                      : (_focusedDayOffset == index - 15
+                                          ? widget.primaryColor
+                                          : Colors.grey),
+                                  fontSize: 13,
+                                  fontWeight: isToday || _focusedDayOffset == index - 15
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
                                 ),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 '${date.day}',
                                 style: TextStyle(
-                                  color: isToday ? widget.invertedColor : widget.textColor, 
-                                  fontSize: 18, 
-                                  fontWeight: FontWeight.bold
+                                  color: isToday ? widget.invertedColor : widget.textColor,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
                             ],
@@ -1319,14 +1342,29 @@ class _DayCardState extends State<_DayCard> with SingleTickerProviderStateMixin 
           scale: Tween<double>(begin: 1.0, end: 1.02).animate(_pulseController),
           child: AnimatedScale(
             scale: baseScale,
-            duration: const Duration(milliseconds: 350),
-            curve: Curves.easeOutBack,
-            child: Container(
-              height: 180, 
+            duration: Duration(milliseconds: _isPressed ? 90 : 210),
+            curve: _isPressed ? Curves.easeOutCubic : Curves.easeOutBack,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              height: 180,
               decoration: BoxDecoration(
-                color: cardColor, 
+                color: cardColor,
                 borderRadius: BorderRadius.circular(24),
-                boxShadow: !widget.isDark && !widget.useMaterialYou ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 15)] : [],
+                border: _isPressed || isSelected
+                    ? Border.all(
+                        color: (hasImage ? Colors.white : widget.textColor).withValues(alpha: 0.22),
+                        width: 1.2,
+                      )
+                    : null,
+                boxShadow: !widget.isDark && !widget.useMaterialYou
+                    ? [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: _isPressed ? 0.02 : 0.05),
+                          blurRadius: _isPressed ? 6 : 15,
+                        ),
+                      ]
+                    : [],
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(24),
@@ -1446,16 +1484,15 @@ class _DayFloatingMenu extends StatelessWidget {
       left: leftPos,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0.0, end: 1.0),
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutBack,
+        duration: const Duration(milliseconds: 185),
+        curve: const Cubic(0.16, 1.0, 0.3, 1.0),
         builder: (context, value, child) {
-          final Widget scaled = Transform.scale(
-            scale: value,
+          if (value >= 0.995) return child!;
+          return Transform.scale(
+            scale: 0.86 + (0.14 * value),
             alignment: Alignment.bottomCenter,
             child: child,
           );
-          if (value >= 0.99) return scaled;
-          return Opacity(opacity: (value * 1.5).clamp(0.0, 1.0), child: scaled);
         },
         child: AppFrostedSurface(
           enabled: frostedEnabled,
@@ -1590,19 +1627,16 @@ class _MyWorkoutsHeaderTitleState extends State<_MyWorkoutsHeaderTitle>
         animation: _reveal,
         builder: (context, child) {
           final double t = _reveal.value.clamp(0.0, 1.0);
-          return Opacity(
-            opacity: t,
-            child: ClipRect(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                widthFactor: (0.2 + t * 0.8).clamp(0.0, 1.0),
-                child: Transform.translate(
-                  offset: Offset(-10.0 * (1.0 - t), 0.0),
-                  child: Transform.scale(
-                    scale: 0.975 + 0.025 * t,
-                    alignment: Alignment.centerLeft,
-                    child: child,
-                  ),
+          return ClipRect(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              widthFactor: (0.22 + t * 0.78).clamp(0.0, 1.0),
+              child: Transform.translate(
+                offset: Offset(-10.0 * (1.0 - t), 0.0),
+                child: Transform.scale(
+                  scale: 0.975 + 0.025 * t,
+                  alignment: Alignment.centerLeft,
+                  child: child,
                 ),
               ),
             ),

@@ -318,7 +318,8 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          GestureDetector(
+          BouncingWidget(
+            pressedScale: 0.92,
             onTap: () {
               if (!isFirstSelected) {
                 HapticFeedback.selectionClick();
@@ -326,24 +327,30 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
               }
             },
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutCubic,
+              duration: const Duration(milliseconds: 220),
+              curve: const Cubic(0.16, 1.0, 0.3, 1.0),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: isFirstSelected ? activeFill : Colors.transparent,
                 borderRadius: BorderRadius.circular(15),
               ),
-              child: Text(
-                firstLabel,
-                style: TextStyle(
-                  color: isFirstSelected ? activeText : inactiveText,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+              child: AnimatedScale(
+                scale: isFirstSelected ? 1.03 : 0.96,
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutBack,
+                child: Text(
+                  firstLabel,
+                  style: TextStyle(
+                    color: isFirstSelected ? activeText : inactiveText,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
           ),
-          GestureDetector(
+          BouncingWidget(
+            pressedScale: 0.92,
             onTap: () {
               if (isFirstSelected) {
                 HapticFeedback.selectionClick();
@@ -351,19 +358,24 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
               }
             },
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutCubic,
+              duration: const Duration(milliseconds: 220),
+              curve: const Cubic(0.16, 1.0, 0.3, 1.0),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: !isFirstSelected ? activeFill : Colors.transparent,
                 borderRadius: BorderRadius.circular(15),
               ),
-              child: Text(
-                secondLabel,
-                style: TextStyle(
-                  color: !isFirstSelected ? activeText : inactiveText,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+              child: AnimatedScale(
+                scale: !isFirstSelected ? 1.03 : 0.96,
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutBack,
+                child: Text(
+                  secondLabel,
+                  style: TextStyle(
+                    color: !isFirstSelected ? activeText : inactiveText,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -1077,13 +1089,17 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                                                   mainAxisSize:
                                                       MainAxisSize.min,
                                                   children: [
-                                                    Text(
-                                                      category.unit,
-                                                      style: TextStyle(
-                                                        color: textColor,
-                                                        fontSize: 11.5,
-                                                        fontWeight:
-                                                            FontWeight.w700,
+                                                    MicroValueSwitcher(
+                                                      alignment: Alignment.center,
+                                                      child: Text(
+                                                        category.unit,
+                                                        key: ValueKey('unit_${category.name}_${category.unit}'),
+                                                        style: TextStyle(
+                                                          color: textColor,
+                                                          fontSize: 11.5,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                        ),
                                                       ),
                                                     ),
                                                     const SizedBox(width: 2),
@@ -1103,14 +1119,18 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                                     const SizedBox(height: 4),
                                     Row(
                                       children: [
-                                        Text(
-                                          latestValue,
-                                          style: TextStyle(
-                                            color: subTextColor,
-                                            fontSize: 14,
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures(),
-                                            ],
+                                        MicroValueSwitcher(
+                                          alignment: Alignment.centerLeft,
+                                          child: Text(
+                                            latestValue,
+                                            key: ValueKey('val_${category.name}_$latestValue'),
+                                            style: TextStyle(
+                                              color: subTextColor,
+                                              fontSize: 14,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
                                           ),
                                         ),
                                         if (changeText.isNotEmpty) ...[

@@ -216,51 +216,42 @@ class _MainShellPageState extends State<MainShellPage>
                     }
 
                     if (i == _fromIndex) {
-                      final double opacity = _isDragging
-                          ? 1.0
-                          : (1.0 - t * 0.45).clamp(0.0, 1.0);
-                      final double scale = _isDragging ? 1.0 : (1.0 - 0.025 * t);
-                      final Widget layer = FractionalTranslation(
-                        translation: Offset(-_slideDirection * t, 0.0),
-                        child: scale == 1.0
-                            ? RepaintBoundary(child: _pages[i])
-                            : Transform.scale(
-                                scale: scale,
-                                child: RepaintBoundary(child: _pages[i]),
-                              ),
-                      );
+                      final double parallaxFactor = _isDragging ? 1.0 : 0.32;
+                      final double scrimAlpha = _isDragging ? 0.0 : (0.16 * t);
                       return IgnorePointer(
                         key: ValueKey('tab_slot_$i'),
                         child: TickerMode(
                           enabled: false,
-                          child: opacity < 0.99
-                              ? Opacity(opacity: opacity, child: layer)
-                              : layer,
+                          child: FractionalTranslation(
+                            translation: Offset(-_slideDirection * t * parallaxFactor, 0.0),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                RepaintBoundary(child: _pages[i]),
+                                if (scrimAlpha > 0.005)
+                                  ColoredBox(
+                                    color: Colors.black.withValues(alpha: scrimAlpha),
+                                  ),
+                              ],
+                            ),
+                          ),
                         ),
                       );
                     }
 
                     if (i == _toIndex) {
-                      final double opacity = _isDragging
-                          ? 1.0
-                          : (0.28 + 0.72 * t).clamp(0.0, 1.0);
-                      final double scale = _isDragging ? 1.0 : (0.975 + 0.025 * t);
-                      final Widget layer = FractionalTranslation(
+                      final double scale = _isDragging ? 1.0 : (0.985 + 0.015 * t);
+                      final Widget translated = FractionalTranslation(
                         translation: Offset(_slideDirection * (1.0 - t), 0.0),
-                        child: scale == 1.0
-                            ? RepaintBoundary(child: _pages[i])
-                            : Transform.scale(
-                                scale: scale,
-                                child: RepaintBoundary(child: _pages[i]),
-                              ),
+                        child: RepaintBoundary(child: _pages[i]),
                       );
                       return IgnorePointer(
                         key: ValueKey('tab_slot_$i'),
                         child: TickerMode(
                           enabled: false,
-                          child: opacity < 0.99
-                              ? Opacity(opacity: opacity, child: layer)
-                              : layer,
+                          child: scale == 1.0
+                              ? translated
+                              : Transform.scale(scale: scale, child: translated),
                         ),
                       );
                     }

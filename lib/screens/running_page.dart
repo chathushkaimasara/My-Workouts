@@ -10,6 +10,7 @@ import '../data/run_tracking_service.dart';
 import '../models/workout_models.dart';
 import '../state/workout_state.dart';
 import '../widgets/anchored_popup.dart';
+import '../widgets/animated_entrance.dart';
 import '../widgets/body_profile_dialog.dart';
 import '../widgets/bouncing_widget.dart';
 import '../widgets/frosted_surface.dart';
@@ -1331,46 +1332,58 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                                             children: [
                                               Row(
                                                 children: [
-                                                  Icon(
-                                                    gpsEnabled
-                                                        ? Icons.location_on_outlined
-                                                        : Icons.shield_outlined,
-                                                    size: 13,
-                                                    color: subTextColor,
+                                                  MicroValueSwitcher(
+                                                    alignment: Alignment.center,
+                                                    child: Icon(
+                                                      gpsEnabled
+                                                          ? Icons.location_on_outlined
+                                                          : Icons.shield_outlined,
+                                                      key: ValueKey('loc_ico_$gpsEnabled'),
+                                                      size: 13,
+                                                      color: subTextColor,
+                                                    ),
                                                   ),
                                                   const SizedBox(width: 4),
                                                   Expanded(
-                                                    child: Text(
-                                                      gpsEnabled
-                                                          ? (acc != null
-                                                              ? 'Local GPS • ±${acc.round()}m'
-                                                              : 'Local GPS • Ready')
-                                                          : 'Location Off • Private',
-                                                      style: TextStyle(
-                                                          color: subTextColor,
-                                                          fontSize: 11,
-                                                          height: 1.2),
-                                                      maxLines: 1,
-                                                      overflow: TextOverflow.ellipsis,
+                                                    child: MicroValueSwitcher(
+                                                      alignment: Alignment.centerLeft,
+                                                      child: Text(
+                                                        gpsEnabled
+                                                            ? (acc != null
+                                                                ? 'Local GPS • ±${acc.round()}m'
+                                                                : 'Local GPS • Ready')
+                                                            : 'Location Off • Private',
+                                                        key: ValueKey('loc_sub_${gpsEnabled}_${acc?.round()}'),
+                                                        style: TextStyle(
+                                                            color: subTextColor,
+                                                            fontSize: 11,
+                                                            height: 1.2),
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                      ),
                                                     ),
                                                   ),
                                                 ],
                                               ),
                                               const SizedBox(height: 3),
-                                              Text(
-                                                mapEnabled
-                                                    ? '${providerOption.name} • No Tracking'
-                                                    : (gpsEnabled
-                                                        ? 'Route Plots Offline'
-                                                        : 'Stopwatch Run'),
-                                                style: TextStyle(
-                                                  color: textColor,
-                                                  fontSize: 14,
-                                                  height: 1.2,
-                                                  fontWeight: FontWeight.bold,
+                                              MicroValueSwitcher(
+                                                alignment: Alignment.centerLeft,
+                                                child: Text(
+                                                  mapEnabled
+                                                      ? '${providerOption.name} • No Tracking'
+                                                      : (gpsEnabled
+                                                          ? 'Route Plots Offline'
+                                                          : 'Stopwatch Run'),
+                                                  key: ValueKey('loc_title_${mapEnabled}_${gpsEnabled}_${providerOption.id}'),
+                                                  style: TextStyle(
+                                                    color: textColor,
+                                                    fontSize: 14,
+                                                    height: 1.2,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
                                                 ),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
                                               ),
                                             ],
                                           ),
@@ -1559,13 +1572,17 @@ class _RunningPageState extends State<RunningPage> with WidgetsBindingObserver {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Text(
-                badge,
-                style: TextStyle(
-                  color: subTextColor,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              MicroValueSwitcher(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  badge,
+                  key: ValueKey('metric_badge_${label}_$badge'),
+                  style: TextStyle(
+                    color: subTextColor,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
             ],

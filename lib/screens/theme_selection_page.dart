@@ -329,7 +329,7 @@ class _CustomThemeCardState extends State<CustomThemeCard> with TickerProviderSt
   @override
   void initState() {
     super.initState();
-    _bounceController = AnimationController(vsync: this, duration: const Duration(milliseconds: 100));
+    _bounceController = AnimationController(vsync: this, duration: const Duration(milliseconds: 65));
     _bounceCurve = CurvedAnimation(parent: _bounceController, curve: Curves.easeOutCubic);
     _bounceScale = Tween<double>(begin: 1.0, end: 0.95).animate(_bounceCurve);
     _splashController = AnimationController(vsync: this, duration: const Duration(milliseconds: 400));
@@ -494,7 +494,7 @@ class _CuratedPresetCardState extends State<CuratedPresetCard> with TickerProvid
   @override
   void initState() {
     super.initState();
-    _bounceController = AnimationController(vsync: this, duration: const Duration(milliseconds: 100));
+    _bounceController = AnimationController(vsync: this, duration: const Duration(milliseconds: 65));
     _bounceCurve = CurvedAnimation(parent: _bounceController, curve: Curves.easeOutCubic);
     _bounceScale = Tween<double>(begin: 1.0, end: 0.92).animate(_bounceCurve);
     _splashController = AnimationController(vsync: this, duration: const Duration(milliseconds: 400));
@@ -574,26 +574,42 @@ class _CuratedPresetCardState extends State<CuratedPresetCard> with TickerProvid
                   clipBehavior: Clip.none,
                   children: [
                     _GPUAcceleratedSplat(animation: _splashController, color: paintColor, baseSize: 70),
-                    Container(
-                      width: 70,
-                      height: 70,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: widget.preset.colors.length == 1 
-                          ? null 
-                          : (widget.preset.colors.length == 2 
-                              ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: widget.preset.colors)
-                              : SweepGradient(colors: [...widget.preset.colors, widget.preset.colors.first])),
-                        color: widget.preset.colors.length == 1 
-                          ? (widget.preset.colors.first == Colors.black && widget.isDark ? Colors.grey.shade800 : widget.preset.colors.first)
-                          : null,
-                        boxShadow: [
-                          BoxShadow(color: widget.preset.colors.first.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 4))
-                        ],
+                    AnimatedScale(
+                      scale: isSelected ? 1.05 : 1.0,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutBack,
+                      child: Container(
+                        width: 70,
+                        height: 70,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: widget.preset.colors.length == 1
+                              ? null
+                              : (widget.preset.colors.length == 2
+                                  ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: widget.preset.colors)
+                                  : SweepGradient(colors: [...widget.preset.colors, widget.preset.colors.first])),
+                          color: widget.preset.colors.length == 1
+                              ? (widget.preset.colors.first == Colors.black && widget.isDark ? Colors.grey.shade800 : widget.preset.colors.first)
+                              : null,
+                          boxShadow: [
+                            BoxShadow(
+                              color: widget.preset.colors.first.withValues(alpha: isSelected ? 0.45 : 0.3),
+                              blurRadius: isSelected ? 16 : 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: AnimatedScale(
+                          scale: isSelected ? 1.0 : 0.0,
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutBack,
+                          child: Icon(
+                            Icons.check,
+                            color: widget.preset.id == 'default_black' ? Colors.white : Colors.white.withValues(alpha: 0.9),
+                            size: 32,
+                          ),
+                        ),
                       ),
-                      child: isSelected 
-                        ? Icon(Icons.check, color: widget.preset.id == 'default_black' ? Colors.white : Colors.white.withValues(alpha: 0.9), size: 32) 
-                        : null,
                     ),
                   ],
                 ),
@@ -644,7 +660,7 @@ class _RecentColorCircleState extends State<RecentColorCircle> with TickerProvid
   @override
   void initState() {
     super.initState();
-    _bounceController = AnimationController(vsync: this, duration: const Duration(milliseconds: 100));
+    _bounceController = AnimationController(vsync: this, duration: const Duration(milliseconds: 65));
     _bounceCurve = CurvedAnimation(parent: _bounceController, curve: Curves.easeOutCubic);
     _bounceScale = Tween<double>(begin: 1.0, end: 0.85).animate(_bounceCurve);
     _splashController = AnimationController(vsync: this, duration: const Duration(milliseconds: 400));

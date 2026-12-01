@@ -32,7 +32,7 @@ Future<T?> showAnchoredGeneralDialog<T>({
   required Widget Function(BuildContext dialogContext) builder,
   bool barrierDismissible = true,
   Color? barrierColor,
-  Duration transitionDuration = const Duration(milliseconds: 290),
+  Duration transitionDuration = const Duration(milliseconds: 220),
 }) {
   final Alignment resolvedAlignment =
       alignment ?? computeSourceAlignment(anchorContext);
@@ -47,8 +47,8 @@ Future<T?> showAnchoredGeneralDialog<T>({
       return _AnchoredPopTransition(
         animation: animation,
         alignment: resolvedAlignment,
-        beginScale: 0.74,
-        scaleCurve: Curves.easeOutBack,
+        beginScale: 0.90,
+        scaleCurve: const Cubic(0.16, 1.0, 0.3, 1.0),
         scaleReverseCurve: Curves.easeInCubic,
         fadeCurve: Curves.easeOut,
         fadeReverseCurve: Curves.easeIn,
@@ -65,8 +65,8 @@ Route<T> buildAnchoredPageRoute<T>({
   required WidgetBuilder builder,
   BuildContext? anchorContext,
   Alignment? alignment,
-  Duration transitionDuration = const Duration(milliseconds: 300),
-  Duration reverseTransitionDuration = const Duration(milliseconds: 220),
+  Duration transitionDuration = const Duration(milliseconds: 240),
+  Duration reverseTransitionDuration = const Duration(milliseconds: 190),
 }) {
   final Alignment resolvedAlignment =
       alignment ?? computeSourceAlignment(anchorContext);
@@ -79,10 +79,10 @@ Route<T> buildAnchoredPageRoute<T>({
       return _AnchoredPopTransition(
         animation: animation,
         alignment: resolvedAlignment,
-        beginScale: 0.88,
-        scaleCurve: Curves.easeOutCubic,
+        beginScale: 0.94,
+        scaleCurve: const Cubic(0.16, 1.0, 0.3, 1.0),
         scaleReverseCurve: Curves.easeInCubic,
-        fadeCurve: Curves.easeOutCubic,
+        fadeCurve: Curves.easeOut,
         fadeReverseCurve: Curves.easeInCubic,
         child: child,
       );
@@ -126,18 +126,27 @@ class _AnchoredPopTransitionState extends State<_AnchoredPopTransition> {
       curve: widget.scaleCurve,
       reverseCurve: widget.scaleReverseCurve,
     );
+    // Complete fade quickly so GPU saveLayer exits early while scale settles.
     _fadeCurved = CurvedAnimation(
       parent: widget.animation,
-      curve: widget.fadeCurve,
+      curve: Interval(0.0, 0.38, curve: widget.fadeCurve),
       reverseCurve: widget.fadeReverseCurve,
     );
     _scaleAnimation = Tween<double>(
       begin: widget.beginScale,
       end: 1.0,
     ).animate(_scaleCurved);
+    widget.animation.addStatusListener(_handleStatus);
+  }
+
+  void _handleStatus(AnimationStatus status) {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   void _disposeAnimations() {
+    widget.animation.removeStatusListener(_handleStatus);
     _scaleCurved.dispose();
     _fadeCurved.dispose();
   }
@@ -157,7 +166,9 @@ class _AnchoredPopTransitionState extends State<_AnchoredPopTransition> {
         oldWidget.fadeCurve != widget.fadeCurve ||
         oldWidget.fadeReverseCurve != widget.fadeReverseCurve ||
         oldWidget.beginScale != widget.beginScale) {
-      _disposeAnimations();
+      oldWidget.animation.removeStatusListener(_handleStatus);
+      _scaleCurved.dispose();
+      _fadeCurved.dispose();
       _initAnimations();
     }
   }
@@ -170,12 +181,16 @@ class _AnchoredPopTransitionState extends State<_AnchoredPopTransition> {
 
   @override
   Widget build(BuildContext context) {
+    final Widget isolatedChild = RepaintBoundary(child: widget.child);
+    if (widget.animation.status == AnimationStatus.completed) {
+      return isolatedChild;
+    }
     return FadeTransition(
       opacity: _fadeCurved,
       child: ScaleTransition(
         alignment: widget.alignment,
         scale: _scaleAnimation,
-        child: RepaintBoundary(child: widget.child),
+        child: isolatedChild,
       ),
     );
   }
@@ -339,8 +354,10 @@ class _AnchoredTextPromptDialogState extends State<_AnchoredTextPromptDialog> {
   }
 }
 
-/// Lightweight staggered fade + slide + micro-scale entrance for popup contents.
-class PopupStaggerItem extends StatelessWidget {
+/// Lightweight staggered slide + quick-fade micro-entrance for popup contents.
+/// Strips its transition wrappers immediately once finished so settled dialogs
+/// keep zero extra GPU saveLayers.
+class PopupStaggerItem extends StatefulWidget {
   final int index;
   final Widget child;
   final Duration baseDuration;
@@ -349,31 +366,72 @@ class PopupStaggerItem extends StatelessWidget {
     super.key,
     this.index = 0,
     required this.child,
-    this.baseDuration = const Duration(milliseconds: 260),
+    this.baseDuration = const Duration(milliseconds: 210),
   });
 
   @override
+  State<PopupStaggerItem> createState() => _PopupStaggerItemState();
+}
+
+class _PopupStaggerItemState extends State<PopupStaggerItem>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final CurvedAnimation _slideCurve;
+  late final CurvedAnimation _fadeCurve;
+  late final Animation<Offset> _slideAnimation;
+  late final Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    final int extraMs = (widget.index * 24).clamp(0, 120);
+    _controller = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: widget.baseDuration.inMilliseconds + extraMs),
+    );
+    _slideCurve = CurvedAnimation(
+      parent: _controller,
+      curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+    );
+    _fadeCurve = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.0, 0.45, curve: Curves.easeOut),
+    );
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0.0, 0.08),
+      end: Offset.zero,
+    ).animate(_slideCurve);
+    _scaleAnimation = Tween<double>(begin: 0.97, end: 1.0).animate(_slideCurve);
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) {
+        setState(() {});
+      }
+    });
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _slideCurve.dispose();
+    _fadeCurve.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final int extraMs = (index * 36).clamp(0, 220);
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 0.0, end: 1.0),
-      duration: Duration(milliseconds: baseDuration.inMilliseconds + extraMs),
-      curve: Curves.easeOutCubic,
-      builder: (context, t, builtChild) {
-        final double dy = 10.0 * (1.0 - t);
-        final double scale = 0.96 + (0.04 * t);
-        return Opacity(
-          opacity: t.clamp(0.0, 1.0),
-          child: Transform.translate(
-            offset: Offset(0, dy),
-            child: Transform.scale(
-              scale: scale,
-              child: builtChild,
-            ),
-          ),
-        );
-      },
-      child: child,
+    if (_controller.isCompleted) {
+      return widget.child;
+    }
+    return FadeTransition(
+      opacity: _fadeCurve,
+      child: SlideTransition(
+        position: _slideAnimation,
+        child: ScaleTransition(
+          scale: _scaleAnimation,
+          child: widget.child,
+        ),
+      ),
     );
   }
 }

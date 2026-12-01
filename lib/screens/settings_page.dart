@@ -41,7 +41,7 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() {
     super.initState();
     _loadAppVersion();
-    _contentTimer = Timer(const Duration(milliseconds: 140), () {
+    _contentTimer = Timer(const Duration(milliseconds: 60), () {
       if (mounted) setState(() => _isContentReady = true);
     });
   }
@@ -974,13 +974,9 @@ class _SettingsPageState extends State<SettingsPage> {
                     const SizedBox(height: 36),
 
                     AnimatedSlide(
-                      offset: _isContentReady ? Offset.zero : const Offset(0, 0.04),
-                      duration: const Duration(milliseconds: 350),
-                      curve: Curves.easeOutCubic,
-                      child: AnimatedOpacity(
-                      opacity: _isContentReady ? 1.0 : 0.0,
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutCubic,
+                      offset: _isContentReady ? Offset.zero : const Offset(0, 0.03),
+                      duration: const Duration(milliseconds: 190),
+                      curve: const Cubic(0.16, 1.0, 0.3, 1.0),
                       child: _isContentReady
                           ? Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1003,7 +999,20 @@ class _SettingsPageState extends State<SettingsPage> {
                                 Expanded(
                                   child: Row(
                                     children: [
-                                      Icon(Icons.dark_mode, color: textColor, size: 24),
+                                      AnimatedSwitcher(
+                                        duration: const Duration(milliseconds: 240),
+                                        switchInCurve: Curves.easeOutBack,
+                                        transitionBuilder: (child, anim) => RotationTransition(
+                                          turns: Tween<double>(begin: 0.75, end: 1.0).animate(anim),
+                                          child: ScaleTransition(scale: anim, child: child),
+                                        ),
+                                        child: Icon(
+                                          isDark ? Icons.dark_mode : Icons.light_mode_rounded,
+                                          key: ValueKey('dark_mode_ico_$isDark'),
+                                          color: textColor,
+                                          size: 24,
+                                        ),
+                                      ),
                                       const SizedBox(width: 15),
                                       Expanded(
                                         child: Text(
@@ -1157,9 +1166,13 @@ class _SettingsPageState extends State<SettingsPage> {
                                         child: Text('Live Indicator', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
                                       ),
                                       const SizedBox(width: 10),
-                                      Text(
-                                        widget.appState.liveIndicatorColorName,
-                                        style: TextStyle(color: subTextColor, fontSize: 14),
+                                      MicroValueSwitcher(
+                                        alignment: Alignment.centerRight,
+                                        child: Text(
+                                          widget.appState.liveIndicatorColorName,
+                                          key: ValueKey('live_clr_${widget.appState.liveIndicatorColorName}'),
+                                          style: TextStyle(color: subTextColor, fontSize: 14),
+                                        ),
                                       ),
                                       const SizedBox(width: 8),
                                       Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
@@ -1199,13 +1212,17 @@ class _SettingsPageState extends State<SettingsPage> {
                                             width: 0.7,
                                           ),
                                         ),
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(6),
-                                          child: Image.asset(
-                                            currentIcon.assetPath,
-                                            width: 24,
-                                            height: 24,
-                                            fit: BoxFit.cover,
+                                        child: MicroValueSwitcher(
+                                          alignment: Alignment.center,
+                                          child: ClipRRect(
+                                            key: ValueKey('app_ico_img_${currentIcon.id}'),
+                                            borderRadius: BorderRadius.circular(6),
+                                            child: Image.asset(
+                                              currentIcon.assetPath,
+                                              width: 24,
+                                              height: 24,
+                                              fit: BoxFit.cover,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -1214,9 +1231,13 @@ class _SettingsPageState extends State<SettingsPage> {
                                         child: Text('App Icon', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
                                       ),
                                       const SizedBox(width: 10),
-                                      Text(
-                                        currentIcon.name,
-                                        style: TextStyle(color: subTextColor, fontSize: 14),
+                                      MicroValueSwitcher(
+                                        alignment: Alignment.centerRight,
+                                        child: Text(
+                                          currentIcon.name,
+                                          key: ValueKey('app_ico_name_${currentIcon.id}'),
+                                          style: TextStyle(color: subTextColor, fontSize: 14),
+                                        ),
                                       ),
                                       const SizedBox(width: 8),
                                       Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
@@ -2087,7 +2108,6 @@ class _SettingsPageState extends State<SettingsPage> {
                               ],
                             )
                           : const SizedBox(height: 400),
-                      ),
                     ),
                   ],
                 ),

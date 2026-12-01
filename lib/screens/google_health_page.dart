@@ -27,6 +27,7 @@ class _GoogleHealthPageState extends State<GoogleHealthPage> {
   bool _hasPermissions = false;
   bool _importWatchWorkouts = false;
   bool _checking = true;
+  int _refreshSpinTurns = 0;
   Timer? _refreshDebounce;
 
   @override
@@ -47,7 +48,10 @@ class _GoogleHealthPageState extends State<GoogleHealthPage> {
     super.dispose();
   }
 
-  Future<void> _refreshStatus() async {
+  Future<void> _refreshStatus({bool spinIcon = false}) async {
+    if (spinIcon && mounted) {
+      setState(() => _refreshSpinTurns++);
+    }
     final availability = await widget.appState.checkGoogleHealthAvailability();
     final bool hasPerm = availability == HealthIntegrationAvailability.available
         ? await widget.appState.hasGoogleHealthPermissions()
@@ -495,12 +499,16 @@ class _GoogleHealthPageState extends State<GoogleHealthPage> {
                                                 color: invertedColor,
                                               ),
                                             const SizedBox(width: 6),
-                                            Text(
-                                              ctaLabel,
-                                              style: TextStyle(
-                                                color: invertedColor,
-                                                fontSize: 12.5,
-                                                fontWeight: FontWeight.bold,
+                                            MicroValueSwitcher(
+                                              alignment: Alignment.center,
+                                              child: Text(
+                                                ctaLabel,
+                                                key: ValueKey('health_cta_$ctaLabel'),
+                                                style: TextStyle(
+                                                  color: invertedColor,
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
                                               ),
                                             ),
                                           ],
@@ -911,14 +919,21 @@ class _GoogleHealthPageState extends State<GoogleHealthPage> {
                             const SizedBox(width: 8),
                           ],
                           BouncingWidget(
-                            onTap: isSyncing ? null : _refreshStatus,
+                            onTap: isSyncing
+                                ? null
+                                : () => _refreshStatus(spinIcon: true),
                             child: CircleAvatar(
                               radius: 20,
                               backgroundColor: cardColor,
-                              child: Icon(
-                                Icons.refresh_rounded,
-                                color: textColor,
-                                size: 19,
+                              child: AnimatedRotation(
+                                turns: _refreshSpinTurns.toDouble(),
+                                duration: const Duration(milliseconds: 520),
+                                curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+                                child: Icon(
+                                  Icons.refresh_rounded,
+                                  color: textColor,
+                                  size: 19,
+                                ),
                               ),
                             ),
                           ),
@@ -1012,9 +1027,12 @@ class _BentoMetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 162,
-      padding: const EdgeInsets.all(16),
+    return BouncingWidget(
+      pressedScale: 0.96,
+      onTap: () => HapticFeedback.selectionClick(),
+      child: Container(
+        height: 162,
+        padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: cardColor,
         borderRadius: BorderRadius.circular(22),
@@ -1100,6 +1118,7 @@ class _BentoMetricCard extends StatelessWidget {
             child: RepaintBoundary(child: visual),
           ),
         ],
+      ),
       ),
     );
   }

@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 
 class BouncingWidget extends StatefulWidget {
@@ -14,7 +13,7 @@ class BouncingWidget extends StatefulWidget {
     this.onTap,
     this.onLongPress,
     this.onTapDown,
-    this.pressedScale = 0.86,
+    this.pressedScale = 0.88,
   });
 
   @override
@@ -26,20 +25,18 @@ class _BouncingWidgetState extends State<BouncingWidget>
   late final AnimationController _controller;
   late final CurvedAnimation _curvedAnimation;
   late Animation<double> _scaleAnimation;
-  Timer? _tapTimer;
-  bool _isTapped = false;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 85),
-      reverseDuration: const Duration(milliseconds: 240),
+      duration: const Duration(milliseconds: 60),
+      reverseDuration: const Duration(milliseconds: 170),
     );
     _curvedAnimation = CurvedAnimation(
       parent: _controller,
-      curve: Curves.easeOut,
+      curve: Curves.easeOutCubic,
       reverseCurve: Curves.easeOutBack,
     );
     _scaleAnimation = Tween<double>(begin: 1.0, end: widget.pressedScale)
@@ -57,7 +54,6 @@ class _BouncingWidgetState extends State<BouncingWidget>
 
   @override
   void dispose() {
-    _tapTimer?.cancel();
     _curvedAnimation.dispose();
     _controller.dispose();
     super.dispose();
@@ -70,16 +66,8 @@ class _BouncingWidgetState extends State<BouncingWidget>
 
   void _tapUp(TapUpDetails details) {
     _controller.reverse();
-    if (!_isTapped) {
-      _isTapped = true;
-      _tapTimer?.cancel();
-      _tapTimer = Timer(const Duration(milliseconds: 80), () {
-        if (mounted) {
-          _isTapped = false;
-          widget.onTap?.call();
-        }
-      });
-    }
+    // Fire immediately with 0ms artificial delay so popups & navigation respond instantly.
+    widget.onTap?.call();
   }
 
   void _tapCancel() {

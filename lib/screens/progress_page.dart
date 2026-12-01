@@ -126,14 +126,19 @@ class _ProgressPageState extends State<ProgressPage> {
               Center(
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0.0, end: 1.0),
-                  duration: const Duration(milliseconds: 280),
-                  curve: Curves.easeOutBack,
+                  duration: const Duration(milliseconds: 210),
+                  curve: const Cubic(0.16, 1.0, 0.3, 1.0),
                   builder: (context, value, child) {
-                    return Transform.scale(
-                      scale: 0.74 + (0.26 * value),
+                    if (value >= 0.995) return child!;
+                    final Widget scaled = Transform.scale(
+                      scale: 0.90 + (0.10 * value),
                       alignment: originAlignment,
-                      child: Opacity(opacity: value.clamp(0.0, 1.0), child: child),
+                      child: child,
                     );
+                    final double alpha = (value / 0.42).clamp(0.0, 1.0);
+                    return alpha < 0.99
+                        ? Opacity(opacity: alpha, child: scaled)
+                        : scaled;
                   },
                   child: GestureDetector(
                     onTap: () {}, 
@@ -511,9 +516,16 @@ class _ProgressPageState extends State<ProgressPage> {
                                               child: Column(
                                                 crossAxisAlignment: CrossAxisAlignment.start,
                                                 children: [
-                                                  Text(name, style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                                  const SizedBox(height: 4),
-                                                  Text('Highest: $displayWeight', style: TextStyle(color: useMaterialYou ? scheme.onSurfaceVariant : Colors.grey.shade500, fontSize: 14)),
+                                                   Text(name, style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                                   const SizedBox(height: 4),
+                                                   MicroValueSwitcher(
+                                                     alignment: Alignment.centerLeft,
+                                                     child: Text(
+                                                       'Highest: $displayWeight',
+                                                       key: ValueKey('highest_${name}_$displayWeight'),
+                                                       style: TextStyle(color: useMaterialYou ? scheme.onSurfaceVariant : Colors.grey.shade500, fontSize: 14),
+                                                     ),
+                                                   ),
                                                 ],
                                               ),
                                             ),
@@ -2697,26 +2709,32 @@ class _FilterChip extends StatelessWidget {
       valueListenable: selectedFilterNotifier,
       builder: (context, selectedFilter, _) {
         bool isSelected = selectedFilter == dayId;
-        return GestureDetector(
+        return BouncingWidget(
+          pressedScale: 0.92,
           onTap: () {
             HapticFeedback.selectionClick();
-            selectedFilterNotifier.value = dayId; 
+            selectedFilterNotifier.value = dayId;
           },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOutCubic,
-            margin: const EdgeInsets.only(right: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-            decoration: BoxDecoration(
-              color: isSelected ? primaryColor : unselectedBg,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: !isDark && !useMaterialYou && !isSelected ? [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)] : [],
-            ),
-            child: Center(
-              child: AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 300),
-                style: TextStyle(color: isSelected ? invertedColor : Colors.grey.shade500, fontWeight: isSelected ? FontWeight.bold : FontWeight.w600, fontSize: 14),
-                child: Text(label),
+          child: AnimatedScale(
+            scale: isSelected ? 1.03 : 1.0,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutBack,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 240),
+              curve: const Cubic(0.16, 1.0, 0.3, 1.0),
+              margin: const EdgeInsets.only(right: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              decoration: BoxDecoration(
+                color: isSelected ? primaryColor : unselectedBg,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: !isDark && !useMaterialYou && !isSelected ? [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8)] : [],
+              ),
+              child: Center(
+                child: AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 220),
+                  style: TextStyle(color: isSelected ? invertedColor : Colors.grey.shade500, fontWeight: isSelected ? FontWeight.bold : FontWeight.w600, fontSize: 14),
+                  child: Text(label),
+                ),
               ),
             ),
           ),
@@ -2978,24 +2996,29 @@ class _ChartPageState extends State<ChartPage> {
                                             HapticFeedback.selectionClick();
                                             setState(() => _timeFilter = filter);
                                           },
-                                          child: AnimatedContainer(
+                                          child: AnimatedScale(
+                                            scale: isSel ? 1.05 : 1.0,
                                             duration: const Duration(milliseconds: 200),
-                                            curve: Curves.easeOutCubic,
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                            decoration: BoxDecoration(
-                                              color: isSel
-                                                  ? chartLineColor.withValues(alpha: 0.14)
-                                                  : Colors.transparent,
-                                              borderRadius: BorderRadius.circular(14),
-                                            ),
-                                            child: AnimatedDefaultTextStyle(
-                                              duration: const Duration(milliseconds: 180),
-                                              style: TextStyle(
-                                                color: isSel ? textColor : subTextColor,
-                                                fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
-                                                fontSize: 13,
+                                            curve: Curves.easeOutBack,
+                                            child: AnimatedContainer(
+                                              duration: const Duration(milliseconds: 200),
+                                              curve: Curves.easeOutCubic,
+                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                              decoration: BoxDecoration(
+                                                color: isSel
+                                                    ? chartLineColor.withValues(alpha: 0.14)
+                                                    : Colors.transparent,
+                                                borderRadius: BorderRadius.circular(14),
                                               ),
-                                              child: Text(filter),
+                                              child: AnimatedDefaultTextStyle(
+                                                duration: const Duration(milliseconds: 180),
+                                                style: TextStyle(
+                                                  color: isSel ? textColor : subTextColor,
+                                                  fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+                                                  fontSize: 13,
+                                                ),
+                                                child: Text(filter),
+                                              ),
                                             ),
                                           ),
                                         );
