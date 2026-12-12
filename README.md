@@ -50,10 +50,14 @@
 <h2 align="center">📲 Download</h2>
 
 <p align="center">
-  Download the latest split release APKs directly from GitHub Releases, or find the app on F-Droid!
+  Download the latest split release APKs directly from GitHub Releases, install via Orion Store, or find the app on F-Droid!
   <br/><br/>
   <a href="https://github.com/chathushkaimasara/My-Workouts/releases/latest">
     <img alt="Get Latest Release" src="https://img.shields.io/badge/Get_Latest_Release-181717?style=for-the-badge&logo=github" height="50"/>
+  </a>
+  &nbsp;
+  <a href="https://rookieenough.github.io/Orion-Data/app/?id=my-workouts">
+    <img alt="Get it on Orion Store" src="https://img.shields.io/badge/Get_it_on-Orion_Store-6C47FF?style=for-the-badge&logo=android&logoColor=white" height="50"/>
   </a>
   &nbsp;
   <a href="https://f-droid.org/">
