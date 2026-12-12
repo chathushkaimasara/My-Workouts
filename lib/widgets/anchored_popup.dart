@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'bouncing_widget.dart';
+import 'high_craft_transitions.dart';
 
 /// Computes normalized [Alignment] in `[-1, 1]` corresponding to the center
 /// of [sourceContext] within the current viewport so dialogs and pushed routes
@@ -95,21 +96,21 @@ class _FastCupertinoPageRoute<T> extends CupertinoPageRoute<T> {
   }
 }
 
-/// Builds a [PageRouteBuilder] that pops & expands smoothly out from
-/// [anchorContext] (or [alignment]), e.g. ProfileAvatarButton -> SettingsPage.
+/// Builds a [PageRouteBuilder] that expands smoothly out from [anchorContext]
+/// (or [alignment]) while culling the route underneath once settled (`opaque: true`).
 Route<T> buildAnchoredPageRoute<T>({
   required WidgetBuilder builder,
   BuildContext? anchorContext,
   Alignment? alignment,
-  double beginScale = 0.12,
-  Duration transitionDuration = const Duration(milliseconds: 280),
-  Duration reverseTransitionDuration = const Duration(milliseconds: 210),
+  double beginScale = 0.90,
+  Duration transitionDuration = const Duration(milliseconds: 230),
+  Duration reverseTransitionDuration = const Duration(milliseconds: 190),
 }) {
   final Alignment resolvedAlignment =
       alignment ?? computeSourceAlignment(anchorContext);
 
   return PageRouteBuilder<T>(
-    opaque: false,
+    opaque: true,
     transitionDuration: transitionDuration,
     reverseTransitionDuration: reverseTransitionDuration,
     pageBuilder: (context, animation, secondaryAnimation) => builder(context),
@@ -118,12 +119,12 @@ Route<T> buildAnchoredPageRoute<T>({
         animation: animation,
         alignment: resolvedAlignment,
         beginScale: beginScale,
-        scaleCurve: const Cubic(0.16, 1.0, 0.30, 1.0),
+        scaleCurve: const Cubic(0.22, 1.0, 0.36, 1.0),
         scaleReverseCurve: Curves.easeInCubic,
         fadeCurve: Curves.easeOut,
         fadeReverseCurve: Curves.easeInCubic,
-        useFadeOnChild: false,
-        showBackdropScrim: true,
+        useFadeOnChild: true,
+        showBackdropScrim: false,
         child: child,
       );
     },
@@ -358,16 +359,19 @@ class _AnchoredTextPromptDialog extends StatefulWidget {
 
 class _AnchoredTextPromptDialogState extends State<_AnchoredTextPromptDialog> {
   late final TextEditingController _controller;
+  late final CraftErrorShakeController _shakeController;
 
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.initialValue)
       ..selection = TextSelection.collapsed(offset: widget.initialValue.length);
+    _shakeController = CraftErrorShakeController();
   }
 
   @override
   void dispose() {
+    _shakeController.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -387,21 +391,32 @@ class _AnchoredTextPromptDialogState extends State<_AnchoredTextPromptDialog> {
       ),
       content: PopupStaggerItem(
         index: 1,
-        child: TextField(
-          controller: _controller,
-          style: TextStyle(color: widget.textColor),
-          cursorColor: widget.cursorColor,
-          autofocus: true,
-          selectAllOnFocus: false,
-          maxLines: widget.multiline ? null : 1,
-          decoration: InputDecoration(
-            hintText: widget.hint,
-            hintStyle: TextStyle(color: widget.hintColor),
-            enabledBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: widget.underlineColor),
-            ),
-            focusedBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: widget.focusedBorderColor),
+        child: CraftErrorShake(
+          controller: _shakeController,
+          child: TextField(
+            controller: _controller,
+            style: TextStyle(color: widget.textColor),
+            cursorColor: widget.cursorColor,
+            autofocus: true,
+            selectAllOnFocus: false,
+            maxLines: widget.multiline ? null : 1,
+            onChanged: (_) => _shakeController.clearError(),
+            decoration: InputDecoration(
+              hintText: widget.hint,
+              hintStyle: TextStyle(color: widget.hintColor),
+              suffixIcon: widget.multiline
+                  ? null
+                  : CraftClearButton(
+                      controller: _controller,
+                      iconColor: widget.hintColor,
+                      onCleared: _shakeController.clearError,
+                    ),
+              enabledBorder: UnderlineInputBorder(
+                borderSide: BorderSide(color: widget.underlineColor),
+              ),
+              focusedBorder: UnderlineInputBorder(
+                borderSide: BorderSide(color: widget.focusedBorderColor),
+              ),
             ),
           ),
         ),
@@ -422,11 +437,13 @@ class _AnchoredTextPromptDialogState extends State<_AnchoredTextPromptDialog> {
         ),
         BouncingWidget(
           onTap: () {
-            FocusManager.instance.primaryFocus?.unfocus();
             final String trimmed = _controller.text.trim();
-            if (trimmed.isNotEmpty) {
-              widget.onConfirm(trimmed);
+            if (trimmed.isEmpty) {
+              _shakeController.shake('Please enter a value');
+              return;
             }
+            FocusManager.instance.primaryFocus?.unfocus();
+            widget.onConfirm(trimmed);
             Navigator.pop(context);
           },
           child: Padding(

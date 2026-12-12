@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Flutter" src="https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white&style=for-the-badge"/>
   <img alt="Dart" src="https://img.shields.io/badge/Dart-0175C2?logo=dart&logoColor=white&style=for-the-badge"/>
-  <img alt="Version" src="https://img.shields.io/badge/Version-2.5.2-brightgreen.svg?style=for-the-badge"/>
+  <img alt="Version" src="https://img.shields.io/badge/Version-2.6.0-brightgreen.svg?style=for-the-badge"/>
   <br/>
   <br/>
   <a href="https://hits.sh/github.com/chathushkaimasara/My-Workouts/">
@@ -63,9 +63,11 @@
 
 ---
 
-## ✨ Key Features & v2.5.2 Highlights
+## ✨ Key Features & v2.6.0 Highlights
 
-* **Fluid Navigation & Tactile Micro-Animations:** Horizontal `PageView` tab sliding across a centered floating bottom dock, snappy iOS-style slide sub-pages (`HomePage <-> WorkoutPage`), smooth top-right anchored Settings pop-out, lazy spring-bounce buttons (`BouncingWidget`, `BouncyPlusFab`), optional GPU-light **Frosted Glass** blur with adjustable intensity, and a clean 5-slide onboarding flow.
+* **Gym Attendance Tracking & Heatmap:** Mark gym attendance in 1 tap directly from **Home (`Gym Today`)** or **Progress > Days**, view a 12-month weekday-aligned year heatmap (`< YYYY >`), tap any month calendar to add missed days or remove mistakes, match your active theme or pick a custom heatmap square color, and round-trip attendance days cleanly in `.json` Export/Import and Google Drive backups.
+* **High-Craft Transitions & Fluid UI:** Responsive press tilt & chevron nudges on Home cards, staggered digit updates on counters & run stats, particle bursts on milestones, dissolving search clear chips, error-shake input validation, smooth asymmetric floating toasts, and GPU-light Settings transitions that cull background route work cleanly.
+* **Customizable Home Layout & Organized Settings:** Toggle **Today's Workout**, **Motivational Quote**, **Calendar**, and **Rest Timer** from categorized Settings cards (`Appearance`, `Homescreen`, `Health & Tracking`, `Cloud & Backup`, `Support`, `About`) with modal **Reorder Widgets** drag-and-drop and a direct **Official Website** shortcut.
 
 * **Smart Workout Routine & Active Sessions:** Build custom workout days (Push, Pull, Legs, etc.) with reorderable cards, background photos, weekly schedule assignment, RPE & rep tracking, warmups/dividers, and live timed workout sessions.
 * **Active Rest Pill & Synchronized Android Live Notification:** Checking off an exercise launches the floating Active Rest timer and mirrors the countdown to Android's ongoing Live Notification (countdown chronometer, progress bar, `+15s`, and `Skip` controls synced cleanly so Stop, Skip, Uncheck, or Reset dismisses both the notification and foreground service immediately).

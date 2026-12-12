@@ -33,7 +33,7 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  final ValueNotifier<String> _appVersionNotifier = ValueNotifier<String>('Version 2.5.2');
+  final ValueNotifier<String> _appVersionNotifier = ValueNotifier<String>('Version 2.6.0');
 
   @override
   void initState() {
@@ -57,7 +57,7 @@ class _SettingsPageState extends State<SettingsPage> {
       }
     } catch (_) {
       if (mounted) {
-        _appVersionNotifier.value = 'Version 2.5.2';
+        _appVersionNotifier.value = 'Version 2.6.0';
       }
     }
   }
@@ -891,14 +891,22 @@ class _SettingsPageState extends State<SettingsPage> {
               Positioned.fill(
                 child: ListView(
                   physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                  cacheExtent: 500,
+                  cacheExtent: 350,
                   padding: EdgeInsets.only(top: topPadding, bottom: 40, left: 20, right: 20),
                   children: [
                     const SizedBox(height: 16),
 
                     RepaintBoundary(
-                      child: Center(
-                        child: Column(
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: cardColor,
+                          borderRadius: BorderRadius.circular(22),
+                          boxShadow: !isDark && isPremiumBlack
+                              ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]
+                              : const [],
+                        ),
+                        child: Row(
                           children: [
                             BouncingWidget(
                               onTap: () => _pickAndCropProfileImage(isDark),
@@ -906,72 +914,97 @@ class _SettingsPageState extends State<SettingsPage> {
                                 alignment: Alignment.bottomRight,
                                 children: [
                                   CircleAvatar(
-                                    radius: 58,
-                                    backgroundColor: cardColor,
+                                    radius: 34,
+                                    backgroundColor: isDark
+                                        ? Colors.white.withValues(alpha: 0.08)
+                                        : Colors.black.withValues(alpha: 0.06),
                                     backgroundImage: hasLocalAvatar
-                                        ? ResizeImage(FileImage(File(avatarPath)), width: 250)
+                                        ? ResizeImage(FileImage(File(avatarPath)), width: 180)
                                         : (hasRemoteAvatar
-                                            ? ResizeImage(NetworkImage(remotePhoto), width: 250)
+                                            ? ResizeImage(NetworkImage(remotePhoto), width: 180)
                                             : null),
                                     child: (!hasLocalAvatar && !hasRemoteAvatar)
-                                        ? Icon(Icons.person, color: subTextColor, size: 58)
+                                        ? Icon(Icons.person_rounded, color: subTextColor, size: 34)
                                         : null,
                                   ),
                                   Container(
-                                    padding: const EdgeInsets.all(8),
+                                    padding: const EdgeInsets.all(5),
                                     decoration: BoxDecoration(
-                                      color: isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.primaryContainer,
+                                      color: isPremiumBlack
+                                          ? (isDark ? Colors.white : Colors.black)
+                                          : scheme.primaryContainer,
                                       shape: BoxShape.circle,
-                                      border: Border.all(color: bgColor, width: 4),
+                                      border: Border.all(color: cardColor, width: 2.5),
                                     ),
-                                    child: Icon(Icons.camera_alt, color: isPremiumBlack ? (isDark ? Colors.black : Colors.white) : scheme.onPrimaryContainer, size: 16),
+                                    child: Icon(
+                                      Icons.camera_alt_rounded,
+                                      color: isPremiumBlack
+                                          ? (isDark ? Colors.black : Colors.white)
+                                          : scheme.onPrimaryContainer,
+                                      size: 12,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 14),
-                          Builder(
-                            builder: (nameBtnCtx) {
-                              return BouncingWidget(
-                                onTap: () => _showEditNameDialog(
-                                  context,
-                                  isDark,
-                                  dialogBg,
-                                  textColor,
-                                  subTextColor,
-                                  dividerColor,
-                                  anchorContext: nameBtnCtx,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      displayName,
-                                      style: TextStyle(color: textColor, fontSize: 22, fontWeight: FontWeight.bold),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Builder(
+                                builder: (nameBtnCtx) {
+                                  return BouncingWidget(
+                                    onTap: () => _showEditNameDialog(
+                                      context,
+                                      isDark,
+                                      dialogBg,
+                                      textColor,
+                                      subTextColor,
+                                      dividerColor,
+                                      anchorContext: nameBtnCtx,
                                     ),
-                                    const SizedBox(width: 8),
-                                    Icon(Icons.edit, color: subTextColor, size: 16),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                          if (gmailEmail != null && gmailEmail.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              gmailEmail,
-                              style: TextStyle(color: subTextColor, fontSize: 13),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                displayName,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: textColor,
+                                                  fontSize: 20,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Icon(Icons.edit_rounded, color: subTextColor, size: 15),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          (gmailEmail != null && gmailEmail.isNotEmpty)
+                                              ? gmailEmail
+                                              : 'Tap avatar or name to personalize',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(color: subTextColor, fontSize: 13),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
                             ),
                           ],
-                        ],
+                        ),
                       ),
                     ),
-                    ),
 
-                    const SizedBox(height: 36),
+                    const SizedBox(height: 22),
 
-                    Text('Preferences', style: TextStyle(color: subTextColor, fontSize: 16, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 10),
+                    _buildSectionLabel('Appearance', subTextColor),
                     RepaintBoundary(
                       child: Container(
                       decoration: BoxDecoration(
@@ -982,36 +1015,27 @@ class _SettingsPageState extends State<SettingsPage> {
                       child: Column(
                         children: [
                           BouncingWidget(
-                            pressedScale: 0.965,
-                            releaseOvershoot: 1.025,
+                            pressedScale: 0.985,
+                            releaseOvershoot: 1.0,
                             onTap: () => widget.appState.toggleTheme(),
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
                                   Expanded(
                                     child: Row(
                                       children: [
-                                        AnimatedSwitcher(
-                                          duration: const Duration(milliseconds: 240),
-                                          switchInCurve: Curves.easeOutBack,
-                                          transitionBuilder: (child, anim) => RotationTransition(
-                                            turns: Tween<double>(begin: 0.75, end: 1.0).animate(anim),
-                                            child: ScaleTransition(scale: anim, child: child),
-                                          ),
-                                          child: Icon(
-                                            isDark ? Icons.dark_mode : Icons.light_mode_rounded,
-                                            key: ValueKey('dark_mode_ico_$isDark'),
-                                            color: textColor,
-                                            size: 24,
-                                          ),
+                                        Icon(
+                                          isDark ? Icons.dark_mode : Icons.light_mode_rounded,
+                                          color: textColor,
+                                          size: 22,
                                         ),
-                                        const SizedBox(width: 15),
+                                        const SizedBox(width: 14),
                                         Expanded(
                                           child: Text(
                                             'Dark Mode',
-                                            style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
+                                            style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),
@@ -1031,34 +1055,29 @@ class _SettingsPageState extends State<SettingsPage> {
                               ),
                             ),
                           ),
-                          Divider(height: 1, color: dividerColor, indent: 60),
+                          Divider(height: 1, color: dividerColor, indent: 54),
                           
                           BouncingWidget(
-                            pressedScale: 0.965,
-                            releaseOvershoot: 1.025,
+                            pressedScale: 0.985,
+                            releaseOvershoot: 1.0,
                             onTap: () => widget.appState.toggleMaterialYou(),
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
                                   Expanded(
                                     child: Row(
                                       children: [
-                                        AnimatedRotation(
-                                          turns: useMaterialYou ? 0.12 : 0.0,
-                                          duration: const Duration(milliseconds: 280),
-                                          curve: Curves.easeOutBack,
-                                          child: Icon(Icons.color_lens, color: textColor, size: 24),
-                                        ),
-                                        const SizedBox(width: 15),
+                                        Icon(Icons.color_lens, color: textColor, size: 22),
+                                        const SizedBox(width: 14),
                                         Expanded(
                                           child: Column(
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
                                               Text(
                                                 'Material You',
-                                                style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
+                                                style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600),
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                               ),
@@ -1088,13 +1107,14 @@ class _SettingsPageState extends State<SettingsPage> {
                           ),
                           
                           AnimatedSize(
-                            duration: const Duration(milliseconds: 300),
+                            duration: const Duration(milliseconds: 180),
                             curve: Curves.easeOutCubic,
+                            clipBehavior: Clip.hardEdge,
                             child: !useMaterialYou 
                               ? Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Divider(height: 1, color: dividerColor, indent: 60),
+                                    Divider(height: 1, color: dividerColor, indent: 54),
                                     Builder(
                                       builder: (presetRowCtx) {
                                         return BouncingWidget(
@@ -1105,13 +1125,13 @@ class _SettingsPageState extends State<SettingsPage> {
                                             ),
                                           ),
                                           child: Padding(
-                                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                                             child: Row(
                                               children: [
-                                                Icon(Icons.palette, color: textColor, size: 24),
-                                                const SizedBox(width: 15),
-                                                Text('Theme Presets', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
-                                                const SizedBox(width: 15),
+                                                Icon(Icons.palette, color: textColor, size: 22),
+                                                const SizedBox(width: 14),
+                                                Text('Theme Presets', style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600)),
+                                                const SizedBox(width: 12),
                                                 Expanded(
                                                   child: Row(
                                                     mainAxisAlignment: MainAxisAlignment.end,
@@ -1119,12 +1139,12 @@ class _SettingsPageState extends State<SettingsPage> {
                                                       Flexible(
                                                         child: Text(
                                                           appThemePresets.firstWhere((p) => p.id == widget.appState.themePresetId).name, 
-                                                          style: TextStyle(color: subTextColor, fontSize: 14),
+                                                          style: TextStyle(color: subTextColor, fontSize: 13.5),
                                                           overflow: TextOverflow.ellipsis,
                                                         ),
                                                       ),
                                                       const SizedBox(width: 8),
-                                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 15),
                                                     ],
                                                   ),
                                                 )
@@ -1138,7 +1158,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                 )
                               : const SizedBox.shrink(),
                           ),
-                          Divider(height: 1, color: dividerColor, indent: 60),
+                          Divider(height: 1, color: dividerColor, indent: 54),
                           Builder(
                             builder: (liveRowCtx) {
                               final Color livePreview = widget.appState.resolveLiveIndicatorColor(context);
@@ -1155,19 +1175,23 @@ class _SettingsPageState extends State<SettingsPage> {
                                   anchorContext: liveRowCtx,
                                 ),
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                                   child: Row(
                                     children: [
                                       SizedBox(
-                                        width: 24,
-                                        height: 24,
+                                        width: 22,
+                                        height: 22,
                                         child: Center(
-                                          child: LivePulseDot(color: livePreview, size: 10),
+                                          child: LivePulseDot(
+                                            color: livePreview,
+                                            size: 10,
+                                            isAnimating: false,
+                                          ),
                                         ),
                                       ),
-                                      const SizedBox(width: 15),
+                                      const SizedBox(width: 14),
                                       Expanded(
-                                        child: Text('Live Indicator', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
+                                        child: Text('Live Indicator', style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600)),
                                       ),
                                       const SizedBox(width: 10),
                                       MicroValueSwitcher(
@@ -1175,18 +1199,18 @@ class _SettingsPageState extends State<SettingsPage> {
                                         child: Text(
                                           widget.appState.liveIndicatorColorName,
                                           key: ValueKey('live_clr_${widget.appState.liveIndicatorColorName}'),
-                                          style: TextStyle(color: subTextColor, fontSize: 14),
+                                          style: TextStyle(color: subTextColor, fontSize: 13.5),
                                         ),
                                       ),
                                       const SizedBox(width: 8),
-                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 15),
                                     ],
                                   ),
                                 ),
                               );
                             },
                           ),
-                          Divider(height: 1, color: dividerColor, indent: 60),
+                          Divider(height: 1, color: dividerColor, indent: 54),
                           Builder(
                             builder: (iconRowCtx) {
                               final currentIcon = AppIconService.optionForId(widget.appState.appIconId);
@@ -1203,7 +1227,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                   anchorContext: iconRowCtx,
                                 ),
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+                                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                                   child: Row(
                                     children: [
                                       Container(
@@ -1223,8 +1247,8 @@ class _SettingsPageState extends State<SettingsPage> {
                                             borderRadius: BorderRadius.circular(6),
                                               child: Image.asset(
                                                 currentIcon.assetPath,
-                                                width: 24,
-                                                height: 24,
+                                                width: 22,
+                                                height: 22,
                                                 fit: BoxFit.cover,
                                                 cacheWidth: 96,
                                                 gaplessPlayback: true,
@@ -1232,9 +1256,9 @@ class _SettingsPageState extends State<SettingsPage> {
                                           ),
                                         ),
                                       ),
-                                      const SizedBox(width: 15),
+                                      const SizedBox(width: 14),
                                       Expanded(
-                                        child: Text('App Icon', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
+                                        child: Text('App Icon', style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600)),
                                       ),
                                       const SizedBox(width: 10),
                                       MicroValueSwitcher(
@@ -1242,18 +1266,18 @@ class _SettingsPageState extends State<SettingsPage> {
                                         child: Text(
                                           currentIcon.name,
                                           key: ValueKey('app_ico_name_${currentIcon.id}'),
-                                          style: TextStyle(color: subTextColor, fontSize: 14),
+                                          style: TextStyle(color: subTextColor, fontSize: 13.5),
                                         ),
                                       ),
                                       const SizedBox(width: 8),
-                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 15),
                                     ],
                                   ),
                                 ),
                               );
                             },
                           ),
-                          Divider(height: 1, color: dividerColor, indent: 60),
+                          Divider(height: 1, color: dividerColor, indent: 54),
                           Builder(
                             builder: (context) {
                               final bool frostedEnabled = widget.appState.frostedBlurEnabled;
@@ -1266,27 +1290,22 @@ class _SettingsPageState extends State<SettingsPage> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   BouncingWidget(
-                                    pressedScale: 0.965,
-                                    releaseOvershoot: 1.025,
+                                    pressedScale: 0.985,
+                                    releaseOvershoot: 1.0,
                                     onTap: () => widget.appState.toggleFrostedBlur(),
                                     child: Padding(
-                                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+                                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
                                       child: Row(
                                         children: [
-                                          AnimatedScale(
-                                            scale: frostedEnabled ? 1.14 : 1.0,
-                                            duration: const Duration(milliseconds: 240),
-                                            curve: Curves.easeOutBack,
-                                            child: Icon(Icons.blur_on_rounded, color: textColor, size: 24),
-                                          ),
-                                          const SizedBox(width: 15),
+                                          Icon(Icons.blur_on_rounded, color: textColor, size: 22),
+                                          const SizedBox(width: 14),
                                           Expanded(
                                             child: Column(
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: [
                                                 Text(
                                                   'Frosted Glass',
-                                                  style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
+                                                  style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600),
                                                 ),
                                                 const SizedBox(height: 1),
                                                 Text(
@@ -1310,11 +1329,12 @@ class _SettingsPageState extends State<SettingsPage> {
                                     ),
                                   ),
                                   AnimatedSize(
-                                    duration: const Duration(milliseconds: 260),
+                                    duration: const Duration(milliseconds: 180),
                                     curve: Curves.easeOutCubic,
+                                    clipBehavior: Clip.hardEdge,
                                     child: frostedEnabled
                                         ? Padding(
-                                            padding: const EdgeInsets.only(left: 59, right: 18, bottom: 12),
+                                            padding: const EdgeInsets.only(left: 54, right: 18, bottom: 12),
                                             child: Column(
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: [
@@ -1373,11 +1393,10 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                     ),
 
-                    const SizedBox(height: 35),
-                    
+                    const SizedBox(height: 22),
+
                     // HOMESCREEN WIDGET SETTINGS
-                    Text('Homescreen', style: TextStyle(color: subTextColor, fontSize: 16, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 10),
+                    _buildSectionLabel('Homescreen', subTextColor),
                     RepaintBoundary(
                       child: Container(
                       decoration: BoxDecoration(
@@ -1399,7 +1418,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             activeThumbColor: activeThumbColor,
                             inactiveTrackColor: inactiveTrackColor,
                           ),
-                          Divider(height: 1, color: dividerColor, indent: 60),
+                          Divider(height: 1, color: dividerColor, indent: 54),
 
                           _buildHomescreenToggleRow(
                             icon: Icons.format_quote,
@@ -1411,7 +1430,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             activeThumbColor: activeThumbColor,
                             inactiveTrackColor: inactiveTrackColor,
                           ),
-                          Divider(height: 1, color: dividerColor, indent: 60),
+                          Divider(height: 1, color: dividerColor, indent: 54),
 
                           _buildHomescreenToggleRow(
                             icon: Icons.calendar_month,
@@ -1423,7 +1442,7 @@ class _SettingsPageState extends State<SettingsPage> {
                             activeThumbColor: activeThumbColor,
                             inactiveTrackColor: inactiveTrackColor,
                           ),
-                          Divider(height: 1, color: dividerColor, indent: 60),
+                          Divider(height: 1, color: dividerColor, indent: 54),
 
                           _buildHomescreenToggleRow(
                             icon: Icons.timer_outlined,
@@ -1435,49 +1454,60 @@ class _SettingsPageState extends State<SettingsPage> {
                             activeThumbColor: activeThumbColor,
                             inactiveTrackColor: inactiveTrackColor,
                           ),
-                          Divider(height: 1, color: dividerColor),
+                          Divider(height: 1, color: dividerColor, indent: 54),
 
-                          Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Hold and drag sliders to reposition:', style: TextStyle(color: subTextColor, fontSize: 13, fontWeight: FontWeight.bold)),
-                                const SizedBox(height: 15),
-                                SizedBox(
-                                  height: 160,
-                                  child: ReorderableListView(
-                                    shrinkWrap: true,
-                                    physics: const NeverScrollableScrollPhysics(),
-                                    proxyDecorator: (child, index, animation) => Material(color: Colors.transparent, child: child),
-                                    onReorder: (oldIndex, newIndex) => widget.appState.reorderHomeWidgets(oldIndex, newIndex),
-                                    children: widget.appState.homeWidgetOrder.map((item) {
-                                      String title = item == 'quote' ? 'Motivational Quote' : (item == 'calendar' ? 'Calendar' : 'Rest Timer');
-                                      IconData icon = item == 'quote' ? Icons.format_quote : (item == 'calendar' ? Icons.calendar_month : Icons.timer_outlined);
-                                      return ListTile(
-                                        key: ValueKey(item),
-                                        contentPadding: EdgeInsets.zero,
-                                        leading: Icon(icon, color: textColor.withValues(alpha: 0.5)),
-                                        title: Text(title, style: TextStyle(color: textColor, fontWeight: FontWeight.w500)),
-                                        trailing: Icon(Icons.drag_indicator, color: subTextColor),
-                                      );
-                                    }).toList(),
+                          Builder(
+                            builder: (orderRowCtx) {
+                              final String orderSummary = widget.appState.homeWidgetOrder
+                                  .map((item) => item == 'quote'
+                                      ? 'Quote'
+                                      : (item == 'calendar' ? 'Calendar' : 'Timer'))
+                                  .join(' · ');
+                              return BouncingWidget(
+                                onTap: () => _showReorderWidgetsDialog(
+                                  context: context,
+                                  dialogBg: dialogBg,
+                                  textColor: textColor,
+                                  subTextColor: subTextColor,
+                                  anchorContext: orderRowCtx,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.reorder_rounded, color: textColor, size: 22),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Text(
+                                          'Reorder Widgets',
+                                          style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600),
+                                        ),
+                                      ),
+                                      Flexible(
+                                        child: Text(
+                                          orderSummary,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(color: subTextColor, fontSize: 13),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 15),
+                                    ],
                                   ),
                                 ),
-                              ],
-                            ),
+                              );
+                            },
                           ),
-
                           ],
                         ),
                       ),
                     ),
 
-                    const SizedBox(height: 35),
-                    
+                    const SizedBox(height: 22),
+
                     // TRACKING & MEASUREMENTS
-                    Text('Tracking', style: TextStyle(color: subTextColor, fontSize: 16, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 10),
+                    _buildSectionLabel('Health & Tracking', subTextColor),
                     RepaintBoundary(
                       child: Container(
                       decoration: BoxDecoration(
@@ -1497,29 +1527,29 @@ class _SettingsPageState extends State<SettingsPage> {
                                   ),
                                 ),
                                 child: Padding(
-                                  padding: const EdgeInsets.all(20),
+                                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                                   child: Row(
                                     children: [
-                                      Icon(Icons.straighten, color: textColor, size: 24),
-                                      const SizedBox(width: 15),
+                                      Icon(Icons.straighten, color: textColor, size: 22),
+                                      const SizedBox(width: 14),
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            Text('Body Measurements', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
-                                            const SizedBox(height: 4),
-                                            Text('Track chest, arms, waist, and custom metrics', style: TextStyle(color: subTextColor, fontSize: 14)),
+                                            Text('Body Measurements', style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600)),
+                                            const SizedBox(height: 2),
+                                            Text('Chest, arms, waist & custom metrics', style: TextStyle(color: subTextColor, fontSize: 12.5)),
                                           ],
                                         ),
                                       ),
-                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 15),
                                     ],
                                   ),
                                 ),
                               );
                             },
                           ),
-                          Divider(height: 1, color: dividerColor, indent: 60),
+                          Divider(height: 1, color: dividerColor, indent: 54),
                           Builder(
                             builder: (bodyProfCtx) {
                               final String profileSummary = widget.appState.hasCalorieProfile
@@ -1532,21 +1562,21 @@ class _SettingsPageState extends State<SettingsPage> {
                                   anchorContext: bodyProfCtx,
                                 ),
                                 child: Padding(
-                                  padding: const EdgeInsets.all(20),
+                                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                                   child: Row(
                                     children: [
                                       Icon(
                                         Icons.monitor_weight_outlined,
                                         color: textColor,
-                                        size: 24,
+                                        size: 22,
                                       ),
-                                      const SizedBox(width: 15),
+                                      const SizedBox(width: 14),
                                       Expanded(
                                         child: Text(
                                           'Calorie Profile',
                                           style: TextStyle(
                                             color: textColor,
-                                            fontSize: 18,
+                                            fontSize: 16,
                                             fontWeight: FontWeight.w600,
                                           ),
                                           maxLines: 1,
@@ -1556,17 +1586,17 @@ class _SettingsPageState extends State<SettingsPage> {
                                       const SizedBox(width: 8),
                                       Text(
                                         profileSummary,
-                                        style: TextStyle(color: subTextColor, fontSize: 14),
+                                        style: TextStyle(color: subTextColor, fontSize: 13.5),
                                       ),
                                       const SizedBox(width: 8),
-                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 15),
                                     ],
                                   ),
                                 ),
                               );
                             },
                           ),
-                          Divider(height: 1, color: dividerColor, indent: 60),
+                          Divider(height: 1, color: dividerColor, indent: 54),
                           Builder(
                             builder: (healthCtx) {
                               final bool hcOn = widget.appState.healthConnectEnabled;
@@ -1579,17 +1609,17 @@ class _SettingsPageState extends State<SettingsPage> {
                                   ),
                                 ),
                                 child: Padding(
-                                  padding: const EdgeInsets.all(20),
+                                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                                   child: Row(
                                     children: [
-                                      HealthHeartIcon(size: 24, color: textColor),
-                                      const SizedBox(width: 15),
+                                      HealthHeartIcon(size: 22, color: textColor),
+                                      const SizedBox(width: 14),
                                       Expanded(
                                         child: Text(
                                           'Google Health',
                                           style: TextStyle(
                                             color: textColor,
-                                            fontSize: 18,
+                                            fontSize: 16,
                                             fontWeight: FontWeight.w600,
                                           ),
                                           maxLines: 1,
@@ -1600,24 +1630,24 @@ class _SettingsPageState extends State<SettingsPage> {
                                         LivePulseDot(
                                           color: liveColor,
                                           size: 6.5,
-                                          isAnimating: true,
+                                          isAnimating: widget.appState.isSyncingHealth,
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
                                           'Connected',
                                           style: TextStyle(
                                             color: liveColor,
-                                            fontSize: 13.5,
+                                            fontSize: 13,
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
                                       ] else
                                         Text(
                                           'Connect',
-                                          style: TextStyle(color: subTextColor, fontSize: 14),
+                                          style: TextStyle(color: subTextColor, fontSize: 13.5),
                                         ),
                                       const SizedBox(width: 8),
-                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 15),
                                     ],
                                   ),
                                 ),
@@ -1629,10 +1659,127 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                     ),
 
-                    const SizedBox(height: 35),
-                    
-                    Text('Help & Support', style: TextStyle(color: subTextColor, fontSize: 16, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 22),
+
+                    _buildSectionLabel('Cloud & Backup', subTextColor),
+                    RepaintBoundary(
+                      child: Container(
+                      decoration: BoxDecoration(
+                        color: cardColor,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: !isDark && isPremiumBlack ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
+                      ),
+                      child: Column(
+                        children: [
+                          Builder(
+                            builder: (driveCtx) {
+                              final bool isSignedIn = widget.appState.isGoogleSignedIn;
+                              final Color liveColor = widget.appState.resolveLiveIndicatorColor(context);
+                              final String driveSub = isSignedIn
+                                  ? (widget.appState.lastDriveBackupTime != null
+                                      ? '${widget.appState.googleAccountEmail} • ${_formatBackupAgo(widget.appState.lastDriveBackupTime!)}'
+                                      : widget.appState.googleAccountEmail!)
+                                  : 'Cloud backup & Gmail profile sync';
+                              return BouncingWidget(
+                                onTap: () => _showGoogleDriveDialog(
+                                  context: context,
+                                  isDark: isDark,
+                                  useMaterialYou: useMaterialYou,
+                                  scheme: scheme,
+                                  dialogBg: dialogBg,
+                                  cardColor: cardColor,
+                                  textColor: textColor,
+                                  subTextColor: subTextColor,
+                                  anchorContext: driveCtx,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        isSignedIn ? Icons.cloud_done_outlined : Icons.cloud_outlined,
+                                        color: isSignedIn ? liveColor : textColor,
+                                        size: 22,
+                                      ),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text('Google Drive Backup', style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600)),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              driveSub,
+                                              style: TextStyle(color: subTextColor, fontSize: 12.5),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 15),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          Divider(height: 1, color: dividerColor, indent: 54),
+                          BouncingWidget(
+                            onTap: () => widget.appState.exportData(),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.upload, color: textColor, size: 22),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text('Export Data', style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600)),
+                                        const SizedBox(height: 2),
+                                        Text('Full .json backup including gym days & runs', style: TextStyle(color: subTextColor, fontSize: 12.5)),
+                                      ],
+                                    ),
+                                  ),
+                                  Icon(Icons.arrow_forward_ios, color: subTextColor, size: 15),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Divider(height: 1, color: dividerColor, indent: 54),
+                          BouncingWidget(
+                            onTap: () => widget.appState.importData(),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.download, color: textColor, size: 22),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text('Import Data', style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600)),
+                                        const SizedBox(height: 2),
+                                        Text('Restore workouts, attendance & settings from .json', style: TextStyle(color: subTextColor, fontSize: 12.5)),
+                                      ],
+                                    ),
+                                  ),
+                                  Icon(Icons.arrow_forward_ios, color: subTextColor, size: 15),
+                                ],
+                              ),
+                            ),
+                          ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 22),
+
+                    _buildSectionLabel('Support', subTextColor),
                     RepaintBoundary(
                       child: Container(
                       decoration: BoxDecoration(
@@ -1652,48 +1799,48 @@ class _SettingsPageState extends State<SettingsPage> {
                                   ),
                                 ),
                                 child: Padding(
-                                  padding: const EdgeInsets.all(20),
+                                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                                   child: Row(
                                     children: [
-                                      Icon(Icons.menu_book_rounded, color: textColor, size: 24),
-                                      const SizedBox(width: 15),
+                                      Icon(Icons.menu_book_rounded, color: textColor, size: 22),
+                                      const SizedBox(width: 14),
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            Text('How to use the app', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
-                                            const SizedBox(height: 4),
-                                            Text('Quick guide to features, rest timer, & gestures', style: TextStyle(color: subTextColor, fontSize: 14)),
+                                            Text('How to use the app', style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600)),
+                                            const SizedBox(height: 2),
+                                            Text('Features, rest timer & gesture guide', style: TextStyle(color: subTextColor, fontSize: 12.5)),
                                           ],
                                         ),
                                       ),
-                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 15),
                                     ],
                                   ),
                                 ),
                               );
                             },
                           ),
-                          Divider(height: 1, color: dividerColor, indent: 60),
+                          Divider(height: 1, color: dividerColor, indent: 54),
                           BouncingWidget(
                             onTap: _launchEmail,
                             child: Padding(
-                              padding: const EdgeInsets.all(20),
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                               child: Row(
                                 children: [
-                                  Icon(Icons.mail_rounded, color: textColor, size: 24),
-                                  const SizedBox(width: 15),
+                                  Icon(Icons.mail_rounded, color: textColor, size: 22),
+                                  const SizedBox(width: 14),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text('Contact Developer', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
-                                        const SizedBox(height: 4),
-                                        Text('Report bugs or request features', style: TextStyle(color: subTextColor, fontSize: 14)),
+                                        Text('Contact Developer', style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600)),
+                                        const SizedBox(height: 2),
+                                        Text('Report bugs or request features', style: TextStyle(color: subTextColor, fontSize: 12.5)),
                                       ],
                                     ),
                                   ),
-                                  Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
+                                  Icon(Icons.arrow_forward_ios, color: subTextColor, size: 15),
                                 ],
                               ),
                             ),
@@ -1702,130 +1849,10 @@ class _SettingsPageState extends State<SettingsPage> {
                         ),
                       ),
                     ),
-                    
-                    const SizedBox(height: 35),
 
-                    Text('Data', style: TextStyle(color: subTextColor, fontSize: 16, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 10),
-                    RepaintBoundary(
-                      child: Container(
-                      decoration: BoxDecoration(
-                        color: cardColor,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: !isDark && isPremiumBlack ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
-                      ),
-                      child: Column(
-                        children: [
-                          Builder(
-                            builder: (driveCtx) {
-                              final bool isSignedIn = widget.appState.isGoogleSignedIn;
-                              final Color liveColor = widget.appState.resolveLiveIndicatorColor(context);
-                              final String driveSub = isSignedIn
-                                  ? (widget.appState.lastDriveBackupTime != null
-                                      ? '${widget.appState.googleAccountEmail} • ${_formatBackupAgo(widget.appState.lastDriveBackupTime!)}'
-                                      : widget.appState.googleAccountEmail!)
-                                  : 'Sign in with Gmail for cloud backup & profile';
-                              return BouncingWidget(
-                                onTap: () => _showGoogleDriveDialog(
-                                  context: context,
-                                  isDark: isDark,
-                                  useMaterialYou: useMaterialYou,
-                                  scheme: scheme,
-                                  dialogBg: dialogBg,
-                                  cardColor: cardColor,
-                                  textColor: textColor,
-                                  subTextColor: subTextColor,
-                                  anchorContext: driveCtx,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(20),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        isSignedIn ? Icons.cloud_done_outlined : Icons.cloud_outlined,
-                                        color: isSignedIn ? liveColor : textColor,
-                                        size: 24,
-                                      ),
-                                      const SizedBox(width: 15),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text('Google Drive Backup', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
-                                            const SizedBox(height: 3),
-                                            Text(
-                                              driveSub,
-                                              style: TextStyle(color: subTextColor, fontSize: 13.5),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                          Divider(height: 1, color: dividerColor, indent: 60),
-                          BouncingWidget(
-                            onTap: () => widget.appState.exportData(),
-                            child: Padding(
-                              padding: const EdgeInsets.all(20),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.upload, color: textColor, size: 24),
-                                  const SizedBox(width: 15),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text('Export Data', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
-                                        const SizedBox(height: 4),
-                                        Text('Full .json including images, runs, routes & watch data', style: TextStyle(color: subTextColor, fontSize: 14)),
-                                      ],
-                                    ),
-                                  ),
-                                  Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
-                                ],
-                              ),
-                            ),
-                          ),
-                          Divider(height: 1, color: dividerColor, indent: 60),
-                          BouncingWidget(
-                            onTap: () => widget.appState.importData(),
-                            child: Padding(
-                              padding: const EdgeInsets.all(20),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.download, color: textColor, size: 24),
-                                  const SizedBox(width: 15),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text('Import Data', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
-                                        const SizedBox(height: 4),
-                                        Text('Restore workouts, photos, runs, and settings from .json', style: TextStyle(color: subTextColor, fontSize: 14)),
-                                      ],
-                                    ),
-                                  ),
-                                  Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
-                                ],
-                              ),
-                            ),
-                          ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    
-                    const SizedBox(height: 35),
+                    const SizedBox(height: 22),
 
-                    Text('About', style: TextStyle(color: subTextColor, fontSize: 16, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 10),
+                    _buildSectionLabel('About', subTextColor),
                     RepaintBoundary(
                       child: Container(
                         decoration: BoxDecoration(
@@ -1835,275 +1862,195 @@ class _SettingsPageState extends State<SettingsPage> {
                         ),
                         child: Column(
                           children: [
-                            BouncingWidget(
-                              key: const Key('settings_website_shortcut'),
-                              onTap: () => _launchUrl('https://chathushkaimasara.github.io/My-Workouts-Site/'),
-                              child: Padding(
-                                padding: const EdgeInsets.all(20),
-                                child: Row(
-                                  children: [
-                                    CircleAvatar(
-                                      radius: 26,
-                                      backgroundColor: isDark ? Colors.white12 : Colors.black12,
-                                      child: Icon(Icons.public_rounded, color: textColor, size: 26),
-                                    ),
-                                    const SizedBox(width: 15),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text('Official Website', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
-                                          const SizedBox(height: 4),
-                                          Text('chathushkaimasara.github.io/My-Workouts-Site', style: TextStyle(color: subTextColor, fontSize: 13), maxLines: 1, overflow: TextOverflow.ellipsis),
-                                        ],
-                                      ),
-                                    ),
-                                    Icon(Icons.open_in_new, color: subTextColor, size: 18),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            Divider(height: 1, color: dividerColor),
-                            BouncingWidget(
-                              onTap: () => _launchUrl('https://github.com/chathushkaimasara'),
-                            child: Padding(
-                              padding: const EdgeInsets.all(20),
-                              child: Row(
+                            Padding(
+                              padding: const EdgeInsets.all(18),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  CircleAvatar(
-                                    radius: 26,
-                                    backgroundColor: isDark ? Colors.white12 : Colors.black12,
-                                    child: Icon(Icons.code_rounded, color: subTextColor, size: 28),
-                                  ),
-                                  const SizedBox(width: 15),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text('Chathushka Imasara', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
-                                        const SizedBox(height: 4),
-                                        Text('Developer', style: TextStyle(color: subTextColor, fontSize: 14)),
-                                      ],
-                                    ),
-                                  ),
-                                  Icon(Icons.open_in_new, color: subTextColor, size: 18),
-                                ],
-                              ),
-                            ),
-                          ),
-                          Divider(height: 1, color: dividerColor),
-
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: BouncingWidget(
-                                    onTap: () => _launchUrl('https://github.com/chathushkaimasara'),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(12),
-                                      child: Image.asset(
-                                        'assets/github_button.webp',
-                                        height: 48,
-                                        width: double.infinity,
-                                        fit: BoxFit.cover,
-                                        cacheWidth: 400,
-                                        gaplessPlayback: true,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 15),
-                                Expanded(
-                                  child: BouncingWidget(
-                                    onTap: () => _launchUrl('https://ko-fi.com/chathushkaimasara#payment-widget'),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(12),
-                                      child: Image.asset(
-                                        'assets/kofi_button.webp',
-                                        height: 48,
-                                        width: double.infinity,
-                                        fit: BoxFit.cover,
-                                        cacheWidth: 400,
-                                        gaplessPlayback: true,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Divider(height: 1, color: dividerColor),
-
-                          Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Row(
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(14),
-                                  child: Image.asset(
-                                    AppIconService.optionForId(widget.appState.appIconId).assetPath,
-                                    width: 60,
-                                    height: 60,
-                                    fit: BoxFit.cover,
-                                    cacheWidth: 160,
-                                    gaplessPlayback: true,
-                                    errorBuilder: (context, error, stackTrace) => Container(
-                                      width: 60, height: 60, color: isDark ? Colors.white12 : Colors.black12,
-                                      child: Icon(Icons.fitness_center, color: textColor),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 15),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                  Row(
                                     children: [
-                                      Text('My Workout', style: TextStyle(color: textColor, fontSize: 22, fontWeight: FontWeight.bold)),
-                                      const SizedBox(height: 4),
-                                      ValueListenableBuilder<String>(
-                                        valueListenable: _appVersionNotifier,
-                                        builder: (context, version, _) => Text(
-                                          version,
-                                          style: TextStyle(color: subTextColor, fontSize: 14),
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(13),
+                                        child: Image.asset(
+                                          AppIconService.optionForId(widget.appState.appIconId).assetPath,
+                                          width: 52,
+                                          height: 52,
+                                          fit: BoxFit.cover,
+                                          cacheWidth: 140,
+                                          gaplessPlayback: true,
+                                          errorBuilder: (context, error, stackTrace) => Container(
+                                            width: 52, height: 52, color: isDark ? Colors.white12 : Colors.black12,
+                                            child: Icon(Icons.fitness_center, color: textColor),
+                                          ),
                                         ),
                                       ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Divider(height: 1, color: dividerColor),
-
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: BouncingWidget(
-                                    onTap: () => _launchUrl('https://github.com/chathushkaimasara/My-Workouts'),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(12),
-                                      child: Image.asset(
-                                        'assets/github_button.webp',
-                                        height: 48,
-                                        width: double.infinity,
-                                        fit: BoxFit.cover,
-                                        cacheWidth: 400,
-                                        gaplessPlayback: true,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 15),
-                                Expanded(
-                                  child: BouncingWidget(
-                                    onTap: () => _launchUrl('https://t.me/myworkoutsapp'),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(12),
-                                      child: Image.asset(
-                                        'assets/telegram_button.webp',
-                                        height: 48,
-                                        width: double.infinity,
-                                        fit: BoxFit.cover,
-                                        cacheWidth: 400,
-                                        gaplessPlayback: true,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Divider(height: 1, color: dividerColor),
-
-                          Builder(
-                            builder: (licCtx) {
-                              return BouncingWidget(
-                                onTap: () => Navigator.push(
-                                  context,
-                                  buildSlidePageRoute(
-                                    builder: (context) => AppLicensesPage(appState: widget.appState),
-                                  ),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(20),
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.gavel, color: textColor, size: 24),
-                                      const SizedBox(width: 15),
-                                      Expanded(
-                                        child: Text('App Licenses', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
-                                      ),
-                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                          Divider(height: 1, color: dividerColor, indent: 60),
-                          Builder(
-                            builder: (fontLicCtx) {
-                              return BouncingWidget(
-                                onTap: () => _showFontLicenseDialog(
-                                  context,
-                                  dialogBg,
-                                  textColor,
-                                  subTextColor,
-                                  anchorContext: fontLicCtx,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(20),
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.font_download, color: textColor, size: 24),
-                                      const SizedBox(width: 15),
-                                      Expanded(
-                                        child: Text('Font License', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
-                                      ),
-                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                          Divider(height: 1, color: dividerColor, indent: 60),
-                          Builder(
-                            builder: (legalCtx) {
-                              return BouncingWidget(
-                                onTap: () => Navigator.push(
-                                  context,
-                                  buildSlidePageRoute(
-                                    builder: (context) => LegalCompliancePage(appState: widget.appState),
-                                  ),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(20),
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.policy_outlined, color: textColor, size: 24),
-                                      const SizedBox(width: 15),
+                                      const SizedBox(width: 14),
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            Text('Privacy, Terms & Legal', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
+                                            Text('My Workout', style: TextStyle(color: textColor, fontSize: 19, fontWeight: FontWeight.bold)),
                                             const SizedBox(height: 2),
-                                            Text('Health disclaimer, map & trademark notices', style: TextStyle(color: subTextColor, fontSize: 13)),
+                                            ValueListenableBuilder<String>(
+                                              valueListenable: _appVersionNotifier,
+                                              builder: (context, version, _) => Text(
+                                                '$version · by Chathushka Imasara',
+                                                style: TextStyle(color: subTextColor, fontSize: 13),
+                                              ),
+                                            ),
                                           ],
                                         ),
                                       ),
-                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 16),
                                     ],
                                   ),
+                                  const SizedBox(height: 14),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: _buildAboutActionChip(
+                                          icon: Icons.code_rounded,
+                                          label: 'GitHub',
+                                          isDark: isDark,
+                                          textColor: textColor,
+                                          onTap: () => _launchUrl('https://github.com/chathushkaimasara/My-Workouts'),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: _buildAboutActionChip(
+                                          icon: Icons.send_rounded,
+                                          label: 'Telegram',
+                                          isDark: isDark,
+                                          textColor: textColor,
+                                          onTap: () => _launchUrl('https://t.me/myworkoutsapp'),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: _buildAboutActionChip(
+                                          icon: Icons.favorite_border_rounded,
+                                          label: 'Ko-fi',
+                                          isDark: isDark,
+                                          textColor: textColor,
+                                          onTap: () => _launchUrl('https://ko-fi.com/chathushkaimasara#payment-widget'),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Divider(height: 1, color: dividerColor, indent: 54),
+                            BouncingWidget(
+                              key: const Key('settings_website_shortcut'),
+                              onTap: () => _launchUrl('https://chathushkaimasara.github.io/My-Workouts-Site/'),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.public_rounded, color: textColor, size: 22),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text('Official Website', style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600)),
+                                          const SizedBox(height: 2),
+                                          Text('chathushkaimasara.github.io/My-Workouts-Site', style: TextStyle(color: subTextColor, fontSize: 12.5), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                        ],
+                                      ),
+                                    ),
+                                    Icon(Icons.open_in_new, color: subTextColor, size: 17),
+                                  ],
                                 ),
-                              );
-                            },
-                          ),
-                          
+                              ),
+                            ),
+                            Divider(height: 1, color: dividerColor, indent: 54),
+                            Builder(
+                              builder: (licCtx) {
+                                return BouncingWidget(
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    buildSlidePageRoute(
+                                      builder: (context) => AppLicensesPage(appState: widget.appState),
+                                    ),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.gavel, color: textColor, size: 22),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: Text('App Licenses', style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600)),
+                                        ),
+                                        Icon(Icons.arrow_forward_ios, color: subTextColor, size: 15),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                            Divider(height: 1, color: dividerColor, indent: 54),
+                            Builder(
+                              builder: (fontLicCtx) {
+                                return BouncingWidget(
+                                  onTap: () => _showFontLicenseDialog(
+                                    context,
+                                    dialogBg,
+                                    textColor,
+                                    subTextColor,
+                                    anchorContext: fontLicCtx,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.font_download, color: textColor, size: 22),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: Text('Font License', style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600)),
+                                        ),
+                                        Icon(Icons.arrow_forward_ios, color: subTextColor, size: 15),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                            Divider(height: 1, color: dividerColor, indent: 54),
+                            Builder(
+                              builder: (legalCtx) {
+                                return BouncingWidget(
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    buildSlidePageRoute(
+                                      builder: (context) => LegalCompliancePage(appState: widget.appState),
+                                    ),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.policy_outlined, color: textColor, size: 22),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text('Privacy, Terms & Legal', style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600)),
+                                              const SizedBox(height: 2),
+                                              Text('Health disclaimer, map & trademark notices', style: TextStyle(color: subTextColor, fontSize: 12.5)),
+                                            ],
+                                          ),
+                                        ),
+                                        Icon(Icons.arrow_forward_ios, color: subTextColor, size: 15),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                           ],
                         ),
                       ),
@@ -2158,6 +2105,142 @@ class _SettingsPageState extends State<SettingsPage> {
       },
     );
   }
+  Widget _buildSectionLabel(String title, Color subTextColor) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Text(
+        title.toUpperCase(),
+        style: TextStyle(
+          color: subTextColor,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.7,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAboutActionChip({
+    required IconData icon,
+    required String label,
+    required bool isDark,
+    required Color textColor,
+    required VoidCallback onTap,
+  }) {
+    return BouncingWidget(
+      pressedScale: 0.94,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+        decoration: BoxDecoration(
+          color: textColor.withValues(alpha: isDark ? 0.08 : 0.05),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 15, color: textColor),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: textColor,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showReorderWidgetsDialog({
+    required BuildContext context,
+    required Color dialogBg,
+    required Color textColor,
+    required Color subTextColor,
+    BuildContext? anchorContext,
+  }) {
+    showAnchoredGeneralDialog(
+      context: context,
+      anchorContext: anchorContext,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: dialogBg,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: PopupStaggerItem(
+          index: 0,
+          child: Text(
+            'Reorder Widgets',
+            style: TextStyle(color: textColor, fontWeight: FontWeight.bold),
+          ),
+        ),
+        content: PopupStaggerItem(
+          index: 1,
+          child: SizedBox(
+            width: 300,
+            height: 185,
+            child: ListenableBuilder(
+              listenable: widget.appState,
+              builder: (context, _) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Hold and drag handles to change Home widget order.',
+                      style: TextStyle(color: subTextColor, fontSize: 12.5),
+                    ),
+                    const SizedBox(height: 10),
+                    Expanded(
+                      child: ReorderableListView(
+                        proxyDecorator: (child, index, animation) =>
+                            Material(color: Colors.transparent, child: child),
+                        onReorder: widget.appState.reorderHomeWidgets,
+                        children: widget.appState.homeWidgetOrder.map((item) {
+                          final String title = item == 'quote'
+                              ? 'Motivational Quote'
+                              : (item == 'calendar' ? 'Calendar' : 'Rest Timer');
+                          final IconData icon = item == 'quote'
+                              ? Icons.format_quote
+                              : (item == 'calendar' ? Icons.calendar_month : Icons.timer_outlined);
+                          return ListTile(
+                            key: ValueKey('reorder_dlg_$item'),
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(icon, color: textColor.withValues(alpha: 0.7)),
+                            title: Text(
+                              title,
+                              style: TextStyle(color: textColor, fontWeight: FontWeight.w500),
+                            ),
+                            trailing: Icon(Icons.drag_indicator, color: subTextColor),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+        actions: [
+          BouncingWidget(
+            onTap: () => Navigator.pop(dialogCtx),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Text('Done', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildHomescreenToggleRow({
     Key? key,
     required IconData icon,
@@ -2171,28 +2254,23 @@ class _SettingsPageState extends State<SettingsPage> {
   }) {
     return BouncingWidget(
       key: key,
-      pressedScale: 0.965,
-      releaseOvershoot: 1.025,
+      pressedScale: 0.985,
+      releaseOvershoot: 1.0,
       onTap: onToggle,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Expanded(
               child: Row(
                 children: [
-                  AnimatedScale(
-                    scale: value ? 1.10 : 1.0,
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutBack,
-                    child: Icon(icon, color: textColor, size: 24),
-                  ),
-                  const SizedBox(width: 15),
+                  Icon(icon, color: textColor, size: 22),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Text(
                       title,
-                      style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
+                      style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -2281,7 +2359,7 @@ class GuidePage extends StatelessWidget {
 
       // 2. HOMESCREEN & THEMES
       _buildSectionTitle('Homescreen & Themes', textColor),
-      _buildGuideItem(Icons.dashboard_customize_rounded, 'Homescreen Widgets & Quote', "Toggle Today's Workout, Calendar, Rest Timer, and Motivational Quote in Settings > Homescreen, and drag rows to reorder them. Tap the quote banner to write your own text.", textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.dashboard_customize_rounded, 'Homescreen Widgets & Quote', "Toggle Today's Workout, Calendar, Rest Timer, and Motivational Quote in Settings > Homescreen, and tap Reorder Widgets to arrange them. Tap the quote banner to write your own text.", textColor, subTextColor, cardColor, isDark, isPremiumBlack),
       _buildGuideItem(Icons.palette_outlined, 'Themes, Material You, Blur & App Icon', 'Switch Dark/Light mode, enable Material You wallpaper colors, enable GPU-light Frosted Glass blur and fine-tune Blur Intensity, pick custom accent colors, and choose Dark, Light, or Legacy app icons.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
 
       // 3. INSIDE THE GYM

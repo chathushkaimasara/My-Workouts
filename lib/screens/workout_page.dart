@@ -11,6 +11,7 @@ import '../data/rest_timer_service.dart';
 import '../widgets/anchored_popup.dart';
 import '../widgets/bouncing_widget.dart';
 import '../widgets/frosted_surface.dart';
+import '../widgets/high_craft_transitions.dart';
 import '../widgets/live_pulse_dot.dart';
 
 class WorkoutPage extends StatefulWidget {
@@ -37,6 +38,7 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
   int _restBumpTick = 0;
   int _resetSpinTurns = 0;
   bool _isAddMenuOpen = false;
+  int _completionBurstCount = 0;
 
   // Session tracking
   Timer? _sessionTimer;
@@ -365,7 +367,8 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
   }) {
     String searchQuery = '';
     String? selectedCategory;
-    
+    final TextEditingController searchController = TextEditingController();
+
     showAnchoredGeneralDialog(
       context: context,
       anchorContext: anchorContext,
@@ -426,6 +429,7 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                             PopupStaggerItem(
                               index: 1,
                               child: TextField(
+                                controller: searchController,
                                 style: TextStyle(color: textColor),
                                 cursorColor: textColor,
                                 onChanged: (v) => setSheetState(() {
@@ -436,6 +440,14 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                                   hintText: 'Search exercises...',
                                   hintStyle: TextStyle(color: hintColor),
                                   prefixIcon: Icon(Icons.search, color: hintColor),
+                                  suffixIcon: CraftClearButton(
+                                    controller: searchController,
+                                    iconColor: hintColor,
+                                    onCleared: () => setSheetState(() {
+                                      searchQuery = '';
+                                      selectedCategory = null;
+                                    }),
+                                  ),
                                   filled: true,
                                   fillColor: chipBg,
                                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
@@ -453,7 +465,7 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                                   children: [
                                     _buildCategoryChip('All', null, selectedCategory, textColor, chipBg, useMaterialYou, scheme, isDark, (cat) => setSheetState(() => selectedCategory = cat)),
                                     ...getExerciseCategories().map((cat) =>
-                                      _buildCategoryChip(cat, cat, selectedCategory, textColor, chipBg, useMaterialYou, scheme, isDark, (c) => setSheetState(() { selectedCategory = c; searchQuery = ''; })),
+                                      _buildCategoryChip(cat, cat, selectedCategory, textColor, chipBg, useMaterialYou, scheme, isDark, (c) => setSheetState(() { selectedCategory = c; searchQuery = ''; searchController.clear(); })),
                                     ),
                                   ],
                                 ),
@@ -520,7 +532,7 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
           },
         );
       },
-    );
+    ).whenComplete(searchController.dispose);
   }
 
   Widget _buildCategoryChip(String label, String? category, String? selected, Color textColor, Color chipBg, bool useMaterialYou, ColorScheme scheme, bool isDark, Function(String?) onTap) {
@@ -820,6 +832,19 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                             
                             if (!wasCompleted) {
                               HapticFeedback.lightImpact();
+                              final bool allDone = day.workouts
+                                  .where((w) => !w.isDivider)
+                                  .every((w) => w.isCompleted);
+                              if (allDone &&
+                                  day.workouts.any((w) => !w.isDivider)) {
+                                setState(() => _completionBurstCount++);
+                                CraftToast.show(
+                                  context,
+                                  message: '${day.name} completed!',
+                                  accentColor: primaryColor,
+                                  bottomOffset: 128.0,
+                                );
+                              }
                               _startRestTimer(
                                 exerciseName: item.name,
                                 dayName: day.name,
@@ -1003,62 +1028,74 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                                       ),
                                     ),
                                   const Spacer(),
-                                  BouncingWidget(
-                                    pressedScale: 0.94,
-                                    onTap: _toggleSession,
-                                    child: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 220),
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                      decoration: BoxDecoration(
-                                        color: hasActiveSession ? Colors.redAccent.withValues(alpha: 0.2) : primaryColor.withValues(alpha: 0.15),
-                                        borderRadius: BorderRadius.circular(14),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          if (hasActiveSession) ...[
-                                            LivePulseDot(
-                                              color: widget.appState.resolveLiveIndicatorColor(context),
-                                              size: 7,
+                                  CraftParticleBurst(
+                                    burstCount: _completionBurstCount,
+                                    accentColor: primaryColor,
+                                    radius: 36,
+                                    child: BouncingWidget(
+                                      pressedScale: 0.94,
+                                      onTap: _toggleSession,
+                                      child: AnimatedContainer(
+                                        duration: const Duration(milliseconds: 220),
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color: hasActiveSession ? Colors.redAccent.withValues(alpha: 0.2) : primaryColor.withValues(alpha: 0.15),
+                                          borderRadius: BorderRadius.circular(14),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            if (hasActiveSession) ...[
+                                              LivePulseDot(
+                                                color: widget.appState.resolveLiveIndicatorColor(context),
+                                                size: 7,
+                                              ),
+                                              const SizedBox(width: 6),
+                                            ],
+                                            CraftStateSwap(
+                                              child: Icon(
+                                                hasActiveSession ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                                                key: ValueKey('session_ico_$hasActiveSession'),
+                                                color: hasActiveSession ? Colors.redAccent : primaryColor,
+                                                size: 16,
+                                              ),
                                             ),
-                                            const SizedBox(width: 6),
-                                          ],
-                                          AnimatedSwitcher(
-                                            duration: const Duration(milliseconds: 200),
-                                            transitionBuilder: (child, anim) => ScaleTransition(scale: anim, child: child),
-                                            child: Icon(
-                                              hasActiveSession ? Icons.stop_rounded : Icons.play_arrow_rounded,
-                                              key: ValueKey('session_ico_$hasActiveSession'),
-                                              color: hasActiveSession ? Colors.redAccent : primaryColor,
-                                              size: 16,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          hasActiveSession
-                                              ? ValueListenableBuilder<Duration>(
-                                                  valueListenable: _sessionElapsedNotifier,
-                                                  builder: (context, elapsed, _) {
-                                                    return Text(
-                                                      'End ${_formatDuration(elapsed)}',
-                                                      style: const TextStyle(
-                                                        color: Colors.redAccent,
+                                            const SizedBox(width: 4),
+                                            hasActiveSession
+                                                ? ValueListenableBuilder<Duration>(
+                                                    valueListenable: _sessionElapsedNotifier,
+                                                    builder: (context, elapsed, _) {
+                                                      return CraftShimmerSweep(
+                                                        active: true,
+                                                        baseColor: Colors.redAccent,
+                                                        highlightColor: Colors.white,
+                                                        child: Text(
+                                                          'End ${_formatDuration(elapsed)}',
+                                                          style: const TextStyle(
+                                                            color: Colors.redAccent,
+                                                            fontSize: 12,
+                                                            fontWeight: FontWeight.bold,
+                                                            fontFeatures: [FontFeature.tabularFigures()],
+                                                          ),
+                                                        ),
+                                                      );
+                                                    },
+                                                  )
+                                                : CraftStateSwap(
+                                                    alignment: Alignment.centerLeft,
+                                                    child: Text(
+                                                      'Start Session',
+                                                      key: const ValueKey('session_start_lbl'),
+                                                      style: TextStyle(
+                                                        color: primaryColor,
                                                         fontSize: 12,
                                                         fontWeight: FontWeight.bold,
-                                                        fontFeatures: [FontFeature.tabularFigures()],
+                                                        fontFeatures: const [FontFeature.tabularFigures()],
                                                       ),
-                                                    );
-                                                  },
-                                                )
-                                              : Text(
-                                                  'Start Session',
-                                                  style: TextStyle(
-                                                    color: primaryColor,
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.bold,
-                                                    fontFeatures: const [FontFeature.tabularFigures()],
+                                                    ),
                                                   ),
-                                                ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -1450,17 +1487,6 @@ class _WorkoutRowState extends State<_WorkoutRow> {
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
-            if (widget.item.isCompleted)
-              Padding(
-                padding: const EdgeInsets.only(left: 10),
-                child: Icon(
-                  Icons.check_circle_rounded,
-                  size: 18,
-                  color: widget.useMaterialYou
-                      ? widget.scheme.primary
-                      : (widget.isDark ? Colors.white70 : Colors.black54),
-                ),
-              ),
           ],
         ),
         Positioned(
@@ -1687,6 +1713,7 @@ class _WorkoutFormDialogState extends State<_WorkoutFormDialog> {
   late final TextEditingController _setsController;
   late final TextEditingController _repsController;
   late final TextEditingController _rpeController;
+  late final CraftErrorShakeController _nameShakeController;
 
   @override
   void initState() {
@@ -1699,10 +1726,12 @@ class _WorkoutFormDialogState extends State<_WorkoutFormDialog> {
       ..selection = TextSelection.collapsed(offset: widget.initialReps.length);
     _rpeController = TextEditingController(text: widget.initialRpe)
       ..selection = TextSelection.collapsed(offset: widget.initialRpe.length);
+    _nameShakeController = CraftErrorShakeController();
   }
 
   @override
   void dispose() {
+    _nameShakeController.dispose();
     _nameController.dispose();
     _setsController.dispose();
     _repsController.dispose();
@@ -1714,6 +1743,8 @@ class _WorkoutFormDialogState extends State<_WorkoutFormDialog> {
     TextEditingController controller,
     String hint, {
     TextInputType? keyboardType,
+    bool showClear = false,
+    ValueChanged<String>? onChanged,
   }) {
     return TextField(
       controller: controller,
@@ -1722,12 +1753,20 @@ class _WorkoutFormDialogState extends State<_WorkoutFormDialog> {
       autofocus: controller == _nameController,
       selectAllOnFocus: false,
       keyboardType: keyboardType,
+      onChanged: onChanged,
       inputFormatters: keyboardType == TextInputType.number
           ? [FilteringTextInputFormatter.digitsOnly]
           : null,
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(color: widget.hintColor),
+        suffixIcon: showClear
+            ? CraftClearButton(
+                controller: controller,
+                iconColor: widget.hintColor,
+                onCleared: () => onChanged?.call(''),
+              )
+            : null,
         enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: widget.underlineColor)),
         focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: widget.textColor)),
       ),
@@ -1751,7 +1790,17 @@ class _WorkoutFormDialogState extends State<_WorkoutFormDialog> {
           children: [
             Row(
               children: [
-                Expanded(child: _field(_nameController, widget.nameHint)),
+                Expanded(
+                  child: CraftErrorShake(
+                    controller: _nameShakeController,
+                    child: _field(
+                      _nameController,
+                      widget.nameHint,
+                      showClear: true,
+                      onChanged: (_) => _nameShakeController.clearError(),
+                    ),
+                  ),
+                ),
                 if (widget.onPickExercise != null) ...[
                   const SizedBox(width: 8),
                   Builder(
@@ -1808,10 +1857,15 @@ class _WorkoutFormDialogState extends State<_WorkoutFormDialog> {
         ),
         BouncingWidget(
           onTap: () {
+            final String name = _nameController.text.trim();
+            if (!widget.isDivider && name.isEmpty) {
+              _nameShakeController.shake('Enter an exercise name');
+              return;
+            }
             FocusManager.instance.primaryFocus?.unfocus();
             final String rpeRaw = _rpeController.text.trim();
             widget.onSave(
-              _nameController.text.trim(),
+              name,
               int.tryParse(_setsController.text.trim()),
               int.tryParse(_repsController.text.trim()),
               rpeRaw.isNotEmpty ? rpeRaw : null,

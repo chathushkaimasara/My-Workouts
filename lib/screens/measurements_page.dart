@@ -7,6 +7,7 @@ import '../widgets/animated_entrance.dart';
 import '../widgets/body_anatomy_map.dart';
 import '../widgets/bouncing_widget.dart';
 import '../widgets/frosted_surface.dart';
+import '../widgets/high_craft_transitions.dart';
 import '../widgets/measurement_progress_chart.dart';
 import '../widgets/profile_avatar_button.dart';
 
@@ -1569,17 +1570,20 @@ class _AddCategoryDialog extends StatefulWidget {
 
 class _AddCategoryDialogState extends State<_AddCategoryDialog> {
   late final TextEditingController _nameController;
+  late final CraftErrorShakeController _shakeController;
   late String _selectedUnit;
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController();
+    _shakeController = CraftErrorShakeController();
     _selectedUnit = widget.initialUnit;
   }
 
   @override
   void dispose() {
+    _shakeController.dispose();
     _nameController.dispose();
     super.dispose();
   }
@@ -1610,19 +1614,28 @@ class _AddCategoryDialogState extends State<_AddCategoryDialog> {
         children: [
           PopupStaggerItem(
             index: 1,
-            child: TextField(
-              controller: _nameController,
-              style: TextStyle(color: widget.textColor),
-              cursorColor: widget.textColor,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: 'e.g., Arm, Chest, Weight',
-                hintStyle: TextStyle(color: hintColor),
-                enabledBorder: UnderlineInputBorder(
-                  borderSide: BorderSide(color: underlineColor),
-                ),
-                focusedBorder: UnderlineInputBorder(
-                  borderSide: BorderSide(color: widget.textColor),
+            child: CraftErrorShake(
+              controller: _shakeController,
+              child: TextField(
+                controller: _nameController,
+                style: TextStyle(color: widget.textColor),
+                cursorColor: widget.textColor,
+                autofocus: true,
+                onChanged: (_) => _shakeController.clearError(),
+                decoration: InputDecoration(
+                  hintText: 'e.g., Arm, Chest, Weight',
+                  hintStyle: TextStyle(color: hintColor),
+                  suffixIcon: CraftClearButton(
+                    controller: _nameController,
+                    iconColor: hintColor,
+                    onCleared: _shakeController.clearError,
+                  ),
+                  enabledBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(color: underlineColor),
+                  ),
+                  focusedBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(color: widget.textColor),
+                  ),
                 ),
               ),
             ),
@@ -1699,9 +1712,11 @@ class _AddCategoryDialogState extends State<_AddCategoryDialog> {
         BouncingWidget(
           onTap: () {
             final String name = _nameController.text.trim();
-            if (name.isNotEmpty) {
-              widget.onAdd(name, _selectedUnit);
+            if (name.isEmpty) {
+              _shakeController.shake('Enter a measurement name');
+              return;
             }
+            widget.onAdd(name, _selectedUnit);
             Navigator.pop(context);
           },
           child: Padding(

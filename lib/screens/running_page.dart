@@ -14,6 +14,7 @@ import '../widgets/animated_entrance.dart';
 import '../widgets/body_profile_dialog.dart';
 import '../widgets/bouncing_widget.dart';
 import '../widgets/frosted_surface.dart';
+import '../widgets/high_craft_transitions.dart';
 import '../widgets/live_pulse_dot.dart';
 import '../widgets/profile_avatar_button.dart';
 import '../widgets/route_preview_canvas.dart';
@@ -274,12 +275,10 @@ class _RunningPageState extends State<RunningPage>
   Future<void> _saveCompletedRun(RunTrackingSnapshot snapshot) async {
     if (snapshot.elapsedSeconds < 2 && snapshot.distanceMeters < 5) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Run discarded (too short)'),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          ),
+        CraftToast.show(
+          context,
+          message: 'Run discarded (too short)',
+          isSuccess: false,
         );
       }
       return;
@@ -338,14 +337,11 @@ class _RunningPageState extends State<RunningPage>
     if (!mounted) return;
 
     if (!granted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'Location permission denied. You can still run in Timer Mode without GPS.',
-          ),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        ),
+      CraftToast.show(
+        context,
+        message: 'Location permission denied. You can still run in Timer Mode without GPS.',
+        isSuccess: false,
+        duration: const Duration(milliseconds: 2800),
       );
       return;
     }
@@ -358,12 +354,10 @@ class _RunningPageState extends State<RunningPage>
     if (!mounted) return;
 
     if (!gpsOn) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Enable device GPS/Location for route tracking.'),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        ),
+      CraftToast.show(
+        context,
+        message: 'Enable device GPS/Location for route tracking.',
+        isSuccess: false,
       );
     }
 
@@ -762,12 +756,24 @@ class _RunningPageState extends State<RunningPage>
             index: 0,
             child: Row(
               children: [
-                Icon(Icons.emoji_events_rounded, color: accent, size: 26),
+                CraftParticleBurst(
+                  burstCount: (widget.appState.runTargetDistanceKm > 0 &&
+                          session.distanceMeters >=
+                              widget.appState.runTargetDistanceKm * 1000.0)
+                      ? 1
+                      : 0,
+                  burstOnMount: true,
+                  accentColor: accent,
+                  radius: 28,
+                  child: Icon(Icons.emoji_events_rounded, color: accent, size: 26),
+                ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    'Run Saved to Progress',
-                    style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold),
+                  child: CraftTextReveal(
+                    title: Text(
+                      'Run Saved to Progress',
+                      style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ),
               ],
@@ -1492,19 +1498,24 @@ class _RunningPageState extends State<RunningPage>
                                                   Expanded(
                                                     child: MicroValueSwitcher(
                                                       alignment: Alignment.centerLeft,
-                                                      child: Text(
-                                                        gpsEnabled
-                                                            ? (acc != null
-                                                                ? 'Local GPS • ±${acc.round()}m'
-                                                                : 'Local GPS • Ready')
-                                                            : 'Location Off • Private',
-                                                        key: ValueKey('loc_sub_${gpsEnabled}_${acc?.round()}'),
-                                                        style: TextStyle(
-                                                            color: subTextColor,
-                                                            fontSize: 11,
-                                                            height: 1.2),
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow.ellipsis,
+                                                      child: CraftShimmerSweep(
+                                                        key: ValueKey('loc_sub_${gpsEnabled}_${acc?.round()}_$isRunning'),
+                                                        active: isRunning && gpsEnabled && acc == null,
+                                                        baseColor: subTextColor,
+                                                        highlightColor: textColor,
+                                                        child: Text(
+                                                          gpsEnabled
+                                                              ? (acc != null
+                                                                  ? 'Local GPS • ±${acc.round()}m'
+                                                                  : (isRunning ? 'Acquiring GPS...' : 'Local GPS • Ready'))
+                                                              : 'Location Off • Private',
+                                                          style: TextStyle(
+                                                              color: subTextColor,
+                                                              fontSize: 11,
+                                                              height: 1.2),
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow.ellipsis,
+                                                        ),
                                                       ),
                                                     ),
                                                   ),
@@ -1742,13 +1753,12 @@ class _RunningPageState extends State<RunningPage>
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(
-              value,
+            child: CraftNumberPop(
+              text: value,
               style: TextStyle(
                 color: textColor,
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
-                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),

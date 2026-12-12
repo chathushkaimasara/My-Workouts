@@ -13,6 +13,7 @@ import '../widgets/bouncing_widget.dart';
 import '../widgets/live_pulse_dot.dart';
 import '../widgets/profile_avatar_button.dart';
 import '../widgets/frosted_surface.dart';
+import '../widgets/high_craft_transitions.dart';
 import 'workout_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -33,6 +34,7 @@ class _HomePageState extends State<HomePage> {
   final GlobalKey _headerKey = GlobalKey();
   double _headerHeight = 350.0;
   bool _headerMeasureScheduled = false;
+  int _gymBurstCount = 0;
 
   final ScrollController _listScrollController = ScrollController();
 
@@ -739,32 +741,26 @@ class _HomePageState extends State<HomePage> {
                                         ),
                                         if (days.isNotEmpty) ...[
                                           const SizedBox(width: 8),
-                                          AnimatedSwitcher(
-                                            duration: const Duration(milliseconds: 220),
-                                            transitionBuilder: (child, anim) =>
-                                                ScaleTransition(scale: anim, child: child),
-                                            child: Container(
-                                              key: ValueKey('sched_count_${days.length}'),
-                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: primaryColor.withValues(alpha: 0.14),
-                                                borderRadius: BorderRadius.circular(10),
-                                              ),
-                                              child: Text(
-                                                '${days.length}',
-                                                style: TextStyle(
-                                                  color: primaryColor,
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w700,
-                                                  fontFeatures: const [FontFeature.tabularFigures()],
-                                                ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: primaryColor.withValues(alpha: 0.14),
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                            child: CraftNumberPop(
+                                              text: '${days.length}',
+                                              style: TextStyle(
+                                                color: primaryColor,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
                                               ),
                                             ),
                                           ),
                                         ],
                                         const SizedBox(width: 4),
-                                        Icon(
-                                          Icons.chevron_right_rounded,
+                                        CraftChevronNudge(
+                                          pressed: false,
+                                          icon: Icons.chevron_right_rounded,
                                           size: 20,
                                           color: textColor.withValues(alpha: 0.55),
                                         ),
@@ -780,48 +776,45 @@ class _HomePageState extends State<HomePage> {
                                     final Color onGymColor = gymColor.computeLuminance() > 0.52
                                         ? Colors.black
                                         : Colors.white;
-                                    return BouncingWidget(
-                                      key: const Key('home_mark_gym_today_btn'),
-                                      pressedScale: 0.88,
-                                      releaseOvershoot: 1.12,
-                                      onTap: () {
-                                        final bool marked = widget.appState.toggleTodayGymDay();
-                                        if (marked) {
-                                          HapticFeedback.mediumImpact();
-                                        } else {
-                                          HapticFeedback.selectionClick();
-                                        }
-                                      },
-                                      child: AnimatedContainer(
-                                        duration: const Duration(milliseconds: 200),
-                                        curve: Curves.easeOutCubic,
-                                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                                        decoration: BoxDecoration(
-                                          color: gymMarked
-                                              ? gymColor
-                                              : gymColor.withValues(alpha: 0.14),
-                                          borderRadius: BorderRadius.circular(14),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              gymMarked
-                                                  ? Icons.check_circle_rounded
-                                                  : Icons.add_box_outlined,
-                                              size: 14,
-                                              color: gymMarked ? onGymColor : gymColor,
-                                            ),
-                                            const SizedBox(width: 5),
-                                            Text(
+                                    return CraftParticleBurst(
+                                      burstCount: _gymBurstCount,
+                                      accentColor: gymColor,
+                                      radius: 30,
+                                      child: BouncingWidget(
+                                        key: const Key('home_mark_gym_today_btn'),
+                                        pressedScale: 0.88,
+                                        releaseOvershoot: 1.12,
+                                        onTap: () {
+                                          final bool marked = widget.appState.toggleTodayGymDay();
+                                          if (marked) {
+                                            HapticFeedback.mediumImpact();
+                                            setState(() => _gymBurstCount++);
+                                          } else {
+                                            HapticFeedback.selectionClick();
+                                          }
+                                        },
+                                        child: AnimatedContainer(
+                                          duration: const Duration(milliseconds: 200),
+                                          curve: Curves.easeOutCubic,
+                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                          decoration: BoxDecoration(
+                                            color: gymMarked
+                                                ? gymColor
+                                                : gymColor.withValues(alpha: 0.14),
+                                            borderRadius: BorderRadius.circular(14),
+                                          ),
+                                          child: CraftStateSwap(
+                                            alignment: Alignment.center,
+                                            child: Text(
                                               gymMarked ? 'Gym ✓' : 'Gym Today',
+                                              key: ValueKey('home_gym_lbl_$gymMarked'),
                                               style: TextStyle(
                                                 color: gymMarked ? onGymColor : gymColor,
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w700,
                                               ),
                                             ),
-                                          ],
+                                          ),
                                         ),
                                       ),
                                     );
@@ -1308,6 +1301,7 @@ class _DayCardState extends State<_DayCard> {
   bool _isPressed = false;
   Timer? _menuTimer;
   Offset _tapPosition = Offset.zero;
+  Offset _localTapNormalized = Offset.zero;
   DateTime _downTime = DateTime.now();
 
   @override
@@ -1331,6 +1325,16 @@ class _DayCardState extends State<_DayCard> {
   void _handlePointerDown(PointerDownEvent event) {
     widget.onCloseMenu();
     _tapPosition = event.position;
+    final RenderBox? box = context.findRenderObject() as RenderBox?;
+    if (box != null && box.hasSize && box.size.width > 0 && box.size.height > 0) {
+      final Offset local = box.globalToLocal(event.position);
+      _localTapNormalized = Offset(
+        ((local.dx / box.size.width) * 2.0 - 1.0).clamp(-1.0, 1.0),
+        ((local.dy / box.size.height) * 2.0 - 1.0).clamp(-1.0, 1.0),
+      );
+    } else {
+      _localTapNormalized = Offset.zero;
+    }
     _downTime = DateTime.now();
     setState(() => _isPressed = true);
 
@@ -1376,6 +1380,13 @@ class _DayCardState extends State<_DayCard> {
     Color cardColor = widget.useMaterialYou ? scheme.surfaceContainer : (widget.isDark ? const Color(0xFF141414) : Colors.white);
     Color displayTextColor = hasImage ? Colors.white : widget.textColor; 
 
+    final Matrix4 tiltMatrix = _isPressed
+        ? (Matrix4.identity()
+          ..setEntry(3, 2, 0.001)
+          ..rotateX(-_localTapNormalized.dy * 0.032)
+          ..rotateY(_localTapNormalized.dx * 0.032))
+        : Matrix4.identity();
+
     return ReorderableDelayedDragStartListener(
       index: widget.index,
       child: Listener(
@@ -1389,8 +1400,10 @@ class _DayCardState extends State<_DayCard> {
           duration: Duration(milliseconds: _isPressed ? 75 : 220),
           curve: _isPressed ? Curves.easeOutCubic : Curves.easeOutBack,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: Duration(milliseconds: _isPressed ? 90 : 180),
             curve: Curves.easeOutCubic,
+            transform: tiltMatrix,
+            transformAlignment: Alignment.center,
             height: 180,
             decoration: BoxDecoration(
               color: cardColor,
@@ -1469,8 +1482,8 @@ class _DayCardState extends State<_DayCard> {
                   Positioned(
                     bottom: 22,
                     right: 22,
-                    child: Icon(
-                      Icons.arrow_forward_ios_rounded,
+                    child: CraftChevronNudge(
+                      pressed: _isPressed,
                       size: 16,
                       color: displayTextColor.withValues(alpha: _isPressed ? 0.72 : 0.28),
                     ),

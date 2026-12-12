@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../state/workout_state.dart';
 import 'anchored_popup.dart';
 import 'bouncing_widget.dart';
+import 'high_craft_transitions.dart';
 
 class GymDaysCard extends StatefulWidget {
   final WorkoutState appState;
@@ -44,6 +45,7 @@ class _GymDaysCardState extends State<GymDaysCard> {
   ];
 
   late int _selectedYear;
+  int _todayBurstCount = 0;
 
   @override
   void initState() {
@@ -503,15 +505,16 @@ class _GymDaysCardState extends State<GymDaysCard> {
                           ),
                       ],
                     ),
-                    Text(
-                      '$yearTotal',
+                    KeyedSubtree(
                       key: const Key('gym_year_total_text'),
-                      style: TextStyle(
-                        color: accentColor,
-                        fontSize: 32,
-                        fontWeight: FontWeight.w900,
-                        height: 1.0,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                      child: CraftNumberPop(
+                        text: '$yearTotal',
+                        style: TextStyle(
+                          color: accentColor,
+                          fontSize: 32,
+                          fontWeight: FontWeight.w900,
+                          height: 1.0,
+                        ),
                       ),
                     ),
                   ],
@@ -527,57 +530,72 @@ class _GymDaysCardState extends State<GymDaysCard> {
                 const SizedBox(height: 14),
 
                 // Quick Mark / Remove Today Action Button
-                BouncingWidget(
-                  key: const Key('gym_mark_today_btn'),
-                  pressedScale: 0.96,
-                  onTap: () {
-                    final bool marked = widget.appState.toggleTodayGymDay();
-                    if (marked) {
-                      HapticFeedback.mediumImpact();
-                      if (_selectedYear != currentYear) {
-                        setState(() => _selectedYear = currentYear);
+                CraftParticleBurst(
+                  burstCount: _todayBurstCount,
+                  accentColor: accentColor,
+                  radius: 42,
+                  child: BouncingWidget(
+                    key: const Key('gym_mark_today_btn'),
+                    pressedScale: 0.96,
+                    onTap: () {
+                      final bool marked = widget.appState.toggleTodayGymDay();
+                      if (marked) {
+                        HapticFeedback.mediumImpact();
+                        setState(() {
+                          _todayBurstCount++;
+                          if (_selectedYear != currentYear) {
+                            _selectedYear = currentYear;
+                          }
+                        });
+                      } else {
+                        HapticFeedback.selectionClick();
                       }
-                    } else {
-                      HapticFeedback.selectionClick();
-                    }
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                    decoration: BoxDecoration(
-                      color: isTodayMarked
-                          ? accentColor
-                          : accentColor.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          isTodayMarked
-                              ? Icons.check_circle_rounded
-                              : Icons.add_circle_outline_rounded,
-                          size: 18,
-                          color: isTodayMarked ? onAccent : accentColor,
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            isTodayMarked
-                                ? 'Trained Today ($todayLabel) • Tap to Remove'
-                                : 'Went to Gym Today ($todayLabel)',
-                            style: TextStyle(
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                      decoration: BoxDecoration(
+                        color: isTodayMarked
+                            ? accentColor
+                            : accentColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          CraftStateSwap(
+                            child: Icon(
+                              isTodayMarked
+                                  ? Icons.check_circle_rounded
+                                  : Icons.add_circle_outline_rounded,
+                              key: ValueKey('gym_card_ico_$isTodayMarked'),
+                              size: 18,
                               color: isTodayMarked ? onAccent : accentColor,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.bold,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: CraftStateSwap(
+                              alignment: Alignment.center,
+                              child: Text(
+                                isTodayMarked
+                                    ? 'Trained Today ($todayLabel) • Tap to Remove'
+                                    : 'Went to Gym Today ($todayLabel)',
+                                key: ValueKey('gym_card_lbl_${isTodayMarked}_$todayLabel'),
+                                style: TextStyle(
+                                  color: isTodayMarked ? onAccent : accentColor,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -628,15 +646,14 @@ class _GymDaysCardState extends State<GymDaysCard> {
                                       letterSpacing: 0.4,
                                     ),
                                   ),
-                                  Text(
-                                    '$monthCount',
+                                  CraftNumberPop(
+                                    text: '$monthCount',
                                     style: TextStyle(
                                       color: monthCount > 0
                                           ? accentColor
                                           : widget.subTextColor,
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
-                                      fontFeatures: const [FontFeature.tabularFigures()],
                                     ),
                                   ),
                                 ],

@@ -25,6 +25,7 @@ import '../widgets/running_shoe_icon.dart';
 import '../widgets/health_heart_icon.dart';
 import '../widgets/frosted_surface.dart';
 import '../widgets/gym_days_card.dart';
+import '../widgets/high_craft_transitions.dart';
 import 'google_health_page.dart';
 
 class ProgressPage extends StatefulWidget {
@@ -48,11 +49,7 @@ class _ProgressPageState extends State<ProgressPage> {
   final ValueNotifier<String?> _selectedFilterNotifier = ValueNotifier(null); 
   final ValueNotifier<bool> _pageReadyNotifier = ValueNotifier(false); 
   
-  late ConfettiController _confettiController; 
-
-  OverlayEntry? _addWeightOverlayEntry; 
-  TextEditingController? _weightController; 
-  TextEditingController? _repsController; 
+  late ConfettiController _confettiController;
   Timer? _readyTimer;
   NetworkTileProvider? _dialogTileProvider;
   String? _dialogTileProviderKey;
@@ -73,8 +70,7 @@ class _ProgressPageState extends State<ProgressPage> {
     _tabPageController.dispose();
     _confettiController.dispose();
     _selectedFilterNotifier.dispose();
-    _pageReadyNotifier.dispose(); 
-    _closeAddWeightDialog(); 
+    _pageReadyNotifier.dispose();
     super.dispose();
   }
 
@@ -89,194 +85,30 @@ class _ProgressPageState extends State<ProgressPage> {
     );
   }
 
-  void _closeAddWeightDialog() {
-    if (_addWeightOverlayEntry != null && _addWeightOverlayEntry!.mounted) {
-      _addWeightOverlayEntry!.remove();
-    }
-    _addWeightOverlayEntry = null;
-    _weightController?.dispose();
-    _weightController = null;
-    _repsController?.dispose();
-    _repsController = null;
-  }
-
   void _showAddWeightDialog(
     BuildContext context,
     String exerciseName, {
     BuildContext? anchorContext,
   }) {
-    if (_addWeightOverlayEntry != null) return;
-    
-    _weightController = TextEditingController();
-    _repsController = TextEditingController(text: "1"); 
-    final Alignment originAlignment = computeSourceAlignment(anchorContext);
-
-    _addWeightOverlayEntry = OverlayEntry(
-      builder: (overlayCtx) {
-        return Material(
-          color: Colors.black.withValues(alpha: 0.72),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  onTap: _closeAddWeightDialog,
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(color: Colors.transparent),
-                ),
-              ),
-              Center(
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0.0, end: 1.0),
-                  duration: const Duration(milliseconds: 240),
-                  curve: const Cubic(0.20, 1.12, 0.36, 1.0),
-                  builder: (context, value, child) {
-                    if (value >= 0.995) return child!;
-                    final Widget scaled = Transform.scale(
-                      scale: 0.78 + (0.22 * value),
-                      alignment: originAlignment,
-                      child: child,
-                    );
-                    final double alpha = (value / 0.32).clamp(0.0, 1.0);
-                    return alpha < 0.99
-                        ? Opacity(opacity: alpha, child: scaled)
-                        : scaled;
-                  },
-                  child: GestureDetector(
-                    onTap: () {}, 
-                    child: ListenableBuilder(
-                      listenable: widget.appState,
-                      builder: (context, child) {
-                        final bool isDark = widget.appState.isDarkMode;
-                        final bool useMaterialYou = widget.appState.useMaterialYou;
-                        final ColorScheme scheme = Theme.of(this.context).colorScheme;
-                        final bool isPremiumBlack = !useMaterialYou && widget.appState.themePresetId == 'default_black';
-
-                        final Color dialogBg = isPremiumBlack ? (isDark ? const Color(0xFF121212) : Colors.white) : scheme.surfaceContainerHigh;
-                        final Color textColor = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.onSurface;
-                        final Color hintColor = isPremiumBlack ? Colors.grey : scheme.onSurfaceVariant;
-                        final Color underlineColor = isPremiumBlack ? Colors.grey.shade600 : scheme.outline;
-                        final Color prAccent = isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.primary;
-                        final Color onPrAccent = isPremiumBlack ? (isDark ? Colors.black : Colors.white) : scheme.onPrimary;
-
-                        final bool isKg = widget.appState.isKg;
-                        final String currentUnit = isKg ? "kg" : "lbs";
-
-                        return AlertDialog(
-                          backgroundColor: dialogBg,
-                          surfaceTintColor: Colors.transparent, 
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                          title: PopupStaggerItem(
-                            index: 0,
-                            child: Text('Record Set', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-                          ),
-                          content: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              PopupStaggerItem(
-                                index: 1,
-                                child: Row(
-                                  children: [
-                                    // WEIGHT INPUT
-                                    Expanded(
-                                      flex: 2,
-                                      child: TextField(
-                                        controller: _weightController,
-                                        style: TextStyle(color: textColor, fontSize: 20, fontWeight: FontWeight.bold),
-                                        cursorColor: textColor,
-                                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))],
-                                        autofocus: true,
-                                        decoration: InputDecoration(
-                                          labelText: 'Weight',
-                                          labelStyle: TextStyle(color: hintColor, fontSize: 14, fontWeight: FontWeight.normal),
-                                          suffixText: currentUnit,
-                                          suffixStyle: TextStyle(color: hintColor),
-                                          enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: underlineColor)),
-                                          focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: textColor, width: 2)),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 20),
-                                    // REPS INPUT
-                                    Expanded(
-                                      flex: 1,
-                                      child: TextField(
-                                        controller: _repsController,
-                                        style: TextStyle(color: textColor, fontSize: 20, fontWeight: FontWeight.bold),
-                                        cursorColor: textColor,
-                                        keyboardType: TextInputType.number,
-                                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                                        decoration: InputDecoration(
-                                          labelText: 'Reps',
-                                          labelStyle: TextStyle(color: hintColor, fontSize: 14, fontWeight: FontWeight.normal),
-                                          enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: underlineColor)),
-                                          focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: textColor, width: 2)),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 30),
-                              PopupStaggerItem(
-                                index: 2,
-                                child: _buildUnitToggle(isDark, isKg, useMaterialYou, scheme),
-                              ),
-                            ],
-                          ),
-                          actions: [
-                            BouncingWidget(
-                              onTap: _closeAddWeightDialog,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                child: Text('Cancel', style: TextStyle(color: hintColor, fontWeight: FontWeight.w600)),
-                              ),
-                            ),
-                            BouncingWidget(
-                              onTap: () {
-                                if (_weightController != null && _weightController!.text.trim().isNotEmpty) {
-                                  double? weight = double.tryParse(_weightController!.text.trim());
-                                  int reps = int.tryParse(_repsController?.text.trim() ?? "1") ?? 1;
-                                  
-                                  if (weight != null) {
-                                    String activeUnit = widget.appState.isKg ? "kg" : "lbs";
-                                    bool isPR = widget.appState.addWeightRecord(exerciseName, weight, activeUnit, reps);
-                                    
-                                    if (isPR) {
-                                      HapticFeedback.heavyImpact();
-                                      _confettiController.play();
-                                      ScaffoldMessenger.of(this.context).showSnackBar(
-                                        SnackBar(
-                                          content: Text('🎉 New Personal Record on $exerciseName!', style: TextStyle(fontWeight: FontWeight.bold, color: onPrAccent)),
-                                          backgroundColor: prAccent,
-                                          behavior: SnackBarBehavior.floating,
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                          duration: const Duration(seconds: 3),
-                                        )
-                                      );
-                                    }
-                                  }
-                                }
-                                _closeAddWeightDialog();
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                child: Text('Save', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-                              ),
-                            ),
-                          ],
-                        );
-                      }
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+    showAnchoredGeneralDialog(
+      context: context,
+      anchorContext: anchorContext,
+      builder: (dialogCtx) => _RecordSetDialog(
+        exerciseName: exerciseName,
+        appState: widget.appState,
+        unitToggleBuilder: _buildUnitToggle,
+        onPrCelebration: (Color prAccent) {
+          HapticFeedback.heavyImpact();
+          _confettiController.play();
+          CraftToast.show(
+            context,
+            message: 'New Personal Record on $exerciseName!',
+            accentColor: prAccent,
+            duration: const Duration(seconds: 3),
+          );
+        },
+      ),
     );
-    Overlay.of(context).insert(_addWeightOverlayEntry!);
   }
 
   Widget _buildUnitToggle(bool isDark, bool isKg, bool useMaterialYou, ColorScheme scheme) {
@@ -369,8 +201,8 @@ class _ProgressPageState extends State<ProgressPage> {
         final Color chipBorderColor = isPremiumBlack ? (isDark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.08)) : scheme.outlineVariant.withValues(alpha: 0.5);
         final Color subTextColor = isPremiumBlack ? (isDark ? Colors.grey : Colors.grey.shade600) : scheme.onSurfaceVariant;
 
-        final double exercisesTopPadding = MediaQuery.of(context).padding.top + 225.0;
-        final double sessionsTopPadding = MediaQuery.of(context).padding.top + 165.0;
+        final double exercisesTopPadding = MediaQuery.paddingOf(context).top + 190.0;
+        final double sessionsTopPadding = MediaQuery.paddingOf(context).top + 144.0;
 
         final bool showHealthFab = _selectedTab == 1 || _selectedTab == 2;
         final bool hcConnected = widget.appState.healthConnectEnabled;
@@ -681,10 +513,10 @@ class _ProgressPageState extends State<ProgressPage> {
                         )
                       : null,
                   padding: EdgeInsets.only(
-                    top: MediaQuery.of(context).padding.top + 25,
+                    top: MediaQuery.paddingOf(context).top + 20,
                     left: 20,
                     right: 20,
-                    bottom: 18,
+                    bottom: 12,
                   ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -732,7 +564,7 @@ class _ProgressPageState extends State<ProgressPage> {
                               ],
                             ),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 14),
 
                           // Tab selector: Exercises vs Sessions vs Runs (borderless pill with liquid wall-hit indicator)
                           Container(
@@ -876,9 +708,9 @@ class _ProgressPageState extends State<ProgressPage> {
                             alignment: Alignment.topCenter,
                             child: _selectedTab == 0
                                 ? Padding(
-                                    padding: const EdgeInsets.only(top: 14),
+                                    padding: const EdgeInsets.only(top: 10),
                                     child: SizedBox(
-                                      height: 40,
+                                      height: 36,
                                       child: ListView(
                                         scrollDirection: Axis.horizontal,
                                         physics: const BouncingScrollPhysics(),
@@ -3315,6 +3147,216 @@ class _AnimatedLogItemState extends State<_AnimatedLogItem> {
               ),
             ),
       ),
+    );
+  }
+}
+
+class _RecordSetDialog extends StatefulWidget {
+  final String exerciseName;
+  final WorkoutState appState;
+  final Widget Function(bool isDark, bool isKg, bool useMaterialYou, ColorScheme scheme) unitToggleBuilder;
+  final void Function(Color prAccent) onPrCelebration;
+
+  const _RecordSetDialog({
+    required this.exerciseName,
+    required this.appState,
+    required this.unitToggleBuilder,
+    required this.onPrCelebration,
+  });
+
+  @override
+  State<_RecordSetDialog> createState() => _RecordSetDialogState();
+}
+
+class _RecordSetDialogState extends State<_RecordSetDialog> {
+  late final TextEditingController _weightController;
+  late final TextEditingController _repsController;
+  late final CraftErrorShakeController _shakeController;
+
+  @override
+  void initState() {
+    super.initState();
+    _weightController = TextEditingController();
+    _repsController = TextEditingController(text: '1')
+      ..selection = const TextSelection.collapsed(offset: 1);
+    _shakeController = CraftErrorShakeController();
+  }
+
+  @override
+  void dispose() {
+    _shakeController.dispose();
+    _weightController.dispose();
+    _repsController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.appState,
+      builder: (context, _) {
+        final bool isDark = widget.appState.isDarkMode;
+        final bool useMaterialYou = widget.appState.useMaterialYou;
+        final ColorScheme scheme = Theme.of(context).colorScheme;
+        final bool isPremiumBlack = !useMaterialYou && widget.appState.themePresetId == 'default_black';
+
+        final Color dialogBg = isPremiumBlack
+            ? (isDark ? const Color(0xFF121212) : Colors.white)
+            : scheme.surfaceContainerHigh;
+        final Color textColor = isPremiumBlack
+            ? (isDark ? Colors.white : Colors.black)
+            : scheme.onSurface;
+        final Color hintColor = isPremiumBlack ? Colors.grey : scheme.onSurfaceVariant;
+        final Color underlineColor = isPremiumBlack ? Colors.grey.shade600 : scheme.outline;
+        final Color prAccent = isPremiumBlack
+            ? (isDark ? Colors.white : Colors.black)
+            : scheme.primary;
+
+        final bool isKg = widget.appState.isKg;
+        final String currentUnit = isKg ? 'kg' : 'lbs';
+
+        return AlertDialog(
+          backgroundColor: dialogBg,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: PopupStaggerItem(
+            index: 0,
+            child: Text(
+              'Record Set',
+              style: TextStyle(color: textColor, fontWeight: FontWeight.bold),
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              PopupStaggerItem(
+                index: 1,
+                child: CraftErrorShake(
+                  controller: _shakeController,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: TextField(
+                          controller: _weightController,
+                          style: TextStyle(
+                            color: textColor,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          cursorColor: textColor,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                          ],
+                          autofocus: true,
+                          selectAllOnFocus: false,
+                          onChanged: (_) => _shakeController.clearError(),
+                          decoration: InputDecoration(
+                            labelText: 'Weight',
+                            labelStyle: TextStyle(
+                              color: hintColor,
+                              fontSize: 14,
+                              fontWeight: FontWeight.normal,
+                            ),
+                            suffixText: currentUnit,
+                            suffixStyle: TextStyle(color: hintColor),
+                            enabledBorder: UnderlineInputBorder(
+                              borderSide: BorderSide(color: underlineColor),
+                            ),
+                            focusedBorder: UnderlineInputBorder(
+                              borderSide: BorderSide(color: textColor, width: 2),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 20),
+                      Expanded(
+                        flex: 1,
+                        child: TextField(
+                          controller: _repsController,
+                          style: TextStyle(
+                            color: textColor,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          cursorColor: textColor,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                          selectAllOnFocus: false,
+                          decoration: InputDecoration(
+                            labelText: 'Reps',
+                            labelStyle: TextStyle(
+                              color: hintColor,
+                              fontSize: 14,
+                              fontWeight: FontWeight.normal,
+                            ),
+                            enabledBorder: UnderlineInputBorder(
+                              borderSide: BorderSide(color: underlineColor),
+                            ),
+                            focusedBorder: UnderlineInputBorder(
+                              borderSide: BorderSide(color: textColor, width: 2),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 26),
+              PopupStaggerItem(
+                index: 2,
+                child: widget.unitToggleBuilder(isDark, isKg, useMaterialYou, scheme),
+              ),
+            ],
+          ),
+          actions: [
+            BouncingWidget(
+              onTap: () {
+                FocusManager.instance.primaryFocus?.unfocus();
+                Navigator.pop(context);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text(
+                  'Cancel',
+                  style: TextStyle(color: hintColor, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+            BouncingWidget(
+              onTap: () {
+                final String rawWeight = _weightController.text.trim();
+                final double? weight = double.tryParse(rawWeight);
+                if (rawWeight.isEmpty || weight == null || weight <= 0) {
+                  _shakeController.shake('Enter weight');
+                  return;
+                }
+                final int reps = int.tryParse(_repsController.text.trim()) ?? 1;
+                FocusManager.instance.primaryFocus?.unfocus();
+                final bool isPR = widget.appState.addWeightRecord(
+                  widget.exerciseName,
+                  weight,
+                  currentUnit,
+                  reps > 0 ? reps : 1,
+                );
+                Navigator.pop(context);
+                if (isPR) {
+                  widget.onPrCelebration(prAccent);
+                }
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text(
+                  'Save',
+                  style: TextStyle(color: textColor, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
