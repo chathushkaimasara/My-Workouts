@@ -319,6 +319,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildTodaysWorkoutWidget(Color textColor, Color primaryColor, Color invertedColor, bool isDark, bool useMaterialYou, ColorScheme scheme) {
+    if (!widget.appState.showTodaysWorkout) return const SizedBox.shrink();
     final todaysWorkouts = widget.appState.getTodaysWorkouts();
     if (todaysWorkouts.isEmpty) return const SizedBox.shrink();
 
@@ -701,64 +702,132 @@ class _HomePageState extends State<HomePage> {
                               return const SizedBox.shrink();
                             }),
                             
-                            BouncingWidget(
-                              pressedScale: 0.94,
-                              releaseOvershoot: 1.07,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                if (_listScrollController.hasClients && _listScrollController.offset > 4) {
-                                  _listScrollController.animateTo(
-                                    0.0,
-                                    duration: const Duration(milliseconds: 300),
-                                    curve: Curves.easeOutCubic,
-                                  );
-                                }
-                              },
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    'My Schedule',
-                                    style: TextStyle(
-                                      color: textColor,
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: -0.2,
-                                    ),
-                                  ),
-                                  if (days.isNotEmpty) ...[
-                                    const SizedBox(width: 8),
-                                    AnimatedSwitcher(
-                                      duration: const Duration(milliseconds: 220),
-                                      transitionBuilder: (child, anim) =>
-                                          ScaleTransition(scale: anim, child: child),
-                                      child: Container(
-                                        key: ValueKey('sched_count_${days.length}'),
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: primaryColor.withValues(alpha: 0.14),
-                                          borderRadius: BorderRadius.circular(10),
-                                        ),
-                                        child: Text(
-                                          '${days.length}',
-                                          style: TextStyle(
-                                            color: primaryColor,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            fontFeatures: const [FontFeature.tabularFigures()],
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  child: BouncingWidget(
+                                    pressedScale: 0.94,
+                                    releaseOvershoot: 1.07,
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      if (_listScrollController.hasClients && _listScrollController.offset > 4) {
+                                        _listScrollController.animateTo(
+                                          0.0,
+                                          duration: const Duration(milliseconds: 300),
+                                          curve: Curves.easeOutCubic,
+                                        );
+                                      }
+                                    },
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment: CrossAxisAlignment.center,
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            'My Schedule',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: textColor,
+                                              fontSize: 20,
+                                              fontWeight: FontWeight.bold,
+                                              letterSpacing: -0.2,
+                                            ),
                                           ),
                                         ),
-                                      ),
+                                        if (days.isNotEmpty) ...[
+                                          const SizedBox(width: 8),
+                                          AnimatedSwitcher(
+                                            duration: const Duration(milliseconds: 220),
+                                            transitionBuilder: (child, anim) =>
+                                                ScaleTransition(scale: anim, child: child),
+                                            child: Container(
+                                              key: ValueKey('sched_count_${days.length}'),
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                              decoration: BoxDecoration(
+                                                color: primaryColor.withValues(alpha: 0.14),
+                                                borderRadius: BorderRadius.circular(10),
+                                              ),
+                                              child: Text(
+                                                '${days.length}',
+                                                style: TextStyle(
+                                                  color: primaryColor,
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                        const SizedBox(width: 4),
+                                        Icon(
+                                          Icons.chevron_right_rounded,
+                                          size: 20,
+                                          color: textColor.withValues(alpha: 0.55),
+                                        ),
+                                      ],
                                     ),
-                                  ],
-                                  const SizedBox(width: 4),
-                                  Icon(
-                                    Icons.chevron_right_rounded,
-                                    size: 20,
-                                    color: textColor.withValues(alpha: 0.55),
                                   ),
-                                ],
-                              ),
+                                ),
+                                const SizedBox(width: 10),
+                                Builder(
+                                  builder: (context) {
+                                    final bool gymMarked = widget.appState.isTodayGymMarked;
+                                    final Color gymColor = widget.appState.resolveGymDayColor(context);
+                                    final Color onGymColor = gymColor.computeLuminance() > 0.52
+                                        ? Colors.black
+                                        : Colors.white;
+                                    return BouncingWidget(
+                                      key: const Key('home_mark_gym_today_btn'),
+                                      pressedScale: 0.88,
+                                      releaseOvershoot: 1.12,
+                                      onTap: () {
+                                        final bool marked = widget.appState.toggleTodayGymDay();
+                                        if (marked) {
+                                          HapticFeedback.mediumImpact();
+                                        } else {
+                                          HapticFeedback.selectionClick();
+                                        }
+                                      },
+                                      child: AnimatedContainer(
+                                        duration: const Duration(milliseconds: 200),
+                                        curve: Curves.easeOutCubic,
+                                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                                        decoration: BoxDecoration(
+                                          color: gymMarked
+                                              ? gymColor
+                                              : gymColor.withValues(alpha: 0.14),
+                                          borderRadius: BorderRadius.circular(14),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              gymMarked
+                                                  ? Icons.check_circle_rounded
+                                                  : Icons.add_box_outlined,
+                                              size: 14,
+                                              color: gymMarked ? onGymColor : gymColor,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              gymMarked ? 'Gym ✓' : 'Gym Today',
+                                              style: TextStyle(
+                                                color: gymMarked ? onGymColor : gymColor,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
                             ),
                           ],
                         ),

@@ -1691,10 +1691,14 @@ class _WorkoutFormDialogState extends State<_WorkoutFormDialog> {
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.initialName);
-    _setsController = TextEditingController(text: widget.initialSets);
-    _repsController = TextEditingController(text: widget.initialReps);
-    _rpeController = TextEditingController(text: widget.initialRpe);
+    _nameController = TextEditingController(text: widget.initialName)
+      ..selection = TextSelection.collapsed(offset: widget.initialName.length);
+    _setsController = TextEditingController(text: widget.initialSets)
+      ..selection = TextSelection.collapsed(offset: widget.initialSets.length);
+    _repsController = TextEditingController(text: widget.initialReps)
+      ..selection = TextSelection.collapsed(offset: widget.initialReps.length);
+    _rpeController = TextEditingController(text: widget.initialRpe)
+      ..selection = TextSelection.collapsed(offset: widget.initialRpe.length);
   }
 
   @override
@@ -1716,6 +1720,7 @@ class _WorkoutFormDialogState extends State<_WorkoutFormDialog> {
       style: TextStyle(color: widget.textColor),
       cursorColor: widget.textColor,
       autofocus: controller == _nameController,
+      selectAllOnFocus: false,
       keyboardType: keyboardType,
       inputFormatters: keyboardType == TextInputType.number
           ? [FilteringTextInputFormatter.digitsOnly]
@@ -1753,7 +1758,10 @@ class _WorkoutFormDialogState extends State<_WorkoutFormDialog> {
                     builder: (searchBtnCtx) => BouncingWidget(
                       onTap: () => widget.onPickExercise!(
                         searchBtnCtx,
-                        (picked) => _nameController.text = picked,
+                        (picked) => _nameController.value = TextEditingValue(
+                          text: picked,
+                          selection: TextSelection.collapsed(offset: picked.length),
+                        ),
                       ),
                       child: Container(
                         width: 40,

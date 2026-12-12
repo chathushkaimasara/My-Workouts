@@ -24,6 +24,7 @@ import '../widgets/route_preview_canvas.dart';
 import '../widgets/running_shoe_icon.dart';
 import '../widgets/health_heart_icon.dart';
 import '../widgets/frosted_surface.dart';
+import '../widgets/gym_days_card.dart';
 import 'google_health_page.dart';
 
 class ProgressPage extends StatefulWidget {
@@ -630,6 +631,34 @@ class _ProgressPageState extends State<ProgressPage> {
                         scheme: scheme,
                       ),
                     ),
+                    _KeepAliveProgressTab(
+                      child: ListView(
+                        physics: const BouncingScrollPhysics(
+                          parent: AlwaysScrollableScrollPhysics(),
+                        ),
+                        padding: EdgeInsets.only(
+                          top: sessionsTopPadding,
+                          left: 20,
+                          right: 20,
+                          bottom: widget.showBackButton ? 40 : 120,
+                        ),
+                        children: [
+                          GymDaysCard(
+                            appState: widget.appState,
+                            isDark: isDark,
+                            useMaterialYou: useMaterialYou,
+                            isPremiumBlack: isPremiumBlack,
+                            scheme: scheme,
+                            cardColor: cardColor,
+                            dialogBg: isDark
+                                ? (useMaterialYou ? scheme.surfaceContainerHigh : const Color(0xFF141416))
+                                : (useMaterialYou ? scheme.surfaceContainerHigh : Colors.white),
+                            textColor: textColor,
+                            subTextColor: subTextColor,
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -716,7 +745,7 @@ class _ProgressPageState extends State<ProgressPage> {
                             child: Stack(
                               children: [
                                 LiquidPillIndicator(
-                                  itemCount: 3,
+                                  itemCount: 4,
                                   selectedIndex: _selectedTab,
                                   borderRadius: BorderRadius.circular(18),
                                   color: primaryColor,
@@ -745,9 +774,9 @@ class _ProgressPageState extends State<ProgressPage> {
                                               style: TextStyle(
                                                 color: _selectedTab == 0 ? invertedColor : textColor,
                                                 fontWeight: FontWeight.w600,
-                                                fontSize: 13,
+                                                fontSize: 12.5,
                                               ),
-                                              child: const Text('Exercises'),
+                                              child: const Text('Exercises', maxLines: 1, overflow: TextOverflow.ellipsis),
                                             ),
                                           ),
                                         ),
@@ -765,20 +794,22 @@ class _ProgressPageState extends State<ProgressPage> {
                                             child: Row(
                                               mainAxisAlignment: MainAxisAlignment.center,
                                               children: [
-                                                AnimatedDefaultTextStyle(
-                                                  duration: const Duration(milliseconds: 220),
-                                                  style: TextStyle(
-                                                    color: _selectedTab == 1 ? invertedColor : textColor,
-                                                    fontWeight: FontWeight.w600,
-                                                    fontSize: 13,
+                                                Flexible(
+                                                  child: AnimatedDefaultTextStyle(
+                                                    duration: const Duration(milliseconds: 220),
+                                                    style: TextStyle(
+                                                      color: _selectedTab == 1 ? invertedColor : textColor,
+                                                      fontWeight: FontWeight.w600,
+                                                      fontSize: 12.5,
+                                                    ),
+                                                    child: const Text('Sessions', maxLines: 1, overflow: TextOverflow.ellipsis),
                                                   ),
-                                                  child: const Text('Sessions'),
                                                 ),
                                                 if (widget.appState.activeSession != null) ...[
-                                                  const SizedBox(width: 6),
+                                                  const SizedBox(width: 5),
                                                   LivePulseDot(
                                                     color: widget.appState.resolveLiveIndicatorColor(context),
-                                                    size: 7,
+                                                    size: 6.5,
                                                     isAnimating: true,
                                                   ),
                                                 ],
@@ -802,9 +833,32 @@ class _ProgressPageState extends State<ProgressPage> {
                                               style: TextStyle(
                                                 color: _selectedTab == 2 ? invertedColor : textColor,
                                                 fontWeight: FontWeight.w600,
-                                                fontSize: 13,
+                                                fontSize: 12.5,
                                               ),
-                                              child: const Text('Runs'),
+                                              child: const Text('Runs', maxLines: 1, overflow: TextOverflow.ellipsis),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: BouncingWidget(
+                                        key: const Key('progress_days_tab'),
+                                        pressedScale: 0.95,
+                                        onTap: () => _switchTab(3),
+                                        child: Center(
+                                          child: AnimatedScale(
+                                            scale: _selectedTab == 3 ? 1.05 : 1.0,
+                                            duration: const Duration(milliseconds: 200),
+                                            curve: Curves.easeOutBack,
+                                            child: AnimatedDefaultTextStyle(
+                                              duration: const Duration(milliseconds: 220),
+                                              style: TextStyle(
+                                                color: _selectedTab == 3 ? invertedColor : textColor,
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 12.5,
+                                              ),
+                                              child: const Text('Days', maxLines: 1, overflow: TextOverflow.ellipsis),
                                             ),
                                           ),
                                         ),
@@ -1385,17 +1439,21 @@ class _ProgressPageState extends State<ProgressPage> {
                 child: child,
               ),
             ),
-            child: Row(
+            child: FittedBox(
               key: ValueKey('stat_${label}_${value}_${unit ?? ''}'),
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(value, style: TextStyle(color: textColor, fontSize: 24, fontWeight: FontWeight.bold)),
-                if (unit != null) ...[
-                  const SizedBox(width: 4),
-                  Text(unit, style: TextStyle(color: subTextColor, fontSize: 12)),
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(value, style: TextStyle(color: textColor, fontSize: 24, fontWeight: FontWeight.bold)),
+                  if (unit != null) ...[
+                    const SizedBox(width: 4),
+                    Text(unit, style: TextStyle(color: subTextColor, fontSize: 12)),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ],

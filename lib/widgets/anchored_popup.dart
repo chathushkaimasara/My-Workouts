@@ -160,6 +160,7 @@ class _AnchoredPopTransition extends StatefulWidget {
 }
 
 class _AnchoredPopTransitionState extends State<_AnchoredPopTransition> {
+  final GlobalKey _isolatedChildKey = GlobalKey();
   late CurvedAnimation _scaleCurved;
   late CurvedAnimation _fadeCurved;
   late Animation<double> _scaleAnimation;
@@ -236,7 +237,10 @@ class _AnchoredPopTransitionState extends State<_AnchoredPopTransition> {
 
   @override
   Widget build(BuildContext context) {
-    final Widget isolatedChild = RepaintBoundary(child: widget.child);
+    final Widget isolatedChild = RepaintBoundary(
+      key: _isolatedChildKey,
+      child: widget.child,
+    );
     if (widget.useFadeOnChild &&
         widget.animation.status == AnimationStatus.completed) {
       return isolatedChild;
@@ -358,7 +362,8 @@ class _AnchoredTextPromptDialogState extends State<_AnchoredTextPromptDialog> {
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: widget.initialValue);
+    _controller = TextEditingController(text: widget.initialValue)
+      ..selection = TextSelection.collapsed(offset: widget.initialValue.length);
   }
 
   @override
@@ -387,6 +392,7 @@ class _AnchoredTextPromptDialogState extends State<_AnchoredTextPromptDialog> {
           style: TextStyle(color: widget.textColor),
           cursorColor: widget.cursorColor,
           autofocus: true,
+          selectAllOnFocus: false,
           maxLines: widget.multiline ? null : 1,
           decoration: InputDecoration(
             hintText: widget.hint,
@@ -457,6 +463,7 @@ class PopupStaggerItem extends StatefulWidget {
 
 class _PopupStaggerItemState extends State<PopupStaggerItem>
     with SingleTickerProviderStateMixin {
+  final GlobalKey _childKey = GlobalKey();
   late final AnimationController _controller;
   late final CurvedAnimation _slideCurve;
   late final CurvedAnimation _fadeCurve;
@@ -502,8 +509,12 @@ class _PopupStaggerItemState extends State<PopupStaggerItem>
 
   @override
   Widget build(BuildContext context) {
+    final Widget keyedChild = KeyedSubtree(
+      key: _childKey,
+      child: widget.child,
+    );
     if (_controller.isCompleted) {
-      return widget.child;
+      return keyedChild;
     }
     return FadeTransition(
       opacity: _fadeCurve,
@@ -511,7 +522,7 @@ class _PopupStaggerItemState extends State<PopupStaggerItem>
         position: _slideAnimation,
         child: ScaleTransition(
           scale: _scaleAnimation,
-          child: widget.child,
+          child: keyedChild,
         ),
       ),
     );

@@ -464,13 +464,13 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 350));
 
-      // Gmail fallback name & email rendered in header (+ Drive backup row)
+      // Gmail fallback name & email rendered in header
       expect(find.text('Jordan Runner'), findsOneWidget);
-      expect(find.text('jordan@gmail.com'), findsNWidgets(2));
+      expect(find.text('jordan@gmail.com'), findsOneWidget);
 
-      // Verify Tracking section has exactly one Calorie Profile and one Google Health row
+      // Verify Tracking section has Calorie Profile and Google Health row
       await tester.scrollUntilVisible(
-        find.text('Google Drive Backup'),
+        find.text('Calorie Profile'),
         240,
         scrollable: find.byType(Scrollable).first,
       );
@@ -478,8 +478,18 @@ void main() {
 
       expect(find.text('Calorie Profile'), findsOneWidget);
       expect(find.text('Google Health'), findsOneWidget);
-      expect(find.text('Google Drive Backup'), findsOneWidget);
       expect(find.byType(HealthHeartIcon), findsOneWidget);
+
+      // Verify Data section renders Google Drive Backup with signed-in Gmail
+      await tester.scrollUntilVisible(
+        find.text('Google Drive Backup'),
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text('Google Drive Backup'), findsOneWidget);
+      expect(find.text('jordan@gmail.com'), findsWidgets);
 
       await tester.scrollUntilVisible(
         find.text('Privacy, Terms & Legal'),

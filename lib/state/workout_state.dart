@@ -81,6 +81,7 @@ class WorkoutState extends ChangeNotifier {
   Map<String, List<WeightRecord>> exerciseProgress = {};
 
   // THE FIX: Changed default toggles and widget order
+  bool showTodaysWorkout = true;
   bool showCalendar = true;
   bool showTimer = true;
   bool showQuote = false; // Now turned off by default
@@ -90,6 +91,21 @@ class WorkoutState extends ChangeNotifier {
   // ─── SESSION TRACKING ───
   List<WorkoutSession> sessionHistory = [];
   WorkoutSession? activeSession;
+
+  // ─── GYM ATTENDANCE DAYS TRACKING ───
+  Set<String> gymDays = <String>{};
+  int gymDayColorValue = 0;
+
+  static const List<LiveIndicatorPreset> gymDayColorPresets = [
+    LiveIndicatorPreset(0, 'Match Theme'),
+    LiveIndicatorPreset(0xFFEF4444, 'Crimson'),
+    LiveIndicatorPreset(0xFFE8F54F, 'Electric Lime'),
+    LiveIndicatorPreset(0xFF22C55E, 'Emerald'),
+    LiveIndicatorPreset(0xFF3B82F6, 'Ocean Blue'),
+    LiveIndicatorPreset(0xFFF97316, 'Flame'),
+    LiveIndicatorPreset(0xFFA855F7, 'Violet'),
+    LiveIndicatorPreset(0xFFEC4899, 'Hot Pink'),
+  ];
 
   // ─── BODY MEASUREMENTS ───
   List<MeasurementCategory> measurementCategories = [];
@@ -318,6 +334,11 @@ class WorkoutState extends ChangeNotifier {
     _saveData();
   }
 
+  void toggleTodaysWorkout() {
+    showTodaysWorkout = !showTodaysWorkout;
+    _saveData();
+  }
+
   void toggleCalendar() {
     showCalendar = !showCalendar;
     _saveData();
@@ -484,6 +505,103 @@ class WorkoutState extends ChangeNotifier {
 
   /// Total sessions overall
   int get totalSessions => sessionHistory.length;
+
+  // ─── GYM ATTENDANCE DAYS TRACKING ───
+
+  static String formatGymDateKey(DateTime date) {
+    final String y = date.year.toString().padLeft(4, '0');
+    final String m = date.month.toString().padLeft(2, '0');
+    final String d = date.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  static DateTime? parseGymDateKey(String key) {
+    final parts = key.trim().split('-');
+    if (parts.length != 3) return null;
+    final int? y = int.tryParse(parts[0]);
+    final int? m = int.tryParse(parts[1]);
+    final int? d = int.tryParse(parts[2]);
+    if (y == null || m == null || d == null) return null;
+    if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+    final DateTime dt = DateTime(y, m, d);
+    if (dt.year != y || dt.month != m || dt.day != d) return null;
+    return dt;
+  }
+
+  bool isGymDay(DateTime date) => gymDays.contains(formatGymDateKey(date));
+
+  bool get isTodayGymMarked => isGymDay(DateTime.now());
+
+  bool toggleTodayGymDay() => toggleGymDay(DateTime.now());
+
+  bool toggleGymDay(DateTime date) {
+    final String key = formatGymDateKey(date);
+    final bool nextState;
+    if (gymDays.contains(key)) {
+      gymDays.remove(key);
+      nextState = false;
+    } else {
+      gymDays.add(key);
+      nextState = true;
+    }
+    _saveData();
+    notifyListeners();
+    return nextState;
+  }
+
+  void setGymDay(DateTime date, bool marked) {
+    final String key = formatGymDateKey(date);
+    final bool changed = marked ? gymDays.add(key) : gymDays.remove(key);
+    if (!changed) return;
+    _saveData();
+    notifyListeners();
+  }
+
+  int gymDayCountForYear(int year) {
+    final String prefix = '${year.toString().padLeft(4, '0')}-';
+    int count = 0;
+    for (final String k in gymDays) {
+      if (k.startsWith(prefix)) count++;
+    }
+    return count;
+  }
+
+  int gymDayCountForMonth(int year, int month) {
+    final String prefix =
+        '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}-';
+    int count = 0;
+    for (final String k in gymDays) {
+      if (k.startsWith(prefix)) count++;
+    }
+    return count;
+  }
+
+  List<int> get availableGymYears {
+    final Set<int> years = <int>{DateTime.now().year};
+    for (final String k in gymDays) {
+      final int? y = int.tryParse(k.split('-').first);
+      if (y != null && y >= 2000 && y <= 2100) years.add(y);
+    }
+    final list = years.toList()..sort();
+    return list;
+  }
+
+  void setGymDayColor(int argb) {
+    if (gymDayColorValue == argb) return;
+    gymDayColorValue = argb;
+    _saveData();
+    notifyListeners();
+  }
+
+  Color resolveGymDayColor(BuildContext context) {
+    if (gymDayColorValue == 0) {
+      if (!_useMaterialYou && _themePresetId == 'default_black') {
+        return isDarkMode ? Colors.white : Colors.black;
+      }
+      return Theme.of(context).colorScheme.primary;
+    }
+    return Color(gymDayColorValue);
+  }
 
   // ─── BODY MEASUREMENTS ───
 
@@ -1363,6 +1481,7 @@ class WorkoutState extends ChangeNotifier {
       'exerciseProgress': exerciseProgress.map(
         (k, v) => MapEntry(k, v.map((e) => e.toJson()).toList()),
       ),
+      'showTodaysWorkout': showTodaysWorkout,
       'showCalendar': showCalendar,
       'showTimer': showTimer,
       'showQuote': showQuote,
@@ -1370,6 +1489,8 @@ class WorkoutState extends ChangeNotifier {
       'homeWidgetOrder': homeWidgetOrder,
       'sessionHistory': sessionHistory.map((s) => s.toJson()).toList(),
       if (activeSession != null) 'activeSession': activeSession!.toJson(),
+      'gymDays': (gymDays.toList()..sort()),
+      'gymDayColorValue': gymDayColorValue,
       'measurementCategories':
           measurementCategories.map((c) => c.toJson()).toList(),
       'measurementHistory': measurementHistory.map(
@@ -1434,6 +1555,7 @@ class WorkoutState extends ChangeNotifier {
     isFirstLaunch = backup['isFirstLaunch'] as bool? ?? false;
     _useMaterialYou = backup['useMaterialYou'] as bool? ?? false;
 
+    showTodaysWorkout = backup['showTodaysWorkout'] as bool? ?? true;
     showCalendar = backup['showCalendar'] as bool? ?? true;
     showTimer = backup['showTimer'] as bool? ?? true;
     showQuote = backup['showQuote'] as bool? ?? false;
@@ -1493,6 +1615,16 @@ class WorkoutState extends ChangeNotifier {
       activeSession = WorkoutSession.fromJson(
         Map<String, dynamic>.from(backup['activeSession'] as Map),
       );
+    }
+
+    if (backup['gymDays'] is List) {
+      gymDays = (backup['gymDays'] as List)
+          .map((e) => e.toString())
+          .where((s) => parseGymDateKey(s) != null)
+          .toSet();
+    }
+    if (backup['gymDayColorValue'] is num) {
+      gymDayColorValue = (backup['gymDayColorValue'] as num).toInt();
     }
 
     if (backup['measurementCategories'] is List) {
@@ -1865,6 +1997,7 @@ class WorkoutState extends ChangeNotifier {
     await prefs.setString('custom_color_history', jsonEncode(_customColorHistory)); 
     await prefs.setInt('live_indicator_color', _liveIndicatorColorValue);
     
+    await prefs.setBool('show_todays_workout', showTodaysWorkout);
     await prefs.setBool('show_calendar', showCalendar);
     await prefs.setBool('show_timer', showTimer);
     await prefs.setBool('show_quote', showQuote);
@@ -1889,6 +2022,11 @@ class WorkoutState extends ChangeNotifier {
     } else {
       await prefs.remove('active_session');
     }
+
+    // Save gym attendance days
+    final List<String> sortedGymDays = gymDays.toList()..sort();
+    await prefs.setStringList('gym_days', sortedGymDays);
+    await prefs.setInt('gym_day_color', gymDayColorValue);
 
     // Save body measurements
     await prefs.setString('measurement_categories', jsonEncode(measurementCategories.map((c) => c.toJson()).toList()));
@@ -1997,6 +2135,7 @@ class WorkoutState extends ChangeNotifier {
     frostedBlurEnabled = prefs.getBool('frosted_blur_enabled') ?? false;
     blurIntensity = (prefs.getDouble('blur_intensity') ?? 0.55).clamp(0.15, 1.0);
     
+    showTodaysWorkout = prefs.getBool('show_todays_workout') ?? true;
     showCalendar = prefs.getBool('show_calendar') ?? true;
     showTimer = prefs.getBool('show_timer') ?? true;
     showQuote = prefs.getBool('show_quote') ?? false; // THE FIX: Default Off
@@ -2036,6 +2175,12 @@ class WorkoutState extends ChangeNotifier {
     if (activeJson != null) {
       activeSession = WorkoutSession.fromJson(jsonDecode(activeJson));
     }
+
+    // Load gym attendance days
+    gymDays = (prefs.getStringList('gym_days') ?? const <String>[])
+        .where((s) => parseGymDateKey(s) != null)
+        .toSet();
+    gymDayColorValue = prefs.getInt('gym_day_color') ?? 0;
 
     // Load body measurements
     String? catJson = prefs.getString('measurement_categories');

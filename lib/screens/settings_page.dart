@@ -882,22 +882,22 @@ class _SettingsPageState extends State<SettingsPage> {
             !hasLocalAvatar && remotePhoto != null && remotePhoto.isNotEmpty;
         final String displayName = widget.appState.effectiveDisplayName;
         final String? gmailEmail = widget.appState.googleAccountEmail;
-        final double topPadding = MediaQuery.of(context).padding.top + 80.0;
+        final double topPadding = MediaQuery.paddingOf(context).top + 80.0;
 
         return Scaffold(
           backgroundColor: bgColor,
           body: Stack(
             children: [
               Positioned.fill(
-                child: RepaintBoundary(
-                  child: ListView(
-                    physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                    cacheExtent: 800,
-                    padding: EdgeInsets.only(top: topPadding, bottom: 40, left: 20, right: 20),
-                    children: [
-                      const SizedBox(height: 16),
+                child: ListView(
+                  physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                  cacheExtent: 500,
+                  padding: EdgeInsets.only(top: topPadding, bottom: 40, left: 20, right: 20),
+                  children: [
+                    const SizedBox(height: 16),
 
-                      Center(
+                    RepaintBoundary(
+                      child: Center(
                         child: Column(
                           children: [
                             BouncingWidget(
@@ -966,15 +966,14 @@ class _SettingsPageState extends State<SettingsPage> {
                         ],
                       ),
                     ),
+                    ),
 
                     const SizedBox(height: 36),
 
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
                     Text('Preferences', style: TextStyle(color: subTextColor, fontSize: 16, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 10),
-                    Container(
+                    RepaintBoundary(
+                      child: Container(
                       decoration: BoxDecoration(
                         color: cardColor,
                         borderRadius: BorderRadius.circular(20),
@@ -1369,7 +1368,8 @@ class _SettingsPageState extends State<SettingsPage> {
                               );
                             },
                           ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
 
@@ -1378,7 +1378,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     // HOMESCREEN WIDGET SETTINGS
                     Text('Homescreen', style: TextStyle(color: subTextColor, fontSize: 16, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 10),
-                    Container(
+                    RepaintBoundary(
+                      child: Container(
                       decoration: BoxDecoration(
                         color: cardColor,
                         borderRadius: BorderRadius.circular(20),
@@ -1387,135 +1388,52 @@ class _SettingsPageState extends State<SettingsPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          BouncingWidget(
-                            pressedScale: 0.965,
-                            releaseOvershoot: 1.025,
-                            onTap: () => widget.appState.toggleQuote(),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Row(
-                                      children: [
-                                        AnimatedScale(
-                                          scale: widget.appState.showQuote ? 1.10 : 1.0,
-                                          duration: const Duration(milliseconds: 220),
-                                          curve: Curves.easeOutBack,
-                                          child: Icon(Icons.format_quote, color: textColor, size: 24),
-                                        ),
-                                        const SizedBox(width: 15),
-                                        Expanded(
-                                          child: Text(
-                                            'Motivational Quote',
-                                            style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  CupertinoSwitch(
-                                    value: widget.appState.showQuote,
-                                    activeTrackColor: activeToggleColor,
-                                    thumbColor: activeThumbColor,
-                                    inactiveTrackColor: inactiveTrackColor,
-                                    onChanged: (_) => widget.appState.toggleQuote(),
-                                  ),
-                                ],
-                              ),
-                            ),
+                          _buildHomescreenToggleRow(
+                            key: const Key('settings_toggle_todays_workout'),
+                            icon: Icons.today,
+                            title: "Today's Workout",
+                            value: widget.appState.showTodaysWorkout,
+                            onToggle: widget.appState.toggleTodaysWorkout,
+                            textColor: textColor,
+                            activeToggleColor: activeToggleColor,
+                            activeThumbColor: activeThumbColor,
+                            inactiveTrackColor: inactiveTrackColor,
                           ),
                           Divider(height: 1, color: dividerColor, indent: 60),
 
-                          BouncingWidget(
-                            pressedScale: 0.965,
-                            releaseOvershoot: 1.025,
-                            onTap: () => widget.appState.toggleCalendar(),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Row(
-                                      children: [
-                                        AnimatedScale(
-                                          scale: widget.appState.showCalendar ? 1.10 : 1.0,
-                                          duration: const Duration(milliseconds: 220),
-                                          curve: Curves.easeOutBack,
-                                          child: Icon(Icons.calendar_month, color: textColor, size: 24),
-                                        ),
-                                        const SizedBox(width: 15),
-                                        Expanded(
-                                          child: Text(
-                                            'Calendar',
-                                            style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  CupertinoSwitch(
-                                    value: widget.appState.showCalendar,
-                                    activeTrackColor: activeToggleColor,
-                                    thumbColor: activeThumbColor,
-                                    inactiveTrackColor: inactiveTrackColor,
-                                    onChanged: (_) => widget.appState.toggleCalendar(),
-                                  ),
-                                ],
-                              ),
-                            ),
+                          _buildHomescreenToggleRow(
+                            icon: Icons.format_quote,
+                            title: 'Motivational Quote',
+                            value: widget.appState.showQuote,
+                            onToggle: widget.appState.toggleQuote,
+                            textColor: textColor,
+                            activeToggleColor: activeToggleColor,
+                            activeThumbColor: activeThumbColor,
+                            inactiveTrackColor: inactiveTrackColor,
                           ),
                           Divider(height: 1, color: dividerColor, indent: 60),
 
-                          BouncingWidget(
-                            pressedScale: 0.965,
-                            releaseOvershoot: 1.025,
-                            onTap: () => widget.appState.toggleTimer(),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Row(
-                                      children: [
-                                        AnimatedScale(
-                                          scale: widget.appState.showTimer ? 1.10 : 1.0,
-                                          duration: const Duration(milliseconds: 220),
-                                          curve: Curves.easeOutBack,
-                                          child: Icon(Icons.timer_outlined, color: textColor, size: 24),
-                                        ),
-                                        const SizedBox(width: 15),
-                                        Expanded(
-                                          child: Text(
-                                            'Rest Timer',
-                                            style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  CupertinoSwitch(
-                                    value: widget.appState.showTimer,
-                                    activeTrackColor: activeToggleColor,
-                                    thumbColor: activeThumbColor,
-                                    inactiveTrackColor: inactiveTrackColor,
-                                    onChanged: (_) => widget.appState.toggleTimer(),
-                                  ),
-                                ],
-                              ),
-                            ),
+                          _buildHomescreenToggleRow(
+                            icon: Icons.calendar_month,
+                            title: 'Calendar',
+                            value: widget.appState.showCalendar,
+                            onToggle: widget.appState.toggleCalendar,
+                            textColor: textColor,
+                            activeToggleColor: activeToggleColor,
+                            activeThumbColor: activeThumbColor,
+                            inactiveTrackColor: inactiveTrackColor,
+                          ),
+                          Divider(height: 1, color: dividerColor, indent: 60),
+
+                          _buildHomescreenToggleRow(
+                            icon: Icons.timer_outlined,
+                            title: 'Rest Timer',
+                            value: widget.appState.showTimer,
+                            onToggle: widget.appState.toggleTimer,
+                            textColor: textColor,
+                            activeToggleColor: activeToggleColor,
+                            activeThumbColor: activeThumbColor,
+                            inactiveTrackColor: inactiveTrackColor,
                           ),
                           Divider(height: 1, color: dividerColor),
 
@@ -1550,7 +1468,8 @@ class _SettingsPageState extends State<SettingsPage> {
                             ),
                           ),
 
-                        ],
+                          ],
+                        ),
                       ),
                     ),
 
@@ -1559,7 +1478,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     // TRACKING & MEASUREMENTS
                     Text('Tracking', style: TextStyle(color: subTextColor, fontSize: 16, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 10),
-                    Container(
+                    RepaintBoundary(
+                      child: Container(
                       decoration: BoxDecoration(
                         color: cardColor,
                         borderRadius: BorderRadius.circular(20),
@@ -1704,7 +1624,8 @@ class _SettingsPageState extends State<SettingsPage> {
                               );
                             },
                           ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
 
@@ -1712,7 +1633,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     
                     Text('Help & Support', style: TextStyle(color: subTextColor, fontSize: 16, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 10),
-                    Container(
+                    RepaintBoundary(
+                      child: Container(
                       decoration: BoxDecoration(
                         color: cardColor,
                         borderRadius: BorderRadius.circular(20),
@@ -1776,7 +1698,8 @@ class _SettingsPageState extends State<SettingsPage> {
                               ),
                             ),
                           ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                     
@@ -1784,7 +1707,8 @@ class _SettingsPageState extends State<SettingsPage> {
 
                     Text('Data', style: TextStyle(color: subTextColor, fontSize: 16, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 10),
-                    Container(
+                    RepaintBoundary(
+                      child: Container(
                       decoration: BoxDecoration(
                         color: cardColor,
                         borderRadius: BorderRadius.circular(20),
@@ -1893,7 +1817,8 @@ class _SettingsPageState extends State<SettingsPage> {
                               ),
                             ),
                           ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                     
@@ -1901,17 +1826,46 @@ class _SettingsPageState extends State<SettingsPage> {
 
                     Text('About', style: TextStyle(color: subTextColor, fontSize: 16, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 10),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: cardColor,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: !isDark && isPremiumBlack ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
-                      ),
-                      child: Column(
-                        children: [
-                          
-                          BouncingWidget(
-                            onTap: () => _launchUrl('https://github.com/chathushkaimasara'),
+                    RepaintBoundary(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: cardColor,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: !isDark && isPremiumBlack ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
+                        ),
+                        child: Column(
+                          children: [
+                            BouncingWidget(
+                              key: const Key('settings_website_shortcut'),
+                              onTap: () => _launchUrl('https://chathushkaimasara.github.io/My-Workouts-Site/'),
+                              child: Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Row(
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 26,
+                                      backgroundColor: isDark ? Colors.white12 : Colors.black12,
+                                      child: Icon(Icons.public_rounded, color: textColor, size: 26),
+                                    ),
+                                    const SizedBox(width: 15),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text('Official Website', style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600)),
+                                          const SizedBox(height: 4),
+                                          Text('chathushkaimasara.github.io/My-Workouts-Site', style: TextStyle(color: subTextColor, fontSize: 13), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                        ],
+                                      ),
+                                    ),
+                                    Icon(Icons.open_in_new, color: subTextColor, size: 18),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Divider(height: 1, color: dividerColor),
+                            BouncingWidget(
+                              onTap: () => _launchUrl('https://github.com/chathushkaimasara'),
                             child: Padding(
                               padding: const EdgeInsets.all(20),
                               child: Row(
@@ -2150,13 +2104,11 @@ class _SettingsPageState extends State<SettingsPage> {
                             },
                           ),
                           
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                      ],
-                    ),
                   ],
-                  ),
                 ),
               ),
 
@@ -2164,8 +2116,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 top: 0,
                 left: 0,
                 right: 0,
-                child: RepaintBoundary(
-                  child: AppFrostedSurface(
+                child: AppFrostedSurface(
                   enabled: widget.appState.frostedBlurEnabled,
                   intensity: widget.appState.blurIntensity,
                   baseColor: bgColor.withValues(alpha: 0.94),
@@ -2179,7 +2130,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         )
                       : null,
                   padding: EdgeInsets.only(
-                    top: MediaQuery.of(context).padding.top + 10,
+                    top: MediaQuery.paddingOf(context).top + 10,
                     left: 20, 
                     right: 20,
                     bottom: 15,
@@ -2199,13 +2150,67 @@ class _SettingsPageState extends State<SettingsPage> {
                     ],
                   ),
                 ),
-                ),
               ),
 
             ],
           ),
         );
       },
+    );
+  }
+  Widget _buildHomescreenToggleRow({
+    Key? key,
+    required IconData icon,
+    required String title,
+    required bool value,
+    required VoidCallback onToggle,
+    required Color textColor,
+    required Color activeToggleColor,
+    required Color activeThumbColor,
+    required Color inactiveTrackColor,
+  }) {
+    return BouncingWidget(
+      key: key,
+      pressedScale: 0.965,
+      releaseOvershoot: 1.025,
+      onTap: onToggle,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  AnimatedScale(
+                    scale: value ? 1.10 : 1.0,
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutBack,
+                    child: Icon(icon, color: textColor, size: 24),
+                  ),
+                  const SizedBox(width: 15),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w600),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            CupertinoSwitch(
+              value: value,
+              activeTrackColor: activeToggleColor,
+              thumbColor: activeThumbColor,
+              inactiveTrackColor: inactiveTrackColor,
+              onChanged: (_) => onToggle(),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -2276,7 +2281,7 @@ class GuidePage extends StatelessWidget {
 
       // 2. HOMESCREEN & THEMES
       _buildSectionTitle('Homescreen & Themes', textColor),
-      _buildGuideItem(Icons.dashboard_customize_rounded, 'Homescreen Widgets & Quote', 'Toggle the Calendar, Rest Timer, and Motivational Quote in Settings > Homescreen, and drag rows to reorder them. Tap the quote banner to write your own text.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.dashboard_customize_rounded, 'Homescreen Widgets & Quote', "Toggle Today's Workout, Calendar, Rest Timer, and Motivational Quote in Settings > Homescreen, and drag rows to reorder them. Tap the quote banner to write your own text.", textColor, subTextColor, cardColor, isDark, isPremiumBlack),
       _buildGuideItem(Icons.palette_outlined, 'Themes, Material You, Blur & App Icon', 'Switch Dark/Light mode, enable Material You wallpaper colors, enable GPU-light Frosted Glass blur and fine-tune Blur Intensity, pick custom accent colors, and choose Dark, Light, or Legacy app icons.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
 
       // 3. INSIDE THE GYM
