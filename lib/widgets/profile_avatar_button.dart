@@ -23,7 +23,9 @@ class ProfileAvatarButton extends StatelessWidget {
     final String? localAvatar = appState.effectiveProfileImagePath;
     final String? remotePhoto = appState.googleAccountPhotoUrl;
     final bool hasLocal = localAvatar != null && localAvatar.isNotEmpty;
-    final bool hasRemote = !hasLocal && remotePhoto != null && remotePhoto.isNotEmpty;
+    final bool hasRemote = !hasLocal &&
+        remotePhoto != null &&
+        Uri.tryParse(remotePhoto.trim())?.scheme == 'https';
 
     return BouncingWidget(
       onTap: () {
@@ -52,6 +54,8 @@ class ProfileAvatarButton extends StatelessWidget {
                   fit: BoxFit.cover,
                   cacheWidth: 100,
                   gaplessPlayback: true,
+                  errorBuilder: (_, _, _) =>
+                      Icon(Icons.person, color: textColor, size: 24),
                 ),
               )
             : (hasRemote

@@ -189,7 +189,9 @@ class _CraftCheckPainter extends CustomPainter {
     return oldDelegate.progress != progress ||
         oldDelegate.activeColor != activeColor ||
         oldDelegate.checkColor != checkColor ||
-        oldDelegate.uncheckedBorderColor != uncheckedBorderColor;
+        oldDelegate.uncheckedBorderColor != uncheckedBorderColor ||
+        oldDelegate.borderRadius != borderRadius ||
+        oldDelegate.showUncheckedBox != showUncheckedBox;
   }
 }
 
@@ -484,9 +486,8 @@ class CraftStateSwap extends StatelessWidget {
         ],
       ),
       transitionBuilder: (child, animation) => FadeTransition(
-        opacity: CurvedAnimation(
-          parent: animation,
-          curve: const Interval(0.0, 0.72, curve: Curves.easeOut),
+        opacity: animation.drive(
+          CurveTween(curve: const Interval(0.0, 0.72, curve: Curves.easeOut)),
         ),
         child: ScaleTransition(
           scale: Tween<double>(begin: 0.86, end: 1.0).animate(animation),
@@ -857,26 +858,28 @@ class _CraftShimmerSweepState extends State<CraftShimmerSweep>
     final AnimationController? c = _controller;
     if (!widget.active || c == null) return widget.child;
 
-    return AnimatedBuilder(
-      animation: c,
-      builder: (context, child) {
-        final double pos = c.value * 2.4 - 0.7;
-        return ShaderMask(
-          blendMode: BlendMode.srcIn,
-          shaderCallback: (bounds) => LinearGradient(
-            begin: Alignment(pos - 0.45, -0.2),
-            end: Alignment(pos + 0.45, 0.2),
-            colors: [
-              widget.baseColor,
-              widget.highlightColor,
-              widget.baseColor,
-            ],
-            stops: const [0.0, 0.5, 1.0],
-          ).createShader(bounds),
-          child: child,
-        );
-      },
-      child: widget.child,
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: c,
+        builder: (context, child) {
+          final double pos = c.value * 2.4 - 0.7;
+          return ShaderMask(
+            blendMode: BlendMode.srcIn,
+            shaderCallback: (bounds) => LinearGradient(
+              begin: Alignment(pos - 0.45, -0.2),
+              end: Alignment(pos + 0.45, 0.2),
+              colors: [
+                widget.baseColor,
+                widget.highlightColor,
+                widget.baseColor,
+              ],
+              stops: const [0.0, 0.5, 1.0],
+            ).createShader(bounds),
+            child: child,
+          );
+        },
+        child: widget.child,
+      ),
     );
   }
 }
@@ -926,6 +929,11 @@ class CraftToast {
             entry.remove();
           }
         },
+        onDispose: () {
+          if (identical(_activeEntry, entry)) {
+            _activeEntry = null;
+          }
+        },
       ),
     );
     _activeEntry = entry;
@@ -950,6 +958,7 @@ class _CraftToastBanner extends StatefulWidget {
   final double bottomOffset;
   final Duration duration;
   final VoidCallback onRemoved;
+  final VoidCallback onDispose;
 
   const _CraftToastBanner({
     required this.message,
@@ -960,6 +969,7 @@ class _CraftToastBanner extends StatefulWidget {
     required this.bottomOffset,
     required this.duration,
     required this.onRemoved,
+    required this.onDispose,
   });
 
   @override
@@ -997,6 +1007,7 @@ class _CraftToastBannerState extends State<_CraftToastBanner>
   void dispose() {
     _autoTimer?.cancel();
     _controller.dispose();
+    widget.onDispose();
     super.dispose();
   }
 

@@ -110,6 +110,7 @@ class _LiquidPillIndicatorState extends State<LiquidPillIndicator>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.itemCount <= 0) return const SizedBox.shrink();
     return LayoutBuilder(
       builder: (context, constraints) {
         final double itemWidth = constraints.maxWidth / widget.itemCount;

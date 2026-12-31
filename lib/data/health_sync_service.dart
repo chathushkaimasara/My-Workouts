@@ -161,7 +161,7 @@ class HealthSyncService {
       _configured = true;
       return true;
     } catch (e) {
-      debugPrint('HealthSyncService.configure failed: $e');
+      if (kDebugMode) debugPrint('HealthSyncService.configure failed: ${e.runtimeType}');
       return false;
     }
   }
@@ -183,7 +183,7 @@ class HealthSyncService {
           return HealthIntegrationAvailability.unavailable;
       }
     } catch (e) {
-      debugPrint('HealthSyncService.checkAvailability error: $e');
+      if (kDebugMode) debugPrint('HealthSyncService.checkAvailability error: ${e.runtimeType}');
       return HealthIntegrationAvailability.unavailable;
     }
   }
@@ -193,12 +193,13 @@ class HealthSyncService {
     try {
       await _health.installHealthConnect();
     } catch (e) {
-      debugPrint('HealthSyncService.installHealthConnect error: $e');
+      if (kDebugMode) debugPrint('HealthSyncService.installHealthConnect error: ${e.runtimeType}');
     }
   }
 
-  Future<bool> hasPermissions() async {
-    if (await checkAvailability() != HealthIntegrationAvailability.available) {
+  Future<bool> hasPermissions({bool skipAvailabilityCheck = false}) async {
+    if (!skipAvailabilityCheck &&
+        await checkAvailability() != HealthIntegrationAvailability.available) {
       return false;
     }
     try {
@@ -208,24 +209,25 @@ class HealthSyncService {
       );
       return granted ?? false;
     } catch (e) {
-      debugPrint('HealthSyncService.hasPermissions error: $e');
+      if (kDebugMode) debugPrint('HealthSyncService.hasPermissions error: ${e.runtimeType}');
       return false;
     }
   }
 
-  Future<bool> requestPermissions() async {
-    if (await checkAvailability() != HealthIntegrationAvailability.available) {
+  Future<bool> requestPermissions({bool skipAvailabilityCheck = false}) async {
+    if (!skipAvailabilityCheck &&
+        await checkAvailability() != HealthIntegrationAvailability.available) {
       return false;
     }
     try {
-      final bool alreadyGranted = await hasPermissions();
+      final bool alreadyGranted = await hasPermissions(skipAvailabilityCheck: true);
       if (alreadyGranted) return true;
       return await _health.requestAuthorization(
         readTypes,
         permissions: readPermissions,
       );
     } catch (e) {
-      debugPrint('HealthSyncService.requestPermissions error: $e');
+      if (kDebugMode) debugPrint('HealthSyncService.requestPermissions error: ${e.runtimeType}');
       return false;
     }
   }
@@ -235,7 +237,7 @@ class HealthSyncService {
     try {
       await _health.revokePermissions();
     } catch (e) {
-      debugPrint('HealthSyncService.revokePermissions error: $e');
+      if (kDebugMode) debugPrint('HealthSyncService.revokePermissions error: ${e.runtimeType}');
     }
   }
 
@@ -247,13 +249,14 @@ class HealthSyncService {
       );
       return res == true;
     } catch (e) {
-      debugPrint('HealthSyncService.openHealthConnectSettings error: $e');
+      if (kDebugMode) debugPrint('HealthSyncService.openHealthConnectSettings error: ${e.runtimeType}');
       return false;
     }
   }
 
-  Future<bool> hasRunningWritePermissions() async {
-    if (await checkAvailability() != HealthIntegrationAvailability.available) {
+  Future<bool> hasRunningWritePermissions({bool skipAvailabilityCheck = false}) async {
+    if (!skipAvailabilityCheck &&
+        await checkAvailability() != HealthIntegrationAvailability.available) {
       return false;
     }
     try {
@@ -272,21 +275,24 @@ class HealthSyncService {
       return false;
     }
     try {
-      if (await hasRunningWritePermissions()) return true;
+      if (await hasRunningWritePermissions(skipAvailabilityCheck: true)) return true;
       return await _health.requestAuthorization(
         runningWriteTypes,
         permissions: runningWritePermissions,
       );
     } catch (e) {
-      debugPrint('HealthSyncService.requestRunningWritePermissions error: $e');
+      if (kDebugMode) debugPrint('HealthSyncService.requestRunningWritePermissions error: ${e.runtimeType}');
       return false;
     }
   }
 
   /// Export an in-app tracked [RunSession] into Google Health Connect.
-  Future<bool> writeRunSessionToHealthConnect(RunSession run) async {
+  Future<bool> writeRunSessionToHealthConnect(
+    RunSession run, {
+    bool skipPermissionCheck = false,
+  }) async {
     if (run.durationSeconds < 20) return false;
-    if (!await hasRunningWritePermissions()) return false;
+    if (!skipPermissionCheck && !await hasRunningWritePermissions()) return false;
     try {
       final int? calories =
           (run.calories > 0 ? run.calories : run.healthData?.displayCalories);
@@ -303,7 +309,7 @@ class HealthSyncService {
         title: run.title,
       );
     } catch (e) {
-      debugPrint('HealthSyncService.writeRunSessionToHealthConnect error: $e');
+      if (kDebugMode) debugPrint('HealthSyncService.writeRunSessionToHealthConnect error: ${e.runtimeType}');
       return false;
     }
   }
@@ -312,20 +318,33 @@ class HealthSyncService {
   Future<List<HealthSyncSample>> fetchSamples({
     required DateTime start,
     required DateTime end,
+    bool skipAvailabilityCheck = false,
   }) async {
-    if (await checkAvailability() != HealthIntegrationAvailability.available) {
+    if (!skipAvailabilityCheck &&
+        await checkAvailability() != HealthIntegrationAvailability.available) {
       return const [];
     }
     try {
-      List<HealthDataPoint> raw = await _health.getHealthDataFromTypes(
-        types: readTypes,
-        startTime: start,
-        endTime: end,
-      );
-      raw = _health.removeDuplicates(raw);
-      return raw.map(_convertPoint).whereType<HealthSyncSample>().toList();
+      final List<HealthDataPoint> collected = <HealthDataPoint>[];
+      DateTime chunkStart = start;
+      const Duration chunkSpan = Duration(days: 7);
+      while (chunkStart.isBefore(end)) {
+        final DateTime nextEnd = chunkStart.add(chunkSpan);
+        final DateTime chunkEnd = nextEnd.isBefore(end) ? nextEnd : end;
+        final List<HealthDataPoint> part = await _health
+            .getHealthDataFromTypes(
+              types: readTypes,
+              startTime: chunkStart,
+              endTime: chunkEnd,
+            )
+            .timeout(const Duration(seconds: 30));
+        collected.addAll(part);
+        chunkStart = chunkEnd;
+      }
+      final deduped = _health.removeDuplicates(collected);
+      return deduped.map(_convertPoint).whereType<HealthSyncSample>().toList();
     } catch (e) {
-      debugPrint('HealthSyncService.fetchSamples error: $e');
+      if (kDebugMode) debugPrint('HealthSyncService.fetchSamples error: ${e.runtimeType}');
       return const [];
     }
   }
@@ -674,56 +693,68 @@ class HealthSyncService {
     }
 
     if (activeMinutes == null) {
+      // Single O(samples) pass accumulating per-minute telemetry buckets instead of O(600 * N).
       final int bucketCount = math.min(windowMinutes, 600);
-      int activeBuckets = 0;
-      for (int m = 0; m < bucketCount; m++) {
-        final DateTime bStart = windowStart.add(Duration(minutes: m));
-        final DateTime bEnd = m == bucketCount - 1
-            ? effectiveEnd
-            : bStart.add(const Duration(minutes: 1));
-        bool bucketActive = false;
+      final int windowStartMs = windowStart.millisecondsSinceEpoch;
+      final int effectiveEndMs = effectiveEnd.millisecondsSinceEpoch;
+      final List<bool> hrActive = List<bool>.filled(bucketCount, false);
+      final List<double> calPerMin = List<double>.filled(bucketCount, 0.0);
+      final List<double> stepsPerMin = List<double>.filled(bucketCount, 0.0);
 
-        for (final s in hrSamples) {
-          if (!s.endTime.isBefore(bStart) &&
-              !s.startTime.isAfter(bEnd) &&
-              s.numericValue >= 90) {
-            bucketActive = true;
-            break;
-          }
+      for (final s in hrSamples) {
+        if (s.numericValue < 90) continue;
+        final int sStartMs = s.startTime.millisecondsSinceEpoch;
+        final int sEndMs = s.endTime.millisecondsSinceEpoch;
+        if (sEndMs < windowStartMs || sStartMs > effectiveEndMs) continue;
+        final int firstB = ((sStartMs - windowStartMs) / 60000.0).floor().clamp(0, bucketCount - 1);
+        final int lastB = ((sEndMs - windowStartMs) / 60000.0).floor().clamp(0, bucketCount - 1);
+        for (int b = firstB; b <= lastB; b++) {
+          hrActive[b] = true;
         }
-        if (!bucketActive) {
-          double calInMin = 0;
-          double stepsInMin = 0;
-          for (final s in samples) {
-            if (s.kind != HealthSyncMetricKind.activeCalories &&
-                s.kind != HealthSyncMetricKind.steps) {
-              continue;
-            }
-            final int durMs = s.endTime.difference(s.startTime).inMilliseconds;
-            double fraction = 0;
-            if (durMs <= 0) {
-              if (!s.startTime.isBefore(bStart) && s.startTime.isBefore(bEnd)) {
-                fraction = 1.0;
-              }
+      }
+
+      for (final s in samples) {
+        if (s.kind != HealthSyncMetricKind.activeCalories &&
+            s.kind != HealthSyncMetricKind.steps) {
+          continue;
+        }
+        final int sStartMs = s.startTime.millisecondsSinceEpoch;
+        final int sEndMs = s.endTime.millisecondsSinceEpoch;
+        if (sEndMs < windowStartMs || sStartMs >= effectiveEndMs) continue;
+        final int durMs = sEndMs - sStartMs;
+        final int firstB = ((sStartMs - windowStartMs) / 60000.0).floor().clamp(0, bucketCount - 1);
+        final int lastB = ((sEndMs - windowStartMs) / 60000.0).floor().clamp(0, bucketCount - 1);
+        if (durMs <= 0) {
+          if (s.kind == HealthSyncMetricKind.activeCalories) {
+            calPerMin[firstB] += s.numericValue;
+          } else {
+            stepsPerMin[firstB] += s.numericValue;
+          }
+          continue;
+        }
+        for (int b = firstB; b <= lastB; b++) {
+          if (hrActive[b]) continue;
+          final int bStartMs = windowStartMs + b * 60000;
+          final int bEndMs = b == bucketCount - 1 ? effectiveEndMs : bStartMs + 60000;
+          final int oS = sStartMs > bStartMs ? sStartMs : bStartMs;
+          final int oE = sEndMs < bEndMs ? sEndMs : bEndMs;
+          final int oMs = oE - oS;
+          if (oMs > 0) {
+            final double fraction = oMs / durMs;
+            if (s.kind == HealthSyncMetricKind.activeCalories) {
+              calPerMin[b] += s.numericValue * fraction;
             } else {
-              final DateTime oS = s.startTime.isAfter(bStart) ? s.startTime : bStart;
-              final DateTime oE = s.endTime.isBefore(bEnd) ? s.endTime : bEnd;
-              final int oMs = oE.difference(oS).inMilliseconds;
-              if (oMs > 0) fraction = oMs / durMs;
+              stepsPerMin[b] += s.numericValue * fraction;
             }
-            if (fraction > 0) {
-              if (s.kind == HealthSyncMetricKind.activeCalories) {
-                calInMin += s.numericValue * fraction;
-              } else {
-                stepsInMin += s.numericValue * fraction;
-              }
-            }
-          }
-          if (calInMin >= 1.5 || stepsInMin >= 25) {
-            bucketActive = true;
           }
         }
-        if (bucketActive) activeBuckets++;
+      }
+
+      int activeBuckets = 0;
+      for (int b = 0; b < bucketCount; b++) {
+        if (hrActive[b] || calPerMin[b] >= 1.5 || stepsPerMin[b] >= 25) {
+          activeBuckets++;
+        }
       }
       if (activeBuckets > 0) {
         activeMinutes = activeBuckets;

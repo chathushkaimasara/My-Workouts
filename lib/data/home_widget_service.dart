@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:home_widget/home_widget.dart';
 import '../state/workout_state.dart';
 
@@ -19,6 +20,12 @@ class HomeWidgetService {
   // Cached signatures to prevent redundant native re-renders
   static String? _lastTodaySignature;
   static String? _lastStatsSignature;
+
+  /// Cancels any queued debounced update so disposed states are never retained.
+  static void cancelPending() {
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
+  }
 
   /// Debounced sync for all widgets. Coalesces rapid state modifications
   /// (e.g. multiple checkbox toggles, typing, or saves) into a single batch update.
@@ -90,10 +97,21 @@ class HomeWidgetService {
     final completedStr = completed.join('|');
     final isActive = session != null;
     final sessionName = session?.dayName ?? '';
-    final sessionDuration = session?.durationFormatted ?? '';
+    final String sessionDuration = session?.durationFormatted ?? '';
+    final int sessionElapsedMinutes = session?.duration.inMinutes ?? 0;
     final userName = state.userName;
 
-    final signature = '$namesStr##$progressStr##$totalsStr##$completedStr##$isActive##$sessionName##$sessionDuration##$userName';
+    // Exclude seconds from signature to avoid 8 IPC writes + Glance renders every second.
+    final signature = jsonEncode([
+      names,
+      progress,
+      totals,
+      completed,
+      isActive,
+      sessionName,
+      sessionElapsedMinutes,
+      userName,
+    ]);
     if (_lastTodaySignature == signature) {
       return false; // No change: skip SharedPreferences writes and native re-render
     }
@@ -124,7 +142,15 @@ class HomeWidgetService {
     }
     final streak = _calculateStreak(state);
 
-    final signature = '$weeklyCount##$monthlyCount##$totalSessions##$avgDuration##$totalDays##$totalExercises##$streak';
+    final signature = jsonEncode([
+      weeklyCount,
+      monthlyCount,
+      totalSessions,
+      avgDuration,
+      totalDays,
+      totalExercises,
+      streak,
+    ]);
     if (_lastStatsSignature == signature) {
       return false; // No change: skip SharedPreferences writes and native re-render
     }

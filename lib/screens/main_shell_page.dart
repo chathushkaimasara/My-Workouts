@@ -20,56 +20,103 @@ class MainShellPage extends StatefulWidget {
 
 class _MainShellPageState extends State<MainShellPage> {
   int _currentIndex = 0;
+  String _currentTabId = 'home';
   int? _programmaticTarget;
   int _navAnimToken = 0;
 
   late final PageController _pageController;
   final ValueNotifier<bool> _lockOuterSwipeNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _runningPageActiveNotifier = ValueNotifier<bool>(false);
-  late final List<Widget> _pages;
+  late final Widget _homeTab;
+  late final Widget _runningTab;
+  late final Widget _measurementsTab;
+  late final Widget _progressTab;
+  late String _lastTabsSig;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: 0);
 
-    _pages = [
-      _KeepAliveTabPage(
-        key: const ValueKey('tab_slot_0'),
-        child: HomePage(appState: widget.appState),
+    _homeTab = _KeepAliveTabPage(
+      key: const ValueKey('tab_slot_0'),
+      child: HomePage(appState: widget.appState),
+    );
+    _runningTab = _KeepAliveTabPage(
+      key: const ValueKey('tab_slot_1'),
+      child: RunningPage(
+        appState: widget.appState,
+        isActiveListenable: _runningPageActiveNotifier,
+        onMapTouchActiveChanged: (active) {
+          if (!mounted) return;
+          if (_lockOuterSwipeNotifier.value != active) {
+            _lockOuterSwipeNotifier.value = active;
+          }
+        },
       ),
-      _KeepAliveTabPage(
-        key: const ValueKey('tab_slot_1'),
-        child: RunningPage(
-          appState: widget.appState,
-          isActiveListenable: _runningPageActiveNotifier,
-          onMapTouchActiveChanged: (active) {
-            if (_lockOuterSwipeNotifier.value != active) {
-              _lockOuterSwipeNotifier.value = active;
-            }
-          },
-        ),
-      ),
-      _KeepAliveTabPage(
-        key: const ValueKey('tab_slot_2'),
-        child: MeasurementsPage(appState: widget.appState, showBackButton: false),
-      ),
-      _KeepAliveTabPage(
-        key: const ValueKey('tab_slot_3'),
-        child: ProgressPage(appState: widget.appState, showBackButton: false),
-      ),
+    );
+    _measurementsTab = _KeepAliveTabPage(
+      key: const ValueKey('tab_slot_2'),
+      child: MeasurementsPage(appState: widget.appState, showBackButton: false),
+    );
+    _progressTab = _KeepAliveTabPage(
+      key: const ValueKey('tab_slot_3'),
+      child: ProgressPage(appState: widget.appState, showBackButton: false),
+    );
+    _lastTabsSig = _computeTabsSig();
+    widget.appState.addListener(_onAppStateChanged);
+  }
+
+  String _computeTabsSig() =>
+      '${widget.appState.showRunningTab}|${widget.appState.showMeasurementsTab}|${widget.appState.showProgressTab}';
+
+  List<({String id, Widget page})> _visibleTabs() {
+    return [
+      (id: 'home', page: _homeTab),
+      if (widget.appState.showRunningTab) (id: 'running', page: _runningTab),
+      if (widget.appState.showMeasurementsTab)
+        (id: 'measurements', page: _measurementsTab),
+      if (widget.appState.showProgressTab) (id: 'progress', page: _progressTab),
     ];
+  }
+
+  void _onAppStateChanged() {
+    final String sig = _computeTabsSig();
+    if (sig == _lastTabsSig) return;
+    _lastTabsSig = sig;
+    if (!mounted) return;
+
+    final tabs = _visibleTabs();
+    int nextIndex = tabs.indexWhere((t) => t.id == _currentTabId);
+    if (nextIndex < 0) {
+      nextIndex = 0;
+      _currentTabId = 'home';
+    }
+    _programmaticTarget = null;
+    setState(() {
+      _currentIndex = nextIndex;
+    });
+    _runningPageActiveNotifier.value = (tabs[nextIndex].id == 'running');
+    if (_lockOuterSwipeNotifier.value && tabs[nextIndex].id != 'running') {
+      _lockOuterSwipeNotifier.value = false;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_pageController.hasClients) return;
+      _pageController.jumpToPage(nextIndex);
+    });
   }
 
   @override
   void dispose() {
+    widget.appState.removeListener(_onAppStateChanged);
     _pageController.dispose();
     _lockOuterSwipeNotifier.dispose();
     _runningPageActiveNotifier.dispose();
     super.dispose();
   }
 
-  void _selectTab(int index) {
+  void _selectTab(int index, List<({String id, Widget page})> tabs) {
+    if (index < 0 || index >= tabs.length) return;
     final bool isAnimating = _programmaticTarget != null;
     if (_currentIndex == index && !isAnimating) return;
 
@@ -84,8 +131,13 @@ class _MainShellPageState extends State<MainShellPage> {
 
     _runningPageActiveNotifier.value = false;
     setState(() {
-      _programmaticTarget = index;
       _currentIndex = index;
+      _currentTabId = tabs[index].id;
+      if (_pageController.hasClients) {
+        _programmaticTarget = index;
+      } else {
+        _programmaticTarget = null;
+      }
     });
 
     if (!_pageController.hasClients) return;
@@ -99,7 +151,10 @@ class _MainShellPageState extends State<MainShellPage> {
         .whenComplete(() {
       if (!mounted || token != _navAnimToken) return;
       _programmaticTarget = null;
-      _runningPageActiveNotifier.value = (_currentIndex == 1);
+      final currentTabs = _visibleTabs();
+      final bool isRunningActive = _currentIndex < currentTabs.length &&
+          currentTabs[_currentIndex].id == 'running';
+      _runningPageActiveNotifier.value = isRunningActive;
     });
   }
 
@@ -108,17 +163,24 @@ class _MainShellPageState extends State<MainShellPage> {
       // Ignore intermediate pages crossed during a multi-tab programmatic slide.
       return;
     }
+    final tabs = _visibleTabs();
+    if (page < 0 || page >= tabs.length) return;
     if (_currentIndex != page) {
       HapticFeedback.selectionClick();
       FocusManager.instance.primaryFocus?.unfocus();
-      setState(() => _currentIndex = page);
+      setState(() {
+        _currentIndex = page;
+        _currentTabId = tabs[page].id;
+      });
     }
-    _runningPageActiveNotifier.value = (page == 1);
+    _runningPageActiveNotifier.value = (tabs[page].id == 'running');
   }
 
   @override
   Widget build(BuildContext context) {
-    final double bottomInset = MediaQuery.of(context).padding.bottom;
+    final double bottomInset = MediaQuery.paddingOf(context).bottom;
+    final tabs = _visibleTabs();
+    final int safeIndex = _currentIndex.clamp(0, tabs.length - 1);
 
     return Scaffold(
       extendBody: true,
@@ -132,76 +194,80 @@ class _MainShellPageState extends State<MainShellPage> {
                 key: const Key('main_shell_page_view'),
                 controller: _pageController,
                 allowImplicitScrolling: false,
-                physics: lockSwipe
+                physics: (lockSwipe || tabs.length <= 1)
                     ? const NeverScrollableScrollPhysics()
                     : const BouncingScrollPhysics(parent: PageScrollPhysics()),
                 onPageChanged: _onPageChanged,
-                children: _pages,
+                children: tabs.map((t) => t.page).toList(),
               );
             },
           ),
-          Positioned(
-            left: 22,
-            right: 22,
-            bottom: bottomInset + 12,
-            child: ListenableBuilder(
-              listenable: widget.appState,
-              builder: (context, _) {
-                final bool isDark = widget.appState.isDarkMode;
-                final bool useMaterialYou = widget.appState.useMaterialYou;
-                final ColorScheme scheme = Theme.of(context).colorScheme;
-                final bool isPremiumBlack =
-                    !useMaterialYou && widget.appState.themePresetId == 'default_black';
+          if (tabs.length > 1)
+            Positioned(
+              left: 22,
+              right: 22,
+              bottom: bottomInset + 12,
+              child: ListenableBuilder(
+                listenable: widget.appState,
+                builder: (context, _) {
+                  final bool isDark = widget.appState.isDarkMode;
+                  final bool useMaterialYou = widget.appState.useMaterialYou;
+                  final ColorScheme scheme = Theme.of(context).colorScheme;
+                  final bool isPremiumBlack =
+                      !useMaterialYou && widget.appState.themePresetId == 'default_black';
 
-                final Color accentColor = isPremiumBlack
-                    ? (isDark ? Colors.white : Colors.black)
-                    : scheme.primary;
-                final Color inactiveColor = isPremiumBlack
-                    ? (isDark ? Colors.white.withValues(alpha: 0.72) : Colors.black.withValues(alpha: 0.62))
-                    : scheme.onSurface.withValues(alpha: 0.68);
+                  final Color accentColor = isPremiumBlack
+                      ? (isDark ? Colors.white : Colors.black)
+                      : scheme.primary;
+                  final Color inactiveColor = isPremiumBlack
+                      ? (isDark ? Colors.white.withValues(alpha: 0.72) : Colors.black.withValues(alpha: 0.62))
+                      : scheme.onSurface.withValues(alpha: 0.68);
 
-                final Color barBg = isDark
-                    ? const Color(0xEC1C1C1E)
-                    : const Color(0xF5FFFFFF);
-                final Color barBorder = isDark
-                    ? Colors.white.withValues(alpha: 0.14)
-                    : Colors.black.withValues(alpha: 0.08);
-                final Color activePillBg = isPremiumBlack
-                    ? (isDark ? Colors.white.withValues(alpha: 0.16) : Colors.black.withValues(alpha: 0.08))
-                    : accentColor.withValues(alpha: isDark ? 0.22 : 0.14);
-                final Color activePillBorder = isPremiumBlack
-                    ? (isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.05))
-                    : accentColor.withValues(alpha: 0.30);
+                  final Color barBg = isDark
+                      ? const Color(0xEC1C1C1E)
+                      : const Color(0xF5FFFFFF);
+                  final Color barBorder = isDark
+                      ? Colors.white.withValues(alpha: 0.14)
+                      : Colors.black.withValues(alpha: 0.08);
+                  final Color activePillBg = isPremiumBlack
+                      ? (isDark ? Colors.white.withValues(alpha: 0.16) : Colors.black.withValues(alpha: 0.08))
+                      : accentColor.withValues(alpha: isDark ? 0.22 : 0.14);
+                  final Color activePillBorder = isPremiumBlack
+                      ? (isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.05))
+                      : accentColor.withValues(alpha: 0.30);
 
-                return AppFrostedSurface(
-                  enabled: widget.appState.frostedBlurEnabled,
-                  intensity: widget.appState.blurIntensity,
-                  baseColor: barBg,
-                  isDark: isDark,
-                  frostedColor: useMaterialYou
-                      ? scheme.surfaceContainerHigh.withValues(
-                          alpha: (isDark
-                                  ? (0.64 - widget.appState.blurIntensity * 0.14)
-                                  : (0.74 - widget.appState.blurIntensity * 0.14))
-                              .clamp(0.45, 0.85),
-                        )
-                      : null,
-                  height: 60,
-                  padding: const EdgeInsets.all(5),
-                  borderRadius: BorderRadius.circular(34),
-                  border: Border.all(color: barBorder, width: 0.8),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.14),
-                      blurRadius: 18,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                  child: Stack(
+                  final navTabs = _visibleTabs();
+                  final int activeIdx = safeIndex.clamp(0, navTabs.length - 1);
+
+                  return AppFrostedSurface(
+                    enabled: widget.appState.frostedBlurEnabled,
+                    intensity: widget.appState.blurIntensity,
+                    baseColor: barBg,
+                    isDark: isDark,
+                    frostedColor: useMaterialYou
+                        ? scheme.surfaceContainerHigh.withValues(
+                            alpha: (isDark
+                                    ? (0.64 - widget.appState.blurIntensity * 0.14)
+                                    : (0.74 - widget.appState.blurIntensity * 0.14))
+                                .clamp(0.45, 0.85),
+                          )
+                        : null,
+                    height: 60,
+                    padding: const EdgeInsets.all(5),
+                    borderRadius: BorderRadius.circular(34),
+                    border: Border.all(color: barBorder, width: 0.8),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.14),
+                        blurRadius: 18,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                    child: Stack(
                       children: [
                         LiquidPillIndicator(
-                          itemCount: 4,
-                          selectedIndex: _currentIndex,
+                          itemCount: navTabs.length,
+                          selectedIndex: activeIdx,
                           borderRadius: BorderRadius.circular(28),
                           color: activePillBg,
                           border: Border.all(
@@ -211,55 +277,38 @@ class _MainShellPageState extends State<MainShellPage> {
                         ),
                         Row(
                           children: [
-                            _NavBarIconItem(
-                              isSelected: _currentIndex == 0,
-                              onTap: () => _selectTab(0),
-                              builder: (color, size) => Icon(
-                                Icons.fitness_center_rounded,
-                                color: color,
-                                size: size,
+                            for (int i = 0; i < navTabs.length; i++)
+                              _NavBarIconItem(
+                                isSelected: activeIdx == i,
+                                onTap: () => _selectTab(i, navTabs),
+                                builder: (color, size) {
+                                  switch (navTabs[i].id) {
+                                    case 'running':
+                                      return RunningShoeIcon(color: color, size: size);
+                                    case 'measurements':
+                                      return _MuscularManIcon(color: color, size: size);
+                                    case 'progress':
+                                      return _StockUpIcon(color: color, size: size);
+                                    case 'home':
+                                    default:
+                                      return Icon(
+                                        Icons.fitness_center_rounded,
+                                        color: color,
+                                        size: size,
+                                      );
+                                  }
+                                },
+                                accentColor: accentColor,
+                                inactiveColor: inactiveColor,
                               ),
-                              accentColor: accentColor,
-                              inactiveColor: inactiveColor,
-                            ),
-                            _NavBarIconItem(
-                              isSelected: _currentIndex == 1,
-                              onTap: () => _selectTab(1),
-                              builder: (color, size) => RunningShoeIcon(
-                                color: color,
-                                size: size,
-                              ),
-                              accentColor: accentColor,
-                              inactiveColor: inactiveColor,
-                            ),
-                            _NavBarIconItem(
-                              isSelected: _currentIndex == 2,
-                              onTap: () => _selectTab(2),
-                              builder: (color, size) => _MuscularManIcon(
-                                color: color,
-                                size: size,
-                              ),
-                              accentColor: accentColor,
-                              inactiveColor: inactiveColor,
-                            ),
-                            _NavBarIconItem(
-                              isSelected: _currentIndex == 3,
-                              onTap: () => _selectTab(3),
-                              builder: (color, size) => _StockUpIcon(
-                                color: color,
-                                size: size,
-                              ),
-                              accentColor: accentColor,
-                              inactiveColor: inactiveColor,
-                            ),
                           ],
                         ),
                       ],
                     ),
-                );
-              },
+                  );
+                },
+              ),
             ),
-          ),
         ],
       ),
     );

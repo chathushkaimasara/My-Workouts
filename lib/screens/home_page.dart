@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart'; 
 import 'package:flutter/cupertino.dart'; 
 import 'package:flutter/services.dart'; 
@@ -15,6 +16,7 @@ import '../widgets/profile_avatar_button.dart';
 import '../widgets/frosted_surface.dart';
 import '../widgets/high_craft_transitions.dart';
 import 'workout_page.dart';
+import 'ai_workout_agent_sheet.dart';
 
 class HomePage extends StatefulWidget {
   final WorkoutState appState;
@@ -46,7 +48,7 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) return;
       final RenderBox? box =
           _headerKey.currentContext?.findRenderObject() as RenderBox?;
-      if (box != null && (box.size.height - _headerHeight).abs() > 0.5) {
+      if (box != null && box.hasSize && (box.size.height - _headerHeight).abs() > 0.5) {
         setState(() {
           _headerHeight = box.size.height;
         });
@@ -82,13 +84,20 @@ class _HomePageState extends State<HomePage> {
     _selectedDayIdNotifier.value = id;
 
     _menuOverlayEntry = OverlayEntry(
-      builder: (context) {
-        final d = widget.appState.days.firstWhere((day) => day.id == id, orElse: () => widget.appState.days.first);
+      builder: (overlayContext) {
+        final dayMatches = widget.appState.days.where((day) => day.id == id);
+        if (dayMatches.isEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _closeMenu();
+          });
+          return const SizedBox.shrink();
+        }
+        final d = dayMatches.first;
         
         bool hasImage = d.imagePath != null && d.imagePath!.isNotEmpty;
         final bool isDark = widget.appState.isDarkMode;
         final bool useMaterialYou = widget.appState.useMaterialYou;
-        final ColorScheme scheme = Theme.of(context).colorScheme;
+        final ColorScheme scheme = Theme.of(overlayContext).colorScheme;
 
         final Color textColor = useMaterialYou ? scheme.onSurface : (isDark ? Colors.white : Colors.black);
         final Color dialogBg = useMaterialYou ? scheme.surfaceContainerHigh : (isDark ? const Color(0xFF121212) : Colors.white);
@@ -115,7 +124,7 @@ class _HomePageState extends State<HomePage> {
                 blurIntensity: widget.appState.blurIntensity,
                 textColor: textColor,
                 onRename: () {
-                  final Size size = MediaQuery.sizeOf(context);
+                  final Size size = MediaQuery.sizeOf(overlayContext);
                   final Alignment align = size.width > 0 && size.height > 0
                       ? Alignment(
                           ((_menuPosition.dx / size.width) * 2.0 - 1.0).clamp(-1.0, 1.0),
@@ -123,6 +132,7 @@ class _HomePageState extends State<HomePage> {
                         )
                       : Alignment.center;
                   _closeMenu();
+                  if (!mounted) return;
                   _showRenameDialog(context, d, isDark, dialogBg, textColor, alignment: align);
                 },
                 onAddPicture: () {
@@ -142,12 +152,12 @@ class _HomePageState extends State<HomePage> {
                   _removeImage(d);
                 },
                 onPin: () {
-                  widget.appState.togglePinDay(d.id);
                   _closeMenu();
+                  widget.appState.togglePinDay(d.id);
                 },
                 onRemove: () {
-                  widget.appState.deleteDay(id);
                   _closeMenu();
+                  widget.appState.deleteDay(id);
                 },
               ),
             ],
@@ -159,31 +169,35 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _pickAndCropImage(WorkoutDay day, bool isDark) async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(source: ImageSource.gallery);
-    if (image != null) {
-      _cropImage(day, image.path, isDark);
-    }
+    try {
+      final ImagePicker picker = ImagePicker();
+      final XFile? image = await picker.pickImage(source: ImageSource.gallery);
+      if (!mounted || image == null) return;
+      await _cropImage(day, image.path, isDark);
+    } catch (_) {}
   }
 
   Future<void> _cropImage(WorkoutDay day, String sourcePath, bool isDark) async {
-    final croppedFile = await ImageCropper().cropImage(
-      sourcePath: sourcePath,
-      aspectRatio: const CropAspectRatio(ratioX: 16, ratioY: 10), 
-      uiSettings: [
-        AndroidUiSettings(
-          toolbarTitle: 'Position Picture',
-          toolbarColor: isDark ? const Color(0xFF121212) : Colors.white,
-          toolbarWidgetColor: isDark ? Colors.white : Colors.black,
-          initAspectRatio: CropAspectRatioPreset.ratio16x9,
-          lockAspectRatio: false,
-        ),
-      ],
-    );
+    try {
+      final croppedFile = await ImageCropper().cropImage(
+        sourcePath: sourcePath,
+        aspectRatio: const CropAspectRatio(ratioX: 16, ratioY: 10),
+        uiSettings: [
+          AndroidUiSettings(
+            toolbarTitle: 'Position Picture',
+            toolbarColor: isDark ? const Color(0xFF121212) : Colors.white,
+            toolbarWidgetColor: isDark ? Colors.white : Colors.black,
+            initAspectRatio: CropAspectRatioPreset.ratio16x9,
+            lockAspectRatio: false,
+          ),
+        ],
+      );
 
-    if (croppedFile != null) {
-      widget.appState.updateDayImage(day.id, croppedFile.path);
-    }
+      if (!mounted) return;
+      if (croppedFile != null) {
+        widget.appState.updateDayImage(day.id, croppedFile.path);
+      }
+    } catch (_) {}
   }
 
   void _editExistingImage(WorkoutDay day, bool isDark) {
@@ -655,6 +669,31 @@ class _HomePageState extends State<HomePage> {
                                   ),
                                 ),
                                 const SizedBox(width: 15),
+                                if (widget.appState.aiAgentEnabled) ...[
+                                  BouncingWidget(
+                                    onTap: () {
+                                      FocusManager.instance.primaryFocus?.unfocus();
+                                      Navigator.push(
+                                        context,
+                                        buildSlidePageRoute(
+                                          builder: (_) => AiWorkoutAgentPage(
+                                            appState: widget.appState,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                    child: SizedBox(
+                                      width: 44,
+                                      height: 44,
+                                      child: Icon(
+                                        Icons.auto_awesome_rounded,
+                                        color: textColor,
+                                        size: 22,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                ],
                                 ProfileAvatarButton(
                                   appState: widget.appState,
                                   textColor: textColor,
@@ -677,7 +716,7 @@ class _HomePageState extends State<HomePage> {
                               } else if (widgetName == 'calendar' && widget.appState.showCalendar) {
                                 return Padding(
                                   key: const ValueKey('home_widget_calendar'),
-                                  padding: const EdgeInsets.only(bottom: 20),
+                                  padding: const EdgeInsets.only(bottom: 13),
                                   child: _HomeCalendarWidget(
                                     isDark: isDark,
                                     useMaterialYou: useMaterialYou,
@@ -894,10 +933,10 @@ class _HomeCalendarWidgetState extends State<_HomeCalendarWidget> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(monthYear, style: TextStyle(color: widget.textColor, fontSize: 18, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 12),
+        const SizedBox(height: 5),
         RepaintBoundary(
           child: SizedBox(
-            height: 75,
+            height: 89,
             child: NotificationListener<ScrollUpdateNotification>(
               onNotification: (notification) {
                 if ((notification.metrics.pixels - _lastHapticOffset).abs() > 40) {
@@ -909,7 +948,7 @@ class _HomeCalendarWidgetState extends State<_HomeCalendarWidget> {
               child: ListView.builder(
                 controller: _calendarScrollController,
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 7),
                 physics: const BouncingScrollPhysics(),
                 itemCount: 30,
                 itemBuilder: (context, index) {
@@ -1016,12 +1055,15 @@ class _WorkoutTimerWidget extends StatefulWidget {
 
 enum TimerState { stopped, running, paused, finished }
 
-class _WorkoutTimerWidgetState extends State<_WorkoutTimerWidget> with SingleTickerProviderStateMixin {
+class _WorkoutTimerWidgetState extends State<_WorkoutTimerWidget> {
   TimerState _state = TimerState.stopped;
-  int _durationSeconds = 40; 
+  int _durationSeconds = 40;
   int _remainingSeconds = 40;
   Timer? _timer;
+  Timer? _saveDurationDebounce;
   late FixedExtentScrollController _pickerController;
+  Color? _cachedPickerTextColor;
+  List<Widget>? _cachedPickerChildren;
 
   DateTime _lastTapTime = DateTime.now();
 
@@ -1035,6 +1077,7 @@ class _WorkoutTimerWidgetState extends State<_WorkoutTimerWidget> with SingleTic
   @override
   void dispose() {
     _timer?.cancel();
+    _saveDurationDebounce?.cancel();
     _pickerController.dispose();
     super.dispose();
   }
@@ -1042,17 +1085,24 @@ class _WorkoutTimerWidgetState extends State<_WorkoutTimerWidget> with SingleTic
   Future<void> _loadSavedDuration() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final savedSecs = prefs.getInt('workout_timer_duration') ?? 40;
-      if (mounted) {
-        setState(() {
-          _durationSeconds = savedSecs;
-          _remainingSeconds = savedSecs;
-          _pickerController.jumpToItem((savedSecs ~/ 5) - 1);
+      final int savedSecs =
+          (prefs.getInt('workout_timer_duration') ?? 40).clamp(5, 300);
+      if (!mounted) return;
+      setState(() {
+        _durationSeconds = savedSecs;
+        _remainingSeconds = savedSecs;
+      });
+      final int targetItem = ((savedSecs ~/ 5) - 1).clamp(0, 59);
+      if (_pickerController.hasClients) {
+        _pickerController.jumpToItem(targetItem);
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _pickerController.hasClients) {
+            _pickerController.jumpToItem(targetItem);
+          }
         });
       }
-    } catch (e) {
-      debugPrint('Error loading timer pref: $e');
-    }
+    } catch (_) {}
   }
 
   void _handleTap() {
@@ -1209,54 +1259,58 @@ class _WorkoutTimerWidgetState extends State<_WorkoutTimerWidget> with SingleTic
           SizedBox(
             width: 60,
             height: 48,
-            child: IgnorePointer(
-              ignoring: _state == TimerState.running,
-              child: ShaderMask(
-                shaderCallback: (Rect bounds) {
-                  return const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.transparent, Colors.black, Colors.black, Colors.transparent],
-                    stops: [0.0, 0.35, 0.65, 1.0],
-                  ).createShader(bounds);
-                },
-                blendMode: BlendMode.dstIn,
-                child: CupertinoPicker(
-                  scrollController: _pickerController,
-                  itemExtent: 32,
-                  diameterRatio: 1.2,
-                  squeeze: 1.1,
-                  selectionOverlay: const CupertinoPickerDefaultSelectionOverlay(background: Colors.transparent),
-                  onSelectedItemChanged: (index) async {
-                    HapticFeedback.selectionClick(); 
-                    
-                    int newSecs = (index + 1) * 5;
-                    setState(() {
-                      _durationSeconds = newSecs;
-                      _remainingSeconds = newSecs; 
-                      _state = TimerState.stopped;
-                    });
-                    
-                    try {
-                      final prefs = await SharedPreferences.getInstance();
-                      await prefs.setInt('workout_timer_duration', newSecs);
-                    } catch (e) {
-                      debugPrint('Error saving timer pref: $e');
-                    }
+            child: RepaintBoundary(
+              child: IgnorePointer(
+                ignoring: _state == TimerState.running,
+                child: ShaderMask(
+                  shaderCallback: (Rect bounds) {
+                    return const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Colors.black, Colors.black, Colors.transparent],
+                      stops: [0.0, 0.35, 0.65, 1.0],
+                    ).createShader(bounds);
                   },
-                  children: List.generate(60, (index) {
-                    int secs = (index + 1) * 5;
-                    return Center(
-                      child: Text(
-                        '${secs}s',
-                        style: TextStyle(
-                          color: widget.textColor, 
-                          fontSize: 24, 
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    );
-                  }),
+                  blendMode: BlendMode.dstIn,
+                  child: CupertinoPicker(
+                    scrollController: _pickerController,
+                    itemExtent: 32,
+                    diameterRatio: 1.2,
+                    squeeze: 1.1,
+                    selectionOverlay: const CupertinoPickerDefaultSelectionOverlay(background: Colors.transparent),
+                    onSelectedItemChanged: (index) {
+                      HapticFeedback.selectionClick();
+                      final int newSecs = (index + 1) * 5;
+                      setState(() {
+                        _durationSeconds = newSecs;
+                        _remainingSeconds = newSecs;
+                        _state = TimerState.stopped;
+                      });
+                      _saveDurationDebounce?.cancel();
+                      _saveDurationDebounce = Timer(const Duration(milliseconds: 300), () async {
+                        try {
+                          final prefs = await SharedPreferences.getInstance();
+                          await prefs.setInt('workout_timer_duration', newSecs);
+                        } catch (_) {}
+                      });
+                    },
+                    children: (_cachedPickerTextColor == widget.textColor && _cachedPickerChildren != null)
+                        ? _cachedPickerChildren!
+                        : (_cachedPickerChildren = List<Widget>.generate(60, (index) {
+                            _cachedPickerTextColor = widget.textColor;
+                            final int secs = (index + 1) * 5;
+                            return Center(
+                              child: Text(
+                                '${secs}s',
+                                style: TextStyle(
+                                  color: widget.textColor,
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            );
+                          })),
+                  ),
                 ),
               ),
             ),
@@ -1303,11 +1357,25 @@ class _DayCardState extends State<_DayCard> {
   Offset _tapPosition = Offset.zero;
   Offset _localTapNormalized = Offset.zero;
   DateTime _downTime = DateTime.now();
+  late bool _wasSelected;
 
   @override
   void initState() {
     super.initState();
+    _wasSelected = widget.selectedIdNotifier.value == widget.day.id;
     widget.selectedIdNotifier.addListener(_onSelectionChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant _DayCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.selectedIdNotifier, widget.selectedIdNotifier)) {
+      oldWidget.selectedIdNotifier.removeListener(_onSelectionChanged);
+      _wasSelected = widget.selectedIdNotifier.value == widget.day.id;
+      widget.selectedIdNotifier.addListener(_onSelectionChanged);
+    } else if (oldWidget.day.id != widget.day.id) {
+      _wasSelected = widget.selectedIdNotifier.value == widget.day.id;
+    }
   }
 
   @override
@@ -1319,7 +1387,11 @@ class _DayCardState extends State<_DayCard> {
 
   void _onSelectionChanged() {
     if (!mounted) return;
-    setState(() {});
+    final bool isSelected = widget.selectedIdNotifier.value == widget.day.id;
+    if (isSelected != _wasSelected) {
+      _wasSelected = isSelected;
+      setState(() {});
+    }
   }
 
   void _handlePointerDown(PointerDownEvent event) {
@@ -1437,6 +1509,7 @@ class _DayCardState extends State<_DayCard> {
                       gaplessPlayback: true,
                       colorBlendMode: BlendMode.darken,
                       color: Colors.black.withValues(alpha: 0.4),
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
                     ),
                   Padding(
                     padding: const EdgeInsets.all(24.0),
@@ -1461,7 +1534,9 @@ class _DayCardState extends State<_DayCard> {
                               Icon(Icons.calendar_today, color: displayTextColor.withValues(alpha: 0.7), size: 12),
                               const SizedBox(width: 4),
                               Text(
-                                widget.day.scheduledDays.map((d) {
+                                widget.day.scheduledDays
+                                    .where((d) => d >= 1 && d <= 7)
+                                    .map((d) {
                                   const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
                                   return names[d - 1];
                                 }).join(', '),
@@ -1535,12 +1610,15 @@ class _DayFloatingMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
+    final Size screenSize = MediaQuery.sizeOf(context);
+    final screenWidth = screenSize.width;
     final ColorScheme scheme = Theme.of(context).colorScheme;
 
-    double menuHeight = hasImage ? 310.0 : 205.0; 
-    double topPos = (position.dy - menuHeight - 15).clamp(80.0, MediaQuery.of(context).size.height - menuHeight - 20);
-    double leftPos = (position.dx - 110).clamp(15.0, screenWidth - 235.0);
+    double menuHeight = hasImage ? 310.0 : 205.0;
+    final double maxTop = math.max(80.0, screenSize.height - menuHeight - 20.0);
+    final double maxLeft = math.max(15.0, screenWidth - 235.0);
+    double topPos = (position.dy - menuHeight - 15).clamp(80.0, maxTop);
+    double leftPos = (position.dx - 110).clamp(15.0, maxLeft);
 
     final Color menuBg = useMaterialYou ? scheme.surfaceContainer : (isDark ? const Color(0xFF1C1C1E) : Colors.white);
     final Color dividerColor = useMaterialYou ? scheme.outlineVariant : (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.1));

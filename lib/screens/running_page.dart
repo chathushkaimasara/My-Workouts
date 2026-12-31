@@ -61,6 +61,22 @@ class _RunningPageState extends State<RunningPage>
 
   bool _hasHandledStop = false;
   String? _lastSavedStopKey;
+  int _safeMoveRetryCount = 0;
+  final List<LatLng> _cachedRouteLatLngs = <LatLng>[];
+  static const int _maxSafeMoveRetries = 3;
+
+  static bool _isValidCoord(double? lat, double? lng) =>
+      lat != null &&
+      lng != null &&
+      lat.isFinite &&
+      lng.isFinite &&
+      lat >= -90.0 &&
+      lat <= 90.0 &&
+      lng >= -180.0 &&
+      lng <= 180.0;
+
+  static double _wrapLongitude(double lng) =>
+      ((lng + 180.0) % 360.0 + 360.0) % 360.0 - 180.0;
 
   static const LatLng _defaultCenter = LatLng(37.7749, -122.4194);
 
@@ -106,12 +122,15 @@ class _RunningPageState extends State<RunningPage>
 
     if (widget.appState.runLocationEnabled &&
         await RunTrackingService.hasLocationPermission()) {
+      if (!mounted) return;
       final fix = await RunTrackingService.getCurrentFix();
-      if (mounted && fix != null) {
+      if (mounted && fix != null && _isValidCoord(fix.lat, fix.lng)) {
         final pos = LatLng(fix.lat, fix.lng);
         _locationNotifier.value = pos;
         _accuracyNotifier.value = fix.accuracy;
-        if (_followUserNotifier.value && widget.appState.runMapEnabled) {
+        if (_followUserNotifier.value &&
+            widget.appState.runMapEnabled &&
+            widget.appState.runMapConsentAccepted) {
           _safeMoveMap(pos, 16.0);
         }
       }
@@ -130,6 +149,7 @@ class _RunningPageState extends State<RunningPage>
       }
       RunTrackingService.clearLastSnapshot();
       _snapshotNotifier.value = null;
+      _cachedRouteLatLngs.clear();
       _routePointsNotifier.value = const [];
       return;
     }
@@ -139,16 +159,26 @@ class _RunningPageState extends State<RunningPage>
 
     if (snapshot.isIncremental) {
       if (snapshot.routePoints.isNotEmpty) {
-        _routePointsNotifier.value = [
-          ..._routePointsNotifier.value,
-          ...snapshot.routePoints,
-        ];
+        final updated = List<RunPoint>.from(_routePointsNotifier.value);
+        for (final p in snapshot.routePoints) {
+          if (_isValidCoord(p.lat, p.lng)) {
+            updated.add(p);
+            _cachedRouteLatLngs.add(LatLng(p.lat, p.lng));
+          }
+        }
+        _routePointsNotifier.value = updated;
       }
     } else if (snapshot.routePoints.length != _routePointsNotifier.value.length) {
-      _routePointsNotifier.value = List<RunPoint>.from(snapshot.routePoints);
+      final valid = snapshot.routePoints
+          .where((p) => _isValidCoord(p.lat, p.lng))
+          .toList();
+      _cachedRouteLatLngs
+        ..clear()
+        ..addAll(valid.map((p) => LatLng(p.lat, p.lng)));
+      _routePointsNotifier.value = valid;
     }
 
-    if (snapshot.currentLat != null && snapshot.currentLng != null) {
+    if (_isValidCoord(snapshot.currentLat, snapshot.currentLng)) {
       final pos = LatLng(snapshot.currentLat!, snapshot.currentLng!);
       _locationNotifier.value = pos;
       _accuracyNotifier.value = snapshot.accuracyMeters;
@@ -196,9 +226,20 @@ class _RunningPageState extends State<RunningPage>
       final camera = _mapController.camera;
       startCenter = camera.center;
       startZoom = camera.zoom;
+      _safeMoveRetryCount = 0;
     } catch (_) {
+      if (_safeMoveRetryCount >= _maxSafeMoveRetries) {
+        _safeMoveRetryCount = 0;
+        return;
+      }
+      _safeMoveRetryCount++;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !widget.appState.runMapEnabled) return;
+        if (!mounted ||
+            !widget.appState.runMapEnabled ||
+            !widget.appState.runMapConsentAccepted) {
+          _safeMoveRetryCount = 0;
+          return;
+        }
         _safeMoveMap(target, clampedZoom, animate: true, duration: duration);
       });
       return;
@@ -222,7 +263,7 @@ class _RunningPageState extends State<RunningPage>
     if (distanceMeters > 50000) {
       animStartCenter = LatLng(
         (target.latitude + 0.008).clamp(-85.0, 85.0).toDouble(),
-        target.longitude - 0.008,
+        _wrapLongitude(target.longitude - 0.008),
       );
       animStartZoom = (clampedZoom - 2.0)
           .clamp(providerOpt.minZoom, providerOpt.maxZoom)
@@ -1818,7 +1859,12 @@ class _RunningPageState extends State<RunningPage>
       });
     }
 
-    final String providerKey = '${providerId}_${isDark}_${mapColorId}_$cartoApiKey';
+    // Key TileLayer on provider + light/dark URL mode + key hash so tint-only changes
+    // never tear down HTTP connections and the raw API key never appears in widget keys.
+    final bool useCartoDark =
+        mapColorId == 'auto' ? isDark : mapColorId != 'natural';
+    final String urlMode = providerId == 'carto' ? (useCartoDark ? 'dark' : 'light') : 'std';
+    final String providerKey = '${providerId}_${urlMode}_${cartoApiKey.hashCode}';
     if (_tileProviderKey != providerKey || _activeTileProvider == null) {
       _tileProviderKey = providerKey;
       _activeTileProvider = NetworkTileProvider(
@@ -1882,8 +1928,8 @@ class _RunningPageState extends State<RunningPage>
               child: ValueListenableBuilder<List<RunPoint>>(
                 valueListenable: _routePointsNotifier,
                 builder: (context, pts, _) {
-                  if (pts.length < 2) return const SizedBox.shrink();
-                  final latLngs = pts.map((p) => LatLng(p.lat, p.lng)).toList();
+                  if (_cachedRouteLatLngs.length < 2) return const SizedBox.shrink();
+                  final latLngs = List<LatLng>.unmodifiable(_cachedRouteLatLngs);
                   return PolylineLayer(
                     polylines: [
                       Polyline(
@@ -2353,6 +2399,9 @@ class _MapSettingsDialogState extends State<_MapSettingsDialog> {
                         const SizedBox(height: 6),
                         TextField(
                           controller: _apiController,
+                          obscureText: true,
+                          autocorrect: false,
+                          enableSuggestions: false,
                           style: TextStyle(color: widget.textColor, fontSize: 13),
                           cursorColor: widget.accent,
                           decoration: InputDecoration(
@@ -2545,6 +2594,7 @@ class _DistanceGoalDialogState extends State<_DistanceGoalDialog> {
   late bool _selectedMiles;
   late double _displayGoal;
   late final TextEditingController _customDistController;
+  static final RegExp _decimalRe = RegExp(r'^\d*\.?\d*');
 
   @override
   void initState() {
@@ -2733,6 +2783,10 @@ class _DistanceGoalDialogState extends State<_DistanceGoalDialog> {
                   TextField(
                     controller: _customDistController,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    maxLength: 6,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(_decimalRe),
+                    ],
                     style: TextStyle(
                       color: widget.textColor,
                       fontSize: 15,
@@ -2740,12 +2794,16 @@ class _DistanceGoalDialogState extends State<_DistanceGoalDialog> {
                     ),
                     cursorColor: widget.accent,
                     onChanged: (val) {
-                      final double parsed = double.tryParse(val.trim()) ?? 0.0;
+                      final double? parsed = double.tryParse(val.trim());
                       setState(() {
-                        _displayGoal = parsed > 0 ? parsed : 0.0;
+                        _displayGoal =
+                            (parsed != null && parsed.isFinite && parsed > 0)
+                                ? parsed.clamp(0.0, 200.0).toDouble()
+                                : 0.0;
                       });
                     },
                     decoration: InputDecoration(
+                      counterText: '',
                       filled: true,
                       fillColor: widget.cardBg,
                       hintText: 'Enter custom goal (0 = Open run)',

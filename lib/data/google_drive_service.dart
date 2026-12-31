@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:path_provider/path_provider.dart';
+import 'map_tile_config.dart';
 
 class GoogleAccountProfile {
   final String? displayName;
@@ -70,6 +73,12 @@ class GoogleDriveService {
   static final GoogleDriveService instance = GoogleDriveService._internal();
 
   static const String backupFileName = 'MyWorkouts_Backup.json';
+  static const int _maxBackupBytes = 25 * 1024 * 1024; // 25 MB
+  static const int _maxMetadataBytes = 1024 * 1024; // 1 MB
+  static const int _maxAvatarBytes = 5 * 1024 * 1024; // 5 MB
+  static const Duration _requestTimeout = Duration(seconds: 30);
+  static const Duration _connectTimeout = Duration(seconds: 10);
+  static final Random _secureRandom = Random.secure();
   static const List<String> requiredScopes = <String>[
     'email',
     'profile',
@@ -114,7 +123,7 @@ class GoogleDriveService {
       return false;
     }
 
-    if (_initialized) {
+    if (_initialized && _initializedServerClientId == effectiveClientId) {
       return true;
     }
 
@@ -187,9 +196,12 @@ class GoogleDriveService {
             : (e.description ?? 'Google Sign-In cancelled (${e.code.name})'),
       );
     } catch (e) {
-      return GoogleAuthResult(
+      if (kDebugMode) {
+        debugPrint('GoogleDriveService.signIn error: ${MapTileConfig.redactApiKey(e.toString())}');
+      }
+      return const GoogleAuthResult(
         success: false,
-        message: 'Google Sign-In failed: $e',
+        message: 'Google Sign-In failed. Please try again.',
       );
     }
   }
@@ -204,7 +216,9 @@ class GoogleDriveService {
         }
       }
     } catch (e) {
-      debugPrint('GoogleDriveService.signOut error: $e');
+      if (kDebugMode) {
+        debugPrint('GoogleDriveService.signOut error: ${e.runtimeType}');
+      }
     } finally {
       _currentAccount = null;
     }
@@ -233,22 +247,97 @@ class GoogleDriveService {
     return headers;
   }
 
+  bool _isAllowedAvatarHost(String host) {
+    final lower = host.toLowerCase();
+    return lower == 'googleusercontent.com' ||
+        lower.endsWith('.googleusercontent.com') ||
+        lower == 'ggpht.com' ||
+        lower.endsWith('.ggpht.com');
+  }
+
+  bool _looksLikeImageBytes(List<int> bytes) {
+    if (bytes.length < 12) return false;
+    // JPEG
+    if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) return true;
+    // PNG
+    if (bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return true;
+    }
+    // WebP (RIFF....WEBP)
+    if (bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return true;
+    }
+    return false;
+  }
+
+  Future<Uint8List?> _readResponseBytesCapped(
+    HttpClientResponse response,
+    int maxBytes,
+  ) async {
+    if (response.contentLength > maxBytes) {
+      return null;
+    }
+    final BytesBuilder builder = BytesBuilder(copy: false);
+    int total = 0;
+    await for (final chunk in response.timeout(_requestTimeout)) {
+      total += chunk.length;
+      if (total > maxBytes) {
+        return null;
+      }
+      builder.add(chunk);
+    }
+    return builder.takeBytes();
+  }
+
+  String _generateMultipartBoundary(String payload) {
+    for (int attempt = 0; attempt < 5; attempt++) {
+      final token = List<int>.generate(16, (_) => _secureRandom.nextInt(256))
+          .map((b) => b.toRadixString(16).padLeft(2, '0'))
+          .join();
+      final candidate = '----myworkouts_drive_$token';
+      if (!payload.contains(candidate)) return candidate;
+    }
+    return '----myworkouts_drive_${DateTime.now().microsecondsSinceEpoch}';
+  }
+
   Future<String?> _cacheProfilePhoto(String? url) async {
     if (url == null || url.trim().isEmpty) return null;
-    final HttpClient client = HttpClient();
-    client.connectionTimeout = const Duration(seconds: 8);
+    final Uri? parsed = Uri.tryParse(url.trim());
+    if (parsed == null ||
+        parsed.scheme != 'https' ||
+        parsed.host.isEmpty ||
+        !_isAllowedAvatarHost(parsed.host)) {
+      return null;
+    }
+    final HttpClient client = HttpClient()..connectionTimeout = _connectTimeout;
     try {
-      final request = await client.getUrl(Uri.parse(url));
-      final response = await request.close();
+      final request = await client.getUrl(parsed).timeout(_requestTimeout);
+      request.followRedirects = false;
+      final response = await request.close().timeout(_requestTimeout);
       if (response.statusCode != 200) return null;
-      final List<int> bytes = await consolidateHttpClientResponseBytes(response);
-      if (bytes.isEmpty) return null;
+      final Uint8List? bytes =
+          await _readResponseBytesCapped(response, _maxAvatarBytes);
+      if (bytes == null || bytes.isEmpty || !_looksLikeImageBytes(bytes)) {
+        return null;
+      }
       final dir = await getApplicationDocumentsDirectory();
       final File target = File('${dir.path}/google_profile_avatar.jpg');
       await target.writeAsBytes(bytes, flush: true);
       return target.path;
     } catch (e) {
-      debugPrint('GoogleDriveService._cacheProfilePhoto error: $e');
+      if (kDebugMode) {
+        debugPrint('GoogleDriveService._cacheProfilePhoto error: ${e.runtimeType}');
+      }
       return null;
     } finally {
       client.close(force: true);
@@ -266,7 +355,7 @@ class GoogleDriveService {
   Future<GoogleDriveBackupInfo?> _queryExistingBackupFile(
     Map<String, String> headers,
   ) async {
-    final HttpClient client = HttpClient();
+    final HttpClient client = HttpClient()..connectionTimeout = _connectTimeout;
     try {
       final Uri uri = Uri.https('www.googleapis.com', '/drive/v3/files', {
         'q': "name = '$backupFileName' and trashed = false",
@@ -274,13 +363,16 @@ class GoogleDriveService {
         'fields': 'files(id,name,modifiedTime,size)',
         'orderBy': 'modifiedTime desc',
       });
-      final req = await client.getUrl(uri);
+      final req = await client.getUrl(uri).timeout(_requestTimeout);
       headers.forEach(req.headers.set);
-      final resp = await req.close();
-      final body = await utf8.decoder.bind(resp).join();
+      final resp = await req.close().timeout(_requestTimeout);
       if (resp.statusCode < 200 || resp.statusCode >= 300) {
         return null;
       }
+      final Uint8List? rawBytes =
+          await _readResponseBytesCapped(resp, _maxMetadataBytes);
+      if (rawBytes == null) return null;
+      final String body = utf8.decode(rawBytes);
       final Map<String, dynamic> data =
           jsonDecode(body) as Map<String, dynamic>;
       final List files = data['files'] as List? ?? [];
@@ -296,7 +388,9 @@ class GoogleDriveService {
         sizeBytes: int.tryParse(first['size']?.toString() ?? '0') ?? 0,
       );
     } catch (e) {
-      debugPrint('GoogleDriveService._queryExistingBackupFile error: $e');
+      if (kDebugMode) {
+        debugPrint('GoogleDriveService._queryExistingBackupFile error: ${e.runtimeType}');
+      }
       return null;
     } finally {
       client.close(force: true);
@@ -328,24 +422,31 @@ class GoogleDriveService {
       }
 
       final existing = await _queryExistingBackupFile(headers);
-      final String boundary =
-          '----myworkouts_drive_${DateTime.now().millisecondsSinceEpoch}';
+      final List<int> payloadBytes = utf8.encode(jsonPayload);
+      if (payloadBytes.length > _maxBackupBytes) {
+        return const GoogleDriveOpResult(
+          success: false,
+          message: 'Backup payload exceeds the maximum allowed size.',
+        );
+      }
+      final String boundary = _generateMultipartBoundary(jsonPayload);
       final String metadataJson = jsonEncode({
         'name': backupFileName,
         'mimeType': 'application/json',
       });
 
-      final String multipartBody =
-          '--$boundary\r\n'
-          'Content-Type: application/json; charset=UTF-8\r\n\r\n'
-          '$metadataJson\r\n'
-          '--$boundary\r\n'
-          'Content-Type: application/json\r\n\r\n'
-          '$jsonPayload\r\n'
-          '--$boundary--\r\n';
-      final List<int> bodyBytes = utf8.encode(multipartBody);
+      final List<int> prefixBytes = utf8.encode(
+        '--$boundary\r\n'
+        'Content-Type: application/json; charset=UTF-8\r\n\r\n'
+        '$metadataJson\r\n'
+        '--$boundary\r\n'
+        'Content-Type: application/json\r\n\r\n',
+      );
+      final List<int> suffixBytes = utf8.encode('\r\n--$boundary--\r\n');
+      final int totalLength =
+          prefixBytes.length + payloadBytes.length + suffixBytes.length;
 
-      final HttpClient client = HttpClient();
+      final HttpClient client = HttpClient()..connectionTimeout = _connectTimeout;
       try {
         final Uri uri = existing == null
             ? Uri.https('www.googleapis.com', '/upload/drive/v3/files', {
@@ -354,33 +455,45 @@ class GoogleDriveService {
               })
             : Uri.https(
                 'www.googleapis.com',
-                '/upload/drive/v3/files/${existing.fileId}',
+                '/upload/drive/v3/files/${Uri.encodeComponent(existing.fileId)}',
                 {
                   'uploadType': 'multipart',
                   'fields': 'id,name,modifiedTime,size',
                 },
               );
         final req = existing == null
-            ? await client.postUrl(uri)
-            : await client.patchUrl(uri);
+            ? await client.postUrl(uri).timeout(_requestTimeout)
+            : await client.patchUrl(uri).timeout(_requestTimeout);
         headers.forEach(req.headers.set);
         req.headers.set(
           HttpHeaders.contentTypeHeader,
           'multipart/related; boundary=$boundary',
         );
-        req.headers.contentLength = bodyBytes.length;
-        req.add(bodyBytes);
+        req.headers.contentLength = totalLength;
+        req.add(prefixBytes);
+        req.add(payloadBytes);
+        req.add(suffixBytes);
 
-        final resp = await req.close();
-        final respText = await utf8.decoder.bind(resp).join();
+        final resp = await req.close().timeout(_requestTimeout);
+        final Uint8List? rawResp =
+            await _readResponseBytesCapped(resp, _maxMetadataBytes);
         if (resp.statusCode < 200 || resp.statusCode >= 300) {
+          if (kDebugMode) {
+            debugPrint('Drive upload failed HTTP ${resp.statusCode}');
+          }
           return GoogleDriveOpResult(
             success: false,
-            message: 'Drive upload failed (${resp.statusCode}): $respText',
+            message: 'Drive upload failed (HTTP ${resp.statusCode}).',
+          );
+        }
+        if (rawResp == null) {
+          return const GoogleDriveOpResult(
+            success: false,
+            message: 'Unexpected Drive upload response.',
           );
         }
         final Map<String, dynamic> decoded =
-            jsonDecode(respText) as Map<String, dynamic>;
+            jsonDecode(utf8.decode(rawResp)) as Map<String, dynamic>;
         final info = GoogleDriveBackupInfo(
           fileId: decoded['id']?.toString() ?? existing?.fileId ?? '',
           fileName: decoded['name']?.toString() ?? backupFileName,
@@ -388,7 +501,7 @@ class GoogleDriveService {
               ? DateTime.tryParse(decoded['modifiedTime'].toString())
               : DateTime.now(),
           sizeBytes: int.tryParse(decoded['size']?.toString() ?? '') ??
-              utf8.encode(jsonPayload).length,
+              payloadBytes.length,
         );
         return GoogleDriveOpResult(
           success: true,
@@ -399,9 +512,12 @@ class GoogleDriveService {
         client.close(force: true);
       }
     } catch (e) {
-      return GoogleDriveOpResult(
+      if (kDebugMode) {
+        debugPrint('GoogleDriveService.uploadBackup error: ${MapTileConfig.redactApiKey(e.toString())}');
+      }
+      return const GoogleDriveOpResult(
         success: false,
-        message: 'Google Drive upload error: $e',
+        message: 'Google Drive upload failed. Check your connection and try again.',
       );
     }
   }
@@ -437,23 +553,31 @@ class GoogleDriveService {
         );
       }
 
-      final HttpClient client = HttpClient();
+      final HttpClient client = HttpClient()..connectionTimeout = _connectTimeout;
       try {
         final Uri uri = Uri.https(
           'www.googleapis.com',
-          '/drive/v3/files/${existing.fileId}',
+          '/drive/v3/files/${Uri.encodeComponent(existing.fileId)}',
           {'alt': 'media'},
         );
-        final req = await client.getUrl(uri);
+        final req = await client.getUrl(uri).timeout(_requestTimeout);
         headers.forEach(req.headers.set);
-        final resp = await req.close();
-        final body = await utf8.decoder.bind(resp).join();
+        final resp = await req.close().timeout(_requestTimeout);
         if (resp.statusCode < 200 || resp.statusCode >= 300) {
           return GoogleDriveOpResult(
             success: false,
-            message: 'Drive download failed (${resp.statusCode})',
+            message: 'Drive download failed (HTTP ${resp.statusCode}).',
           );
         }
+        final Uint8List? rawBytes =
+            await _readResponseBytesCapped(resp, _maxBackupBytes);
+        if (rawBytes == null) {
+          return const GoogleDriveOpResult(
+            success: false,
+            message: 'Drive backup file exceeds the maximum allowed size.',
+          );
+        }
+        final String body = utf8.decode(rawBytes);
         return GoogleDriveOpResult(
           success: true,
           info: existing,
@@ -464,9 +588,12 @@ class GoogleDriveService {
         client.close(force: true);
       }
     } catch (e) {
-      return GoogleDriveOpResult(
+      if (kDebugMode) {
+        debugPrint('GoogleDriveService.downloadLatestBackup error: ${MapTileConfig.redactApiKey(e.toString())}');
+      }
+      return const GoogleDriveOpResult(
         success: false,
-        message: 'Google Drive download error: $e',
+        message: 'Google Drive download failed. Check your connection and try again.',
       );
     }
   }

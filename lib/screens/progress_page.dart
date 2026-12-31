@@ -46,31 +46,22 @@ class _ProgressPageState extends State<ProgressPage> {
 
   int _selectedTab = 0; // 0 = Exercises, 1 = Sessions
   late final PageController _tabPageController;
-  final ValueNotifier<String?> _selectedFilterNotifier = ValueNotifier(null); 
-  final ValueNotifier<bool> _pageReadyNotifier = ValueNotifier(false); 
-  
+  final ValueNotifier<String?> _selectedFilterNotifier = ValueNotifier(null);
+
   late ConfettiController _confettiController;
-  Timer? _readyTimer;
-  NetworkTileProvider? _dialogTileProvider;
-  String? _dialogTileProviderKey;
 
   @override
   void initState() {
     super.initState();
     _tabPageController = PageController(initialPage: 0);
     _confettiController = ConfettiController(duration: const Duration(seconds: 2));
-    _readyTimer = Timer(const Duration(milliseconds: 200), () {
-      if (mounted) _pageReadyNotifier.value = true;
-    });
   }
 
   @override
   void dispose() {
-    _readyTimer?.cancel();
     _tabPageController.dispose();
     _confettiController.dispose();
     _selectedFilterNotifier.dispose();
-    _pageReadyNotifier.dispose();
     super.dispose();
   }
 
@@ -270,7 +261,7 @@ class _ProgressPageState extends State<ProgressPage> {
                               child: LivePulseDot(
                                 color: liveFabDot,
                                 size: 7.5,
-                                isAnimating: true,
+                                isAnimating: showHealthFab,
                               ),
                             ),
                         ],
@@ -307,17 +298,14 @@ class _ProgressPageState extends State<ProgressPage> {
                             );
                           }
 
-                          return ValueListenableBuilder<bool>(
-                            valueListenable: _pageReadyNotifier,
-                            builder: (context, isReady, _) {
-                              return ListView.builder(
-                                physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-                                cacheExtent: 600,
-                                padding: EdgeInsets.only(top: exercisesTopPadding, bottom: widget.showBackButton ? 40 : 120, left: 20, right: 20),
-                                itemCount: exercises.length,
-                                itemBuilder: (context, index) {
-                                  String name = exercises[index];
-                                  List<WeightRecord> records = widget.appState.exerciseProgress[name] ?? [];
+                          return ListView.builder(
+                            physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                            cacheExtent: 600,
+                            padding: EdgeInsets.only(top: exercisesTopPadding, bottom: widget.showBackButton ? 40 : 120, left: 20, right: 20),
+                            itemCount: exercises.length,
+                            itemBuilder: (context, index) {
+                              String name = exercises[index];
+                              List<WeightRecord> records = widget.appState.exerciseProgress[name] ?? [];
                                   
                                   String displayWeight = "--";
                                   if (records.isNotEmpty) {
@@ -428,8 +416,6 @@ class _ProgressPageState extends State<ProgressPage> {
                                   return cardWidget;
                                 },
                               );
-                            },
-                          );
                         },
                       ),
                     ),
@@ -1773,95 +1759,15 @@ class _ProgressPageState extends State<ProgressPage> {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(18),
                         child: canUseLiveMap
-                            ? (() {
-                                final providerId = widget.appState.runMapProvider;
-                                final providerOpt = MapTileConfig.getOption(providerId);
-                                final mapColorId = widget.appState.runMapColorId;
-                                final customMapColor = widget.appState.runMapCustomColorValue;
-                                final tileUrl = MapTileConfig.buildTileUrl(
-                                  providerId: providerId,
-                                  isDark: isDark,
-                                  cartoApiKey: widget.appState.runCartoApiKey,
-                                  mapColorId: mapColorId,
-                                );
-                                final subdomains = MapTileConfig.getSubdomains(providerId);
-                                final providerCacheKey = '${providerId}_$isDark';
-                                if (_dialogTileProviderKey != providerCacheKey ||
-                                    _dialogTileProvider == null) {
-                                  _dialogTileProviderKey = providerCacheKey;
-                                  _dialogTileProvider = NetworkTileProvider(
-                                    headers: MapTileConfig.buildHeaders(),
-                                  );
-                                }
-                                Widget layer = TileLayer(
-                                  urlTemplate: tileUrl,
-                                  subdomains: subdomains,
-                                  tileProvider: _dialogTileProvider!,
-                                  userAgentPackageName: 'com.chathushka.workouts',
-                                  minZoom: providerOpt.minZoom,
-                                  maxZoom: providerOpt.maxZoom,
-                                  maxNativeZoom: providerOpt.maxNativeZoom,
-                                  evictErrorTileStrategy: EvictErrorTileStrategy.dispose,
-                                );
-                                final ColorFilter? colorFilter = MapTileConfig.resolveColorFilter(
-                                  providerId: providerId,
-                                  isDark: isDark,
-                                  mapColorId: mapColorId,
-                                  customColorValue: customMapColor,
-                                );
-                                if (colorFilter != null) {
-                                  layer = ColorFiltered(
-                                    colorFilter: colorFilter,
-                                    child: layer,
-                                  );
-                                }
-                                return RepaintBoundary(
-                                  child: FlutterMap(
-                                    options: MapOptions(
-                                      minZoom: providerOpt.minZoom,
-                                      maxZoom: providerOpt.maxZoom,
-                                      interactionOptions: const InteractionOptions(
-                                        flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-                                      ),
-                                      initialCameraFit: CameraFit.bounds(
-                                        bounds: LatLngBounds.fromPoints(mapPoints),
-                                        padding: const EdgeInsets.all(24),
-                                        maxZoom: providerOpt.maxZoom,
-                                      ),
-                                    ),
-                                    children: [
-                                      layer,
-                                      PolylineLayer(
-                                        polylines: [
-                                          Polyline(points: mapPoints, strokeWidth: 4.5, color: routeColor),
-                                        ],
-                                      ),
-                                      Align(
-                                        alignment: Alignment.bottomLeft,
-                                        child: IgnorePointer(
-                                          child: Padding(
-                                            padding: const EdgeInsets.all(6),
-                                            child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: (isDark ? Colors.black : Colors.white).withValues(alpha: 0.65),
-                                                borderRadius: BorderRadius.circular(6),
-                                              ),
-                                              child: Text(
-                                                providerOpt.attribution,
-                                                style: TextStyle(
-                                                  color: isDark ? Colors.white70 : Colors.black87,
-                                                  fontSize: 8.5,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              })()
+                            ? _RunDetailMapView(
+                                providerId: widget.appState.runMapProvider,
+                                isDark: isDark,
+                                cartoApiKey: widget.appState.runCartoApiKey,
+                                mapColorId: widget.appState.runMapColorId,
+                                customMapColor: widget.appState.runMapCustomColorValue,
+                                mapPoints: mapPoints,
+                                routeColor: routeColor,
+                              )
                             : RoutePreviewCanvas(
                                 points: run.routePoints,
                                 routeColor: routeColor,
@@ -2495,8 +2401,9 @@ class _ProgressPageState extends State<ProgressPage> {
     final double maxY = math.min(240.0, (maxVal + 10).toDouble());
     const Color hrColor = Color(0xFFEF4444);
 
-    return LineChart(
-      LineChartData(
+    return RepaintBoundary(
+      child: LineChart(
+        LineChartData(
         minY: minY,
         maxY: maxY > minY ? maxY : minY + 20,
         gridData: const FlGridData(show: false),
@@ -2528,6 +2435,7 @@ class _ProgressPageState extends State<ProgressPage> {
             ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -2659,7 +2567,12 @@ class _ChartPageState extends State<ChartPage> {
   bool _show1RM = false;
   String _timeFilter = 'ALL'; 
   
-  bool _isNavigating = true; 
+  static const List<String> _monthNames = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  bool _isNavigating = true;
+  bool _popScheduled = false; 
 
   @override
   void initState() {
@@ -2747,7 +2660,12 @@ class _ChartPageState extends State<ChartPage> {
         
         List<WeightRecord> rawRecords = widget.appState.exerciseProgress[widget.exerciseName] ?? [];
         if (rawRecords.isEmpty && !_isNavigating) {
-          WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) Navigator.pop(context); });
+          if (!_popScheduled) {
+            _popScheduled = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) Navigator.pop(context);
+            });
+          }
           return const Scaffold(backgroundColor: Colors.black, body: Center(child: CircularProgressIndicator()));
         }
 
@@ -2801,8 +2719,7 @@ class _ChartPageState extends State<ChartPage> {
         final Color tooltipBgColor = useMaterialYou ? scheme.inverseSurface : (isDark ? Colors.white : Colors.black);
         final Color tooltipTextColor = useMaterialYou ? scheme.onInverseSurface : (isDark ? Colors.black : Colors.white);
 
-        final double topPadding = MediaQuery.of(context).padding.top + 90.0;
-        final List<String> monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        final double topPadding = MediaQuery.paddingOf(context).top + 90.0;
 
         return Scaffold(
           backgroundColor: bgColor,
@@ -2934,7 +2851,7 @@ class _ChartPageState extends State<ChartPage> {
                                                         getTooltipColor: (touchedSpot) => tooltipBgColor,
                                                         getTooltipItems: (touchedSpots) {
                                                           return touchedSpots.map((spot) {
-                                                            int index = spot.x.toInt();
+                                                            final int index = spot.x.toInt().clamp(0, currentRecords.length - 1);
                                                             WeightRecord originalRecord = currentRecords[index];
                                                             
                                                             String lbl = _show1RM 
@@ -2983,7 +2900,7 @@ class _ChartPageState extends State<ChartPage> {
 
                             Column(
                               children: rawRecords.reversed.map((record) {
-                                String dateStr = "${monthNames[record.date.month - 1]} ${record.date.day}, ${record.date.year}";
+                                String dateStr = "${_monthNames[record.date.month - 1]} ${record.date.day}, ${record.date.year}";
                                 return _AnimatedLogItem(
                                   key: ObjectKey(record), 
                                   record: record,
@@ -3246,6 +3163,7 @@ class _RecordSetDialogState extends State<_RecordSetDialog> {
                           ),
                           cursorColor: textColor,
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          maxLength: 7,
                           inputFormatters: [
                             FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
                           ],
@@ -3253,6 +3171,7 @@ class _RecordSetDialogState extends State<_RecordSetDialog> {
                           selectAllOnFocus: false,
                           onChanged: (_) => _shakeController.clearError(),
                           decoration: InputDecoration(
+                            counterText: '',
                             labelText: 'Weight',
                             labelStyle: TextStyle(
                               color: hintColor,
@@ -3282,9 +3201,11 @@ class _RecordSetDialogState extends State<_RecordSetDialog> {
                           ),
                           cursorColor: textColor,
                           keyboardType: TextInputType.number,
+                          maxLength: 4,
                           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                           selectAllOnFocus: false,
                           decoration: InputDecoration(
+                            counterText: '',
                             labelText: 'Reps',
                             labelStyle: TextStyle(
                               color: hintColor,
@@ -3329,17 +3250,22 @@ class _RecordSetDialogState extends State<_RecordSetDialog> {
               onTap: () {
                 final String rawWeight = _weightController.text.trim();
                 final double? weight = double.tryParse(rawWeight);
-                if (rawWeight.isEmpty || weight == null || weight <= 0) {
+                if (rawWeight.isEmpty ||
+                    weight == null ||
+                    !weight.isFinite ||
+                    weight <= 0 ||
+                    weight > 2000.0) {
                   _shakeController.shake('Enter weight');
                   return;
                 }
-                final int reps = int.tryParse(_repsController.text.trim()) ?? 1;
+                final int rawReps = int.tryParse(_repsController.text.trim()) ?? 1;
+                final int reps = rawReps.clamp(1, 1000);
                 FocusManager.instance.primaryFocus?.unfocus();
                 final bool isPR = widget.appState.addWeightRecord(
                   widget.exerciseName,
                   weight,
                   currentUnit,
-                  reps > 0 ? reps : 1,
+                  reps,
                 );
                 Navigator.pop(context);
                 if (isPR) {
@@ -3357,6 +3283,146 @@ class _RecordSetDialogState extends State<_RecordSetDialog> {
           ],
         );
       },
+    );
+  }
+}
+
+/// Owns a dedicated [NetworkTileProvider] per dialog instance so closing and
+/// reopening the Run Detail dialog never passes a disposed HTTP client to [TileLayer].
+class _RunDetailMapView extends StatefulWidget {
+  final String providerId;
+  final bool isDark;
+  final String cartoApiKey;
+  final String mapColorId;
+  final int customMapColor;
+  final List<LatLng> mapPoints;
+  final Color routeColor;
+
+  const _RunDetailMapView({
+    required this.providerId,
+    required this.isDark,
+    required this.cartoApiKey,
+    required this.mapColorId,
+    required this.customMapColor,
+    required this.mapPoints,
+    required this.routeColor,
+  });
+
+  @override
+  State<_RunDetailMapView> createState() => _RunDetailMapViewState();
+}
+
+class _RunDetailMapViewState extends State<_RunDetailMapView> {
+  late NetworkTileProvider _tileProvider;
+  late String _providerKey;
+
+  String _computeKey() {
+    final bool useCartoDark =
+        widget.mapColorId == 'auto' ? widget.isDark : widget.mapColorId != 'natural';
+    final String styleKey = widget.providerId == 'carto' ? (useCartoDark ? 'd' : 'l') : 's';
+    return '${widget.providerId}|$styleKey|${widget.cartoApiKey.hashCode}';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _providerKey = _computeKey();
+    _tileProvider = NetworkTileProvider(headers: MapTileConfig.buildHeaders());
+  }
+
+  @override
+  void didUpdateWidget(covariant _RunDetailMapView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final String nextKey = _computeKey();
+    if (nextKey != _providerKey) {
+      _providerKey = nextKey;
+      _tileProvider = NetworkTileProvider(headers: MapTileConfig.buildHeaders());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final providerOpt = MapTileConfig.getOption(widget.providerId);
+    final tileUrl = MapTileConfig.buildTileUrl(
+      providerId: widget.providerId,
+      isDark: widget.isDark,
+      cartoApiKey: widget.cartoApiKey,
+      mapColorId: widget.mapColorId,
+    );
+    final subdomains = MapTileConfig.getSubdomains(widget.providerId);
+    Widget layer = TileLayer(
+      key: ValueKey(_providerKey),
+      urlTemplate: tileUrl,
+      subdomains: subdomains,
+      tileProvider: _tileProvider,
+      userAgentPackageName: 'com.chathushka.workouts',
+      minZoom: providerOpt.minZoom,
+      maxZoom: providerOpt.maxZoom,
+      maxNativeZoom: providerOpt.maxNativeZoom,
+      evictErrorTileStrategy: EvictErrorTileStrategy.dispose,
+    );
+    final ColorFilter? colorFilter = MapTileConfig.resolveColorFilter(
+      providerId: widget.providerId,
+      isDark: widget.isDark,
+      mapColorId: widget.mapColorId,
+      customColorValue: widget.customMapColor,
+    );
+    if (colorFilter != null) {
+      layer = ColorFiltered(
+        colorFilter: colorFilter,
+        child: layer,
+      );
+    }
+    return RepaintBoundary(
+      child: FlutterMap(
+        options: MapOptions(
+          minZoom: providerOpt.minZoom,
+          maxZoom: providerOpt.maxZoom,
+          interactionOptions: const InteractionOptions(
+            flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+          ),
+          initialCameraFit: CameraFit.bounds(
+            bounds: LatLngBounds.fromPoints(widget.mapPoints),
+            padding: const EdgeInsets.all(24),
+            maxZoom: providerOpt.maxZoom,
+          ),
+        ),
+        children: [
+          layer,
+          PolylineLayer(
+            polylines: [
+              Polyline(
+                points: widget.mapPoints,
+                strokeWidth: 4.5,
+                color: widget.routeColor,
+              ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.bottomLeft,
+            child: IgnorePointer(
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: (widget.isDark ? Colors.black : Colors.white)
+                        .withValues(alpha: 0.65),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    providerOpt.attribution,
+                    style: TextStyle(
+                      color: widget.isDark ? Colors.white70 : Colors.black87,
+                      fontSize: 8.5,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

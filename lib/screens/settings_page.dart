@@ -11,6 +11,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import '../data/app_icon_service.dart';
 import '../data/app_legal_notices.dart';
+import '../data/gemini_workout_agent.dart';
 import '../state/workout_state.dart';
 import '../widgets/anchored_popup.dart';
 import '../widgets/body_profile_dialog.dart';
@@ -20,6 +21,7 @@ import '../widgets/live_pulse_dot.dart';
 import 'theme_selection_page.dart';
 import 'measurements_page.dart';
 import 'google_health_page.dart';
+import 'ai_workout_agent_sheet.dart';
 import '../widgets/animated_entrance.dart';
 import '../widgets/frosted_surface.dart';
 
@@ -34,6 +36,8 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   final ValueNotifier<String> _appVersionNotifier = ValueNotifier<String>('Version 2.6.0');
+  bool _isPickingImage = false;
+  bool _isFileBackupBusy = false;
 
   @override
   void initState() {
@@ -63,22 +67,35 @@ class _SettingsPageState extends State<SettingsPage> {
   }
   
   Future<void> _launchUrl(String urlString) async {
-    final Uri url = Uri.parse(urlString);
-    if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-      debugPrint('Could not launch $urlString');
+    try {
+      final Uri? url = Uri.tryParse(urlString);
+      if (url == null ||
+          (url.scheme != 'https' && url.scheme != 'http') ||
+          !url.hasAuthority) {
+        return;
+      }
+      if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
+        if (kDebugMode) debugPrint('Could not launch external URL');
+      }
+    } catch (_) {
+      if (kDebugMode) debugPrint('Failed to launch external URL');
     }
   }
 
   Future<void> _launchEmail() async {
-    final Uri emailLaunchUri = Uri(
-      scheme: 'mailto',
-      path: 'chathushkapromaxx@gmail.com',
-      query: _encodeQueryParameters(<String, String>{
-        'subject': 'My Workout App - Support & Feedback',
-      }),
-    );
-    if (!await launchUrl(emailLaunchUri)) {
-      debugPrint('Could not launch email app');
+    try {
+      final Uri emailLaunchUri = Uri(
+        scheme: 'mailto',
+        path: 'chathushkapromaxx@gmail.com',
+        query: _encodeQueryParameters(<String, String>{
+          'subject': 'My Workout App - Support & Feedback',
+        }),
+      );
+      if (!await launchUrl(emailLaunchUri)) {
+        if (kDebugMode) debugPrint('Could not launch email app');
+      }
+    } catch (_) {
+      if (kDebugMode) debugPrint('Failed to launch email app');
     }
   }
 
@@ -90,34 +107,78 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _pickAndCropProfileImage(bool isDark) async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(source: ImageSource.gallery);
-    
-    if (image != null && mounted) {
-      final croppedFile = await ImageCropper().cropImage(
-        sourcePath: image.path,
-        aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1), 
-        uiSettings: [
-          AndroidUiSettings(
-            toolbarTitle: 'Profile Picture',
-            toolbarColor: isDark ? const Color(0xFF121212) : Colors.white,
-            toolbarWidgetColor: isDark ? Colors.white : Colors.black,
-            initAspectRatio: CropAspectRatioPreset.square,
-            lockAspectRatio: true,
-            cropStyle: CropStyle.circle, 
+    if (_isPickingImage) return;
+    _isPickingImage = true;
+    try {
+      final ImagePicker picker = ImagePicker();
+      final XFile? image = await picker.pickImage(source: ImageSource.gallery);
+      if (image != null && mounted) {
+        final croppedFile = await ImageCropper().cropImage(
+          sourcePath: image.path,
+          aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+          uiSettings: [
+            AndroidUiSettings(
+              toolbarTitle: 'Profile Picture',
+              toolbarColor: isDark ? const Color(0xFF121212) : Colors.white,
+              toolbarWidgetColor: isDark ? Colors.white : Colors.black,
+              initAspectRatio: CropAspectRatioPreset.square,
+              lockAspectRatio: true,
+              cropStyle: CropStyle.circle,
+            ),
+            IOSUiSettings(
+              title: 'Profile Picture',
+              aspectRatioLockEnabled: true,
+              cropStyle: CropStyle.circle,
+            ),
+          ],
+        );
+
+        if (croppedFile != null && mounted) {
+          widget.appState.updateProfileImage(croppedFile.path);
+        }
+      }
+    } catch (_) {
+      if (kDebugMode) debugPrint('Error picking/cropping profile image');
+    } finally {
+      _isPickingImage = false;
+    }
+  }
+
+  Future<bool> _confirmRestoreAction(
+    BuildContext context, {
+    required String title,
+    required String message,
+    required Color dialogBg,
+    required Color textColor,
+    required Color subTextColor,
+  }) async {
+    final bool? confirmed = await showAnchoredGeneralDialog<bool>(
+      context: context,
+      builder: (dlgCtx) => AlertDialog(
+        backgroundColor: dialogBg,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Text(title, style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+        content: Text(message, style: TextStyle(color: subTextColor, fontSize: 14)),
+        actions: [
+          BouncingWidget(
+            onTap: () => Navigator.pop(dlgCtx, false),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Text('Cancel', style: TextStyle(color: subTextColor)),
+            ),
           ),
-          IOSUiSettings(
-            title: 'Profile Picture',
-            aspectRatioLockEnabled: true,
-            cropStyle: CropStyle.circle, 
+          BouncingWidget(
+            onTap: () => Navigator.pop(dlgCtx, true),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Text('Restore', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+            ),
           ),
         ],
-      );
-
-      if (croppedFile != null && mounted) {
-        widget.appState.updateProfileImage(croppedFile.path);
-      }
-    }
+      ),
+    );
+    return confirmed == true;
   }
 
   void _showEditNameDialog(
@@ -1138,7 +1199,12 @@ class _SettingsPageState extends State<SettingsPage> {
                                                     children: [
                                                       Flexible(
                                                         child: Text(
-                                                          appThemePresets.firstWhere((p) => p.id == widget.appState.themePresetId).name, 
+                                                          appThemePresets
+                                                              .firstWhere(
+                                                                (p) => p.id == widget.appState.themePresetId,
+                                                                orElse: () => appThemePresets.first,
+                                                              )
+                                                              .name, 
                                                           style: TextStyle(color: subTextColor, fontSize: 13.5),
                                                           overflow: TextOverflow.ellipsis,
                                                         ),
@@ -1506,6 +1572,305 @@ class _SettingsPageState extends State<SettingsPage> {
 
                     const SizedBox(height: 22),
 
+                    // NAVIGATION PAGES VISIBILITY
+                    _buildSectionLabel('Navigation Pages', subTextColor),
+                    RepaintBoundary(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: cardColor,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: !isDark && isPremiumBlack
+                              ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]
+                              : [],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.fitness_center_rounded, color: subTextColor, size: 22),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Text(
+                                      'Home',
+                                      style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                                  Text(
+                                    'Always on',
+                                    style: TextStyle(color: subTextColor, fontSize: 12.5),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Divider(height: 1, color: dividerColor, indent: 54),
+                            _buildHomescreenToggleRow(
+                              key: const Key('settings_toggle_nav_running'),
+                              icon: Icons.directions_run_rounded,
+                              title: 'Running',
+                              value: widget.appState.showRunningTab,
+                              onToggle: widget.appState.toggleRunningTab,
+                              textColor: textColor,
+                              activeToggleColor: activeToggleColor,
+                              activeThumbColor: activeThumbColor,
+                              inactiveTrackColor: inactiveTrackColor,
+                            ),
+                            Divider(height: 1, color: dividerColor, indent: 54),
+                            _buildHomescreenToggleRow(
+                              key: const Key('settings_toggle_nav_measurements'),
+                              icon: Icons.straighten,
+                              title: 'Measurements',
+                              value: widget.appState.showMeasurementsTab,
+                              onToggle: widget.appState.toggleMeasurementsTab,
+                              textColor: textColor,
+                              activeToggleColor: activeToggleColor,
+                              activeThumbColor: activeThumbColor,
+                              inactiveTrackColor: inactiveTrackColor,
+                            ),
+                            Divider(height: 1, color: dividerColor, indent: 54),
+                            _buildHomescreenToggleRow(
+                              key: const Key('settings_toggle_nav_progress'),
+                              icon: Icons.show_chart_rounded,
+                              title: 'Progress',
+                              value: widget.appState.showProgressTab,
+                              onToggle: widget.appState.toggleProgressTab,
+                              textColor: textColor,
+                              activeToggleColor: activeToggleColor,
+                              activeThumbColor: activeThumbColor,
+                              inactiveTrackColor: inactiveTrackColor,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 22),
+
+                    // AI WORKOUT AGENT (OFF BY DEFAULT - ONLINE OPT-IN)
+                    _buildSectionLabel('AI Workout Agent', subTextColor),
+                    RepaintBoundary(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: cardColor,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: !isDark && isPremiumBlack
+                              ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]
+                              : [],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Builder(
+                              builder: (aiToggleCtx) {
+                                final bool aiOn = widget.appState.aiAgentEnabled;
+                                return _buildHomescreenToggleRow(
+                                  key: const Key('settings_toggle_ai_agent'),
+                                  icon: Icons.auto_awesome_rounded,
+                                  title: 'Enable AI Agent (Uses Data)',
+                                  value: aiOn,
+                                  onToggle: () async {
+                                    if (aiOn) {
+                                      widget.appState.disableAiAgent();
+                                    } else {
+                                      final bool ok = await showAiEnableWarningDialog(
+                                        context: context,
+                                        appState: widget.appState,
+                                        anchorContext: aiToggleCtx,
+                                      );
+                                      if (ok && mounted) {
+                                        widget.appState.enableAiAgentWithConsent();
+                                      }
+                                    }
+                                  },
+                                  textColor: textColor,
+                                  activeToggleColor: activeToggleColor,
+                                  activeThumbColor: activeThumbColor,
+                                  inactiveTrackColor: inactiveTrackColor,
+                                );
+                              },
+                            ),
+                            if (widget.appState.aiAgentEnabled) ...[
+                              Divider(height: 1, color: dividerColor, indent: 54),
+                              Builder(
+                                builder: (keyRowCtx) {
+                                  final bool hasKey =
+                                      widget.appState.geminiApiKey.trim().isNotEmpty;
+                                  return BouncingWidget(
+                                    onTap: () => showGeminiApiKeyDialog(
+                                      context: context,
+                                      appState: widget.appState,
+                                      anchorContext: keyRowCtx,
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 18, vertical: 14),
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.key_rounded,
+                                              color: textColor, size: 22),
+                                          const SizedBox(width: 14),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  'Gemini API Key',
+                                                  style: TextStyle(
+                                                    color: textColor,
+                                                    fontSize: 16,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  'Device only • Excluded from backups',
+                                                  style: TextStyle(
+                                                    color: subTextColor,
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Text(
+                                            hasKey ? 'Configured' : 'Add Key',
+                                            style: TextStyle(
+                                              color: hasKey
+                                                  ? const Color(0xFF22C55E)
+                                                  : subTextColor,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Icon(Icons.arrow_forward_ios,
+                                              color: subTextColor, size: 15),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                              Divider(height: 1, color: dividerColor, indent: 54),
+                              BouncingWidget(
+                                onTap: () => showGeminiModelPicker(
+                                  context: context,
+                                  appState: widget.appState,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 18, vertical: 14),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.memory_rounded,
+                                          color: textColor, size: 22),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Text(
+                                          'Model',
+                                          style: TextStyle(
+                                            color: textColor,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        GeminiWorkoutAgent.optionFor(
+                                          widget.appState.geminiModel,
+                                        ).label,
+                                        style: TextStyle(
+                                          color: subTextColor,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        Icons.unfold_more_rounded,
+                                        color: subTextColor,
+                                        size: 16,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              Divider(height: 1, color: dividerColor, indent: 54),
+                              BouncingWidget(
+                                onTap: () => Navigator.push(
+                                  context,
+                                  buildSlidePageRoute(
+                                    builder: (_) => AiWorkoutAgentPage(
+                                        appState: widget.appState),
+                                  ),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 18, vertical: 14),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.chat_bubble_outline_rounded,
+                                          color: textColor, size: 22),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Text(
+                                          'Open AI Workout Agent',
+                                          style: TextStyle(
+                                            color: textColor,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      Icon(Icons.arrow_forward_ios,
+                                          color: subTextColor, size: 15),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                            Divider(height: 1, color: dividerColor, indent: 54),
+                            BouncingWidget(
+                              onTap: () => Navigator.push(
+                                context,
+                                buildSlidePageRoute(
+                                  builder: (_) => AiApiKeyGuidePage(
+                                      appState: widget.appState),
+                                ),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 18, vertical: 14),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.menu_book_outlined,
+                                        color: textColor, size: 22),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: Text(
+                                        'How to Get a Gemini API Key',
+                                        style: TextStyle(
+                                          color: textColor,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    Icon(Icons.arrow_forward_ios,
+                                        color: subTextColor, size: 15),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 22),
+
                     // TRACKING & MEASUREMENTS
                     _buildSectionLabel('Health & Tracking', subTextColor),
                     RepaintBoundary(
@@ -1726,7 +2091,15 @@ class _SettingsPageState extends State<SettingsPage> {
                           ),
                           Divider(height: 1, color: dividerColor, indent: 54),
                           BouncingWidget(
-                            onTap: () => widget.appState.exportData(),
+                            onTap: () async {
+                              if (_isFileBackupBusy) return;
+                              _isFileBackupBusy = true;
+                              try {
+                                await widget.appState.exportData();
+                              } finally {
+                                _isFileBackupBusy = false;
+                              }
+                            },
                             child: Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                               child: Row(
@@ -1750,7 +2123,24 @@ class _SettingsPageState extends State<SettingsPage> {
                           ),
                           Divider(height: 1, color: dividerColor, indent: 54),
                           BouncingWidget(
-                            onTap: () => widget.appState.importData(),
+                            onTap: () async {
+                              if (_isFileBackupBusy) return;
+                              final bool confirmed = await _confirmRestoreAction(
+                                context,
+                                title: 'Import Backup?',
+                                message: 'Importing a backup file will replace your current workouts, runs, measurements, and settings.',
+                                dialogBg: dialogBg,
+                                textColor: textColor,
+                                subTextColor: subTextColor,
+                              );
+                              if (!confirmed || !mounted) return;
+                              _isFileBackupBusy = true;
+                              try {
+                                await widget.appState.importData();
+                              } finally {
+                                _isFileBackupBusy = false;
+                              }
+                            },
                             child: Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                               child: Row(
@@ -2581,20 +2971,29 @@ class _AppLicensesPageState extends State<AppLicensesPage> {
   }
 
   Future<void> _loadLicenses() async {
-    final raw = await LicenseRegistry.licenses.toList();
-    final List<({String packages, String body})> formatted = raw
-        .map(
-          (entry) => (
-            packages: entry.packages.join(', '),
-            body: entry.paragraphs.map((p) => p.text).join('\n\n'),
-          ),
-        )
-        .toList();
-    if (mounted) {
-      setState(() {
-        _licenses = formatted;
-        _isLoading = false;
-      });
+    try {
+      final raw = await LicenseRegistry.licenses.toList();
+      final List<({String packages, String body})> formatted = raw
+          .map(
+            (entry) => (
+              packages: entry.packages.join(', '),
+              body: entry.paragraphs.map((p) => p.text).join('\n\n'),
+            ),
+          )
+          .toList();
+      if (mounted) {
+        setState(() {
+          _licenses = formatted;
+          _isLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _licenses = const [];
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -2843,11 +3242,12 @@ class _GoogleDriveBackupDialogState extends State<_GoogleDriveBackupDialog> {
       builder: (context, _) {
         final bool signedIn = widget.appState.isGoogleSignedIn;
         final bool busy = widget.appState.isBackingUpToDrive;
-        final String? avatarPath = widget.appState.googleLocalAvatarPath;
+        final String? avatarPath = widget.appState.effectiveProfileImagePath;
         final String? photoUrl = widget.appState.googleAccountPhotoUrl;
-        final bool hasLocal =
-            avatarPath != null && avatarPath.isNotEmpty && File(avatarPath).existsSync();
-        final bool hasNet = !hasLocal && photoUrl != null && photoUrl.isNotEmpty;
+        final bool hasLocal = avatarPath != null && avatarPath.isNotEmpty;
+        final bool hasNet = !hasLocal &&
+            photoUrl != null &&
+            Uri.tryParse(photoUrl.trim())?.scheme == 'https';
 
         return AlertDialog(
           backgroundColor: widget.dialogBg,
@@ -2898,7 +3298,9 @@ class _GoogleDriveBackupDialogState extends State<_GoogleDriveBackupDialog> {
                             backgroundColor: widget.primaryColor.withValues(alpha: 0.14),
                             backgroundImage: hasLocal
                                 ? ResizeImage(FileImage(File(avatarPath)), width: 100)
-                                : (hasNet ? NetworkImage(photoUrl) as ImageProvider : null),
+                                : (hasNet
+                                    ? ResizeImage(NetworkImage(photoUrl), width: 100)
+                                    : null),
                             child: (!hasLocal && !hasNet)
                                 ? Icon(Icons.person_rounded, color: widget.textColor, size: 22)
                                 : null,
@@ -2986,6 +3388,39 @@ class _GoogleDriveBackupDialogState extends State<_GoogleDriveBackupDialog> {
                                       ? null
                                       : () async {
                                           HapticFeedback.mediumImpact();
+                                          final bool? confirmed = await showAnchoredGeneralDialog<bool>(
+                                            context: context,
+                                            builder: (dlgCtx) => AlertDialog(
+                                              backgroundColor: widget.dialogBg,
+                                              surfaceTintColor: Colors.transparent,
+                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                                              title: Text(
+                                                'Restore from Drive?',
+                                                style: TextStyle(color: widget.textColor, fontWeight: FontWeight.bold),
+                                              ),
+                                              content: Text(
+                                                'This will replace your current workouts, runs, measurements, and settings with your latest Google Drive backup.',
+                                                style: TextStyle(color: widget.subTextColor, fontSize: 14),
+                                              ),
+                                              actions: [
+                                                BouncingWidget(
+                                                  onTap: () => Navigator.pop(dlgCtx, false),
+                                                  child: Padding(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                                    child: Text('Cancel', style: TextStyle(color: widget.subTextColor)),
+                                                  ),
+                                                ),
+                                                BouncingWidget(
+                                                  onTap: () => Navigator.pop(dlgCtx, true),
+                                                  child: const Padding(
+                                                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                                    child: Text('Restore', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                          if (confirmed != true || !mounted) return;
                                           final res = await widget.appState
                                               .restoreFromGoogleDrive();
                                           if (res.needsOAuthConfig && mounted) {

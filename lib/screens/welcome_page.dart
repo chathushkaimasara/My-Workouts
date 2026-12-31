@@ -84,9 +84,8 @@ class _WelcomePageState extends State<WelcomePage> {
           pageBuilder: (context, animation, secondaryAnimation) =>
               MainShellPage(appState: widget.appState),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            final Animation<double> curved = CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeOutCubic,
+            final Animation<double> curved = animation.drive(
+              CurveTween(curve: Curves.easeOutCubic),
             );
             return FadeTransition(
               opacity: curved,
@@ -417,7 +416,7 @@ class _WelcomePageState extends State<WelcomePage> {
   Widget _buildProfileSlide({required double bottomInset}) {
     final bool isActive = _currentPage == 4;
     final String? imgPath = widget.appState.profileImagePath;
-    final bool hasProfileImg = imgPath != null && File(imgPath).existsSync();
+    final bool hasProfileImg = imgPath != null && imgPath.isNotEmpty;
 
     return Stack(
       key: const Key('welcome_slide_4'),
@@ -879,23 +878,20 @@ class _IosSlideToStartState extends State<IosSlideToStart>
               Center(
                 child: AnimatedBuilder(
                   animation: _shimmerController,
-                  builder: (context, child) {
+                  builder: (context, _) {
                     final double shimmerOpacity =
                         0.32 + (_shimmerController.value * 0.68);
-                    return Opacity(
-                      opacity: textOpacity * shimmerOpacity,
-                      child: child,
+                    return Text(
+                      'slide to get started',
+                      style: TextStyle(
+                        color: Colors.white
+                            .withValues(alpha: textOpacity * shimmerOpacity),
+                        fontSize: 17.5,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 0.5,
+                      ),
                     );
                   },
-                  child: const Text(
-                    'slide to get started',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 17.5,
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
                 ),
               ),
               Positioned(

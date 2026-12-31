@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'data/app_legal_notices.dart';
@@ -45,35 +46,42 @@ void main() {
                   Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 40),
                   SizedBox(width: 15),
                   Text(
-                    'Crash Detected!',
-                    style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+                    'Something went wrong',
+                    style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
-              const SizedBox(height: 25),
-              const Text('Error Message:', style: TextStyle(color: Colors.white70, fontSize: 16, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: const Color(0xFF1C1C1E), borderRadius: BorderRadius.circular(12)),
-                width: double.infinity,
-                child: Text(
-                  details.exceptionAsString(),
-                  style: const TextStyle(color: Colors.redAccent, fontSize: 14, fontFamily: 'monospace'),
-                ),
+              const SizedBox(height: 16),
+              const Text(
+                'An unexpected display error occurred. Please navigate back or restart the app.',
+                style: TextStyle(color: Colors.white70, fontSize: 14),
               ),
-              const SizedBox(height: 25),
-              const Text('Stack Trace:', style: TextStyle(color: Colors.white70, fontSize: 16, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: const Color(0xFF1C1C1E), borderRadius: BorderRadius.circular(12)),
-                width: double.infinity,
-                child: Text(
-                  details.stack.toString(),
-                  style: const TextStyle(color: Colors.grey, fontSize: 12, fontFamily: 'monospace'),
+              if (kDebugMode) ...[
+                const SizedBox(height: 25),
+                const Text('Error Message:', style: TextStyle(color: Colors.white70, fontSize: 16, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: const Color(0xFF1C1C1E), borderRadius: BorderRadius.circular(12)),
+                  width: double.infinity,
+                  child: Text(
+                    details.exceptionAsString(),
+                    style: const TextStyle(color: Colors.redAccent, fontSize: 14, fontFamily: 'monospace'),
+                  ),
                 ),
-              ),
+                const SizedBox(height: 25),
+                const Text('Stack Trace:', style: TextStyle(color: Colors.white70, fontSize: 16, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: const Color(0xFF1C1C1E), borderRadius: BorderRadius.circular(12)),
+                  width: double.infinity,
+                  child: Text(
+                    details.stack.toString(),
+                    style: const TextStyle(color: Colors.grey, fontSize: 12, fontFamily: 'monospace'),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -83,7 +91,9 @@ void main() {
 
   // Intercepts background async errors
   PlatformDispatcher.instance.onError = (error, stack) {
-    debugPrint('Async Crash Caught: $error');
+    if (kDebugMode) {
+      debugPrint('Async error caught: ${error.runtimeType}: $error');
+    }
     return true;
   };
 
@@ -101,6 +111,9 @@ class _WorkoutAppState extends State<WorkoutApp> {
   final WorkoutState appState = WorkoutState();
   final ValueNotifier<int> _themeVersionNotifier = ValueNotifier<int>(0);
   late String _lastThemeSignature;
+  String? _cachedSchemeKey;
+  ThemeData? _cachedLightTheme;
+  ThemeData? _cachedDarkTheme;
   late final Widget _homeWidget = SplashScreen(appState: appState);
 
   String _computeThemeSignature() {
@@ -125,6 +138,7 @@ class _WorkoutAppState extends State<WorkoutApp> {
   @override
   void dispose() {
     appState.removeListener(_onAppStateChanged);
+    appState.dispose();
     _themeVersionNotifier.dispose();
     super.dispose();
   }
@@ -140,121 +154,118 @@ class _WorkoutAppState extends State<WorkoutApp> {
             
             final bool useMaterialYou = appState.useMaterialYou;
             final String customPresetId = appState.themePresetId;
+            final String schemeKey =
+                '$useMaterialYou|$customPresetId|${appState.customThemeColor.toARGB32()}|${lightDynamic?.primary.toARGB32()}|${darkDynamic?.primary.toARGB32()}';
 
-            late ColorScheme lightScheme;
-            late ColorScheme darkScheme;
+            if (_cachedSchemeKey != schemeKey ||
+                _cachedLightTheme == null ||
+                _cachedDarkTheme == null) {
+              late ColorScheme lightScheme;
+              late ColorScheme darkScheme;
 
-            // 1. Generate the base colors based on the user's choice
-            if (customPresetId == 'default_black') {
-              lightScheme = const ColorScheme.light(primary: Colors.black, surface: Color(0xFFF2F2F7));
-              darkScheme = const ColorScheme.dark(primary: Colors.white, surface: Colors.black);
-            } else {
-              late Color accentBase;
-              Color? secondaryColor;
-              Color? tertiaryColor;
-
-              if (customPresetId == 'custom_color') {
-                accentBase = appState.customThemeColor;
+              // 1. Generate the base colors based on the user's choice
+              if (customPresetId == 'default_black') {
+                lightScheme = const ColorScheme.light(primary: Colors.black, surface: Color(0xFFF2F2F7));
+                darkScheme = const ColorScheme.dark(primary: Colors.white, surface: Colors.black);
               } else {
-                final AppThemePreset preset = appThemePresets.firstWhere(
-                  (p) => p.id == customPresetId,
-                  orElse: () => appThemePresets.first,
+                late Color accentBase;
+                Color? secondaryColor;
+                Color? tertiaryColor;
+
+                if (customPresetId == 'custom_color') {
+                  accentBase = appState.customThemeColor;
+                } else {
+                  final AppThemePreset preset = appThemePresets.firstWhere(
+                    (p) => p.id == customPresetId,
+                    orElse: () => appThemePresets.first,
+                  );
+                  accentBase = preset.colors[0];
+                  secondaryColor = preset.colors.length > 1 ? preset.colors[1] : accentBase;
+                  tertiaryColor = preset.colors.length > 2 ? preset.colors[2] : secondaryColor;
+                }
+
+                // Keep chosen accent vivid & readable against pure black / crisp white
+                final HSVColor hsv = HSVColor.fromColor(accentBase);
+                final Color darkAccent = hsv.value < 0.38
+                    ? hsv.withValue(0.68).withSaturation((hsv.saturation * 0.85).clamp(0.0, 1.0)).toColor()
+                    : accentBase;
+                final Color lightAccent = hsv.value > 0.82 && hsv.saturation < 0.35
+                    ? hsv.withValue(0.55).toColor()
+                    : (hsv.value > 0.85 ? hsv.withValue(0.68).toColor() : accentBase);
+
+                final Color darkOnAccent = darkAccent.computeLuminance() > 0.45 ? Colors.black : Colors.white;
+                final Color lightOnAccent = lightAccent.computeLuminance() > 0.45 ? Colors.black : Colors.white;
+
+                lightScheme = ColorScheme.fromSeed(
+                  seedColor: lightAccent,
+                  primary: lightAccent,
+                  secondary: secondaryColor ?? lightAccent,
+                  tertiary: tertiaryColor ?? lightAccent,
+                  brightness: Brightness.light,
+                ).copyWith(
+                  primary: lightAccent,
+                  onPrimary: lightOnAccent,
+                  primaryContainer: lightAccent.withValues(alpha: 0.16),
+                  onPrimaryContainer: lightAccent,
+                  surface: const Color(0xFFF2F2F7),
+                  surfaceContainerLowest: Colors.white,
+                  surfaceContainerLow: Colors.white,
+                  surfaceContainer: Colors.white,
+                  surfaceContainerHigh: Colors.white,
+                  surfaceContainerHighest: const Color(0xFFE5E5EA),
+                  onSurface: Colors.black,
+                  onSurfaceVariant: const Color(0xFF6E6E73),
+                  outline: Colors.black26,
+                  outlineVariant: Colors.black12,
                 );
-                accentBase = preset.colors[0];
-                secondaryColor = preset.colors.length > 1 ? preset.colors[1] : accentBase;
-                tertiaryColor = preset.colors.length > 2 ? preset.colors[2] : secondaryColor;
+
+                darkScheme = ColorScheme.fromSeed(
+                  seedColor: darkAccent,
+                  primary: darkAccent,
+                  secondary: secondaryColor ?? darkAccent,
+                  tertiary: tertiaryColor ?? darkAccent,
+                  brightness: Brightness.dark,
+                ).copyWith(
+                  primary: darkAccent,
+                  onPrimary: darkOnAccent,
+                  primaryContainer: darkAccent.withValues(alpha: 0.20),
+                  onPrimaryContainer: darkAccent,
+                  surface: Colors.black,
+                  surfaceContainerLowest: Colors.black,
+                  surfaceContainerLow: const Color(0xFF101012),
+                  surfaceContainer: const Color(0xFF151518),
+                  surfaceContainerHigh: const Color(0xFF1E1E22),
+                  surfaceContainerHighest: const Color(0xFF2A2A30),
+                  onSurface: Colors.white,
+                  onSurfaceVariant: const Color(0xFF9E9EA6),
+                  outline: Colors.white24,
+                  outlineVariant: Colors.white12,
+                );
               }
 
-              // Keep chosen accent vivid & readable against pure black / crisp white
-              final HSVColor hsv = HSVColor.fromColor(accentBase);
-              final Color darkAccent = hsv.value < 0.38
-                  ? hsv.withValue(0.68).withSaturation((hsv.saturation * 0.85).clamp(0.0, 1.0)).toColor()
-                  : accentBase;
-              final Color lightAccent = hsv.value > 0.82 && hsv.saturation < 0.35
-                  ? hsv.withValue(0.55).toColor()
-                  : (hsv.value > 0.85 ? hsv.withValue(0.68).toColor() : accentBase);
+              if (customPresetId == 'default_black') {
+                lightScheme = lightScheme.copyWith(
+                  surface: const Color(0xFFF2F2F7),
+                  surfaceContainerLow: Colors.white,
+                  surfaceContainer: Colors.white,
+                  surfaceContainerHigh: Colors.white,
+                  surfaceContainerHighest: Colors.grey.shade200,
+                );
+              }
 
-              final Color darkOnAccent = darkAccent.computeLuminance() > 0.45 ? Colors.black : Colors.white;
-              final Color lightOnAccent = lightAccent.computeLuminance() > 0.45 ? Colors.black : Colors.white;
+              // 3. Apply Material You ONLY if the user explicitly turned it on
+              if (useMaterialYou) {
+                lightScheme = normalizeMaterialYouScheme(
+                  dynamicScheme: lightDynamic,
+                  brightness: Brightness.light,
+                );
+                darkScheme = normalizeMaterialYouScheme(
+                  dynamicScheme: darkDynamic,
+                  brightness: Brightness.dark,
+                );
+              }
 
-              lightScheme = ColorScheme.fromSeed(
-                seedColor: lightAccent,
-                primary: lightAccent,
-                secondary: secondaryColor ?? lightAccent,
-                tertiary: tertiaryColor ?? lightAccent,
-                brightness: Brightness.light,
-              ).copyWith(
-                primary: lightAccent,
-                onPrimary: lightOnAccent,
-                primaryContainer: lightAccent.withValues(alpha: 0.16),
-                onPrimaryContainer: lightAccent,
-                surface: const Color(0xFFF2F2F7),
-                surfaceContainerLowest: Colors.white,
-                surfaceContainerLow: Colors.white,
-                surfaceContainer: Colors.white,
-                surfaceContainerHigh: Colors.white,
-                surfaceContainerHighest: const Color(0xFFE5E5EA),
-                onSurface: Colors.black,
-                onSurfaceVariant: const Color(0xFF6E6E73),
-                outline: Colors.black26,
-                outlineVariant: Colors.black12,
-              );
-
-              darkScheme = ColorScheme.fromSeed(
-                seedColor: darkAccent,
-                primary: darkAccent,
-                secondary: secondaryColor ?? darkAccent,
-                tertiary: tertiaryColor ?? darkAccent,
-                brightness: Brightness.dark,
-              ).copyWith(
-                primary: darkAccent,
-                onPrimary: darkOnAccent,
-                primaryContainer: darkAccent.withValues(alpha: 0.20),
-                onPrimaryContainer: darkAccent,
-                surface: Colors.black,
-                surfaceContainerLowest: Colors.black,
-                surfaceContainerLow: const Color(0xFF101012),
-                surfaceContainer: const Color(0xFF151518),
-                surfaceContainerHigh: const Color(0xFF1E1E22),
-                surfaceContainerHighest: const Color(0xFF2A2A30),
-                onSurface: Colors.white,
-                onSurfaceVariant: const Color(0xFF9E9EA6),
-                outline: Colors.white24,
-                outlineVariant: Colors.white12,
-              );
-            }
-
-            if (customPresetId == 'default_black') {
-              lightScheme = lightScheme.copyWith(
-                surface: const Color(0xFFF2F2F7),
-                surfaceContainerLow: Colors.white,
-                surfaceContainer: Colors.white,
-                surfaceContainerHigh: Colors.white,
-                surfaceContainerHighest: Colors.grey.shade200,
-              );
-            }
-
-
-
-            // 3. Apply Material You ONLY if the user explicitly turned it on
-            if (useMaterialYou) {
-              lightScheme = normalizeMaterialYouScheme(
-                dynamicScheme: lightDynamic,
-                brightness: Brightness.light,
-              );
-              darkScheme = normalizeMaterialYouScheme(
-                dynamicScheme: darkDynamic,
-                brightness: Brightness.dark,
-              );
-            }
-
-            return MaterialApp(
-              title: 'Workouts',
-              debugShowCheckedModeBanner: false,
-              scrollBehavior: const AppSmoothScrollBehavior(),
-              themeMode: appState.isDarkMode ? ThemeMode.dark : ThemeMode.light,
-              
-              darkTheme: ThemeData.dark(useMaterial3: true).copyWith(
+              _cachedDarkTheme = ThemeData.dark(useMaterial3: true).copyWith(
                 colorScheme: darkScheme,
                 scaffoldBackgroundColor: useMaterialYou ? darkScheme.surface : (customPresetId == 'default_black' ? Colors.black : darkScheme.surface),
                 primaryColor: useMaterialYou ? darkScheme.primary : (customPresetId == 'default_black' ? Colors.white : darkScheme.primary),
@@ -266,11 +277,11 @@ class _WorkoutAppState extends State<WorkoutApp> {
                 textSelectionTheme: TextSelectionThemeData(
                   cursorColor: darkScheme.primary,
                   selectionColor: darkScheme.primary.withValues(alpha: 0.3),
-                  selectionHandleColor: darkScheme.primary, 
+                  selectionHandleColor: darkScheme.primary,
                 ),
-              ),
-              
-              theme: ThemeData.light(useMaterial3: true).copyWith(
+              );
+
+              _cachedLightTheme = ThemeData.light(useMaterial3: true).copyWith(
                 colorScheme: lightScheme,
                 scaffoldBackgroundColor: useMaterialYou ? lightScheme.surface : (customPresetId == 'default_black' ? const Color(0xFFF2F2F7) : lightScheme.surface),
                 primaryColor: useMaterialYou ? lightScheme.primary : (customPresetId == 'default_black' ? Colors.black : lightScheme.primary),
@@ -284,8 +295,18 @@ class _WorkoutAppState extends State<WorkoutApp> {
                   selectionColor: lightScheme.primary.withValues(alpha: 0.3),
                   selectionHandleColor: lightScheme.primary,
                 ),
-              ),
-              
+              );
+
+              _cachedSchemeKey = schemeKey;
+            }
+
+            return MaterialApp(
+              title: 'Workouts',
+              debugShowCheckedModeBanner: false,
+              scrollBehavior: const AppSmoothScrollBehavior(),
+              themeMode: appState.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+              darkTheme: _cachedDarkTheme,
+              theme: _cachedLightTheme,
               home: _homeWidget,
             );
           },
