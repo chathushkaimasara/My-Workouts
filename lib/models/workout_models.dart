@@ -51,34 +51,37 @@ class WorkoutItem {
     int parsedReps = 10;
     String? parsedRpe;
 
-    if (json.containsKey('sets') && json['sets'] is int) {
-      // New format
-      parsedSets = json['sets'];
-      parsedReps = json['reps'] is int ? json['reps'] : 10;
-      parsedRpe = json['rpe'];
-    } else if (json['reps'] is String) {
-      // Old format migration
-      String oldReps = json['reps'] ?? '3';
+    final rawSets = json['sets'];
+    final rawReps = json['reps'];
+    if (rawSets is num && rawSets.isFinite) {
+      parsedSets = rawSets.toInt().clamp(1, 100);
+      parsedReps = (rawReps is num && rawReps.isFinite) ? rawReps.toInt().clamp(1, 1000) : 10;
+      parsedRpe = json['rpe']?.toString();
+    } else if (rawReps is String) {
+      String oldReps = rawReps;
       if (oldReps.contains(' • RPE ')) {
-        var parts = oldReps.split(' • RPE ');
+        final parts = oldReps.split(' • RPE ');
         parsedRpe = parts.length > 1 ? parts[1].trim() : null;
         oldReps = parts[0].trim();
       }
-      // Try to parse the reps number
-      parsedReps = int.tryParse(oldReps) ?? 10;
-      parsedSets = 3; // Default sets for migrated data
-    } else if (json['reps'] is int) {
-      parsedReps = json['reps'];
+      parsedReps = (int.tryParse(oldReps) ?? 10).clamp(1, 1000);
+      parsedSets = 3;
+    } else if (rawReps is num && rawReps.isFinite) {
+      parsedReps = rawReps.toInt().clamp(1, 1000);
     }
 
+    final rawId = json['id']?.toString();
+    final rawName = json['name']?.toString();
     return WorkoutItem(
-      id: json['id'], 
-      name: json['name'], 
+      id: (rawId != null && rawId.isNotEmpty)
+          ? rawId
+          : DateTime.now().microsecondsSinceEpoch.toString(),
+      name: rawName ?? 'Exercise',
       sets: parsedSets,
       reps: parsedReps,
       rpe: parsedRpe,
-      isCompleted: json['isCompleted'] ?? false,
-      isDivider: json['isDivider'] ?? false,
+      isCompleted: json['isCompleted'] is bool ? json['isCompleted'] as bool : false,
+      isDivider: json['isDivider'] is bool ? json['isDivider'] as bool : false,
     );
   }
 }
@@ -110,17 +113,31 @@ class WorkoutDay {
   };
 
   factory WorkoutDay.fromJson(Map<String, dynamic> json) {
-    var list = json['workouts'] as List? ?? [];
-    List<WorkoutItem> workoutList = list.map((i) => WorkoutItem.fromJson(i)).toList();
+    final rawList = json['workouts'] is List ? json['workouts'] as List : const [];
+    final List<WorkoutItem> workoutList = rawList
+        .whereType<Map>()
+        .map((i) => WorkoutItem.fromJson(Map<String, dynamic>.from(i)))
+        .toList();
+    final rawScheduled = json['scheduledDays'] is List ? json['scheduledDays'] as List : const [];
+    final List<int> validDays = rawScheduled
+        .whereType<num>()
+        .where((d) => d.isFinite)
+        .map((d) => d.toInt())
+        .where((d) => d >= 1 && d <= 7)
+        .toSet()
+        .toList()
+      ..sort();
+    final rawId = json['id']?.toString();
+    final rawName = json['name']?.toString();
     return WorkoutDay(
-      id: json['id'], 
-      name: json['name'], 
-      imagePath: json['imagePath'], 
-      isPinned: json['isPinned'] ?? false,
+      id: (rawId != null && rawId.isNotEmpty)
+          ? rawId
+          : DateTime.now().microsecondsSinceEpoch.toString(),
+      name: rawName ?? 'Workout',
+      imagePath: json['imagePath'] is String ? json['imagePath'] as String : null,
+      isPinned: json['isPinned'] is bool ? json['isPinned'] as bool : false,
       workouts: workoutList,
-      scheduledDays: json['scheduledDays'] != null 
-        ? List<int>.from(json['scheduledDays']) 
-        : [],
+      scheduledDays: validDays,
     );
   }
 }
@@ -145,12 +162,19 @@ class WeightRecord {
     'reps': reps,
   };
 
-  factory WeightRecord.fromJson(Map<String, dynamic> json) => WeightRecord(
-    date: DateTime.parse(json['date']),
-    weight: json['weight'].toDouble(),
-    unit: json['unit'] ?? 'lbs', 
-    reps: json['reps'] ?? 1, // Safely loads old backups
-  );
+  factory WeightRecord.fromJson(Map<String, dynamic> json) {
+    final rawWeight = json['weight'];
+    final double w = (rawWeight is num && rawWeight.isFinite) ? rawWeight.toDouble() : 0.0;
+    final rawReps = json['reps'];
+    final int r = (rawReps is num && rawReps.isFinite) ? rawReps.toInt().clamp(1, 1000) : 1;
+    final parsedDate = DateTime.tryParse(json['date']?.toString() ?? '') ?? DateTime.now();
+    return WeightRecord(
+      date: parsedDate,
+      weight: w.clamp(0.0, 2000.0).toDouble(),
+      unit: json['unit'] is String ? json['unit'] as String : 'lbs',
+      reps: r,
+    );
+  }
 }
 
 class HealthSessionMetrics {
@@ -207,25 +231,33 @@ class HealthSessionMetrics {
         'syncedAt': syncedAt.toIso8601String(),
       };
 
-  factory HealthSessionMetrics.fromJson(Map<String, dynamic> json) =>
-      HealthSessionMetrics(
-        avgHeartRate: (json['avgHeartRate'] as num?)?.toInt(),
-        minHeartRate: (json['minHeartRate'] as num?)?.toInt(),
-        maxHeartRate: (json['maxHeartRate'] as num?)?.toInt(),
-        heartRateSamples: (json['heartRateSamples'] as List? ?? [])
-            .map((e) => (e as num).toInt())
-            .toList(),
-        activeCalories: (json['activeCalories'] as num?)?.toInt(),
-        totalCalories: (json['totalCalories'] as num?)?.toInt(),
-        activeMinutes: (json['activeMinutes'] as num?)?.toInt(),
-        steps: (json['steps'] as num?)?.toInt(),
-        distanceMeters: (json['distanceMeters'] as num?)?.toDouble(),
-        sourceName: json['sourceName']?.toString(),
-        activityType: json['activityType']?.toString(),
-        syncedAt: json['syncedAt'] != null
-            ? DateTime.parse(json['syncedAt'].toString())
-            : DateTime.now(),
-      );
+  factory HealthSessionMetrics.fromJson(Map<String, dynamic> json) {
+    int? safeInt(dynamic v, {int min = 0, int max = 1000000}) =>
+        (v is num && v.isFinite) ? v.toInt().clamp(min, max) : null;
+    double? safeDouble(dynamic v, {double min = 0.0, double max = 1000000.0}) =>
+        (v is num && v.isFinite) ? v.toDouble().clamp(min, max).toDouble() : null;
+    final rawSamples = json['heartRateSamples'] is List ? json['heartRateSamples'] as List : const [];
+    final samples = rawSamples
+        .take(5000)
+        .whereType<num>()
+        .where((e) => e.isFinite)
+        .map((e) => e.toInt().clamp(20, 260))
+        .toList();
+    return HealthSessionMetrics(
+      avgHeartRate: safeInt(json['avgHeartRate'], min: 20, max: 260),
+      minHeartRate: safeInt(json['minHeartRate'], min: 20, max: 260),
+      maxHeartRate: safeInt(json['maxHeartRate'], min: 20, max: 260),
+      heartRateSamples: samples,
+      activeCalories: safeInt(json['activeCalories'], max: 100000),
+      totalCalories: safeInt(json['totalCalories'], max: 100000),
+      activeMinutes: safeInt(json['activeMinutes'], max: 10000),
+      steps: safeInt(json['steps'], max: 500000),
+      distanceMeters: safeDouble(json['distanceMeters'], max: 500000.0),
+      sourceName: json['sourceName']?.toString(),
+      activityType: json['activityType']?.toString(),
+      syncedAt: DateTime.tryParse(json['syncedAt']?.toString() ?? '') ?? DateTime.now(),
+    );
+  }
 }
 
 class WorkoutSession {
@@ -271,19 +303,26 @@ class WorkoutSession {
         if (healthData != null) 'healthData': healthData!.toJson(),
       };
 
-  factory WorkoutSession.fromJson(Map<String, dynamic> json) => WorkoutSession(
-        id: json['id'],
-        dayId: json['dayId'],
-        dayName: json['dayName'],
-        startTime: DateTime.parse(json['startTime']),
-        endTime:
-            json['endTime'] != null ? DateTime.parse(json['endTime']) : null,
-        healthData: json['healthData'] is Map
-            ? HealthSessionMetrics.fromJson(
-                Map<String, dynamic>.from(json['healthData'] as Map),
-              )
-            : null,
-      );
+  factory WorkoutSession.fromJson(Map<String, dynamic> json) {
+    final start = DateTime.tryParse(json['startTime']?.toString() ?? '') ?? DateTime.now();
+    final rawEnd = json['endTime'];
+    final end = rawEnd != null ? DateTime.tryParse(rawEnd.toString()) : null;
+    final rawId = json['id']?.toString();
+    return WorkoutSession(
+      id: (rawId != null && rawId.isNotEmpty)
+          ? rawId
+          : start.microsecondsSinceEpoch.toString(),
+      dayId: json['dayId']?.toString() ?? '',
+      dayName: json['dayName']?.toString() ?? 'Workout',
+      startTime: start,
+      endTime: end,
+      healthData: json['healthData'] is Map
+          ? HealthSessionMetrics.fromJson(
+              Map<String, dynamic>.from(json['healthData'] as Map),
+            )
+          : null,
+    );
+  }
 }
 
 class MeasurementCategory {
@@ -295,7 +334,10 @@ class MeasurementCategory {
   Map<String, dynamic> toJson() => {'name': name, 'unit': unit};
 
   factory MeasurementCategory.fromJson(Map<String, dynamic> json) =>
-    MeasurementCategory(name: json['name'], unit: json['unit'] ?? 'cm');
+    MeasurementCategory(
+      name: json['name']?.toString() ?? 'Measurement',
+      unit: json['unit'] is String ? json['unit'] as String : 'cm',
+    );
 }
 
 class MeasurementRecord {
@@ -309,11 +351,14 @@ class MeasurementRecord {
     'value': value,
   };
 
-  factory MeasurementRecord.fromJson(Map<String, dynamic> json) =>
-    MeasurementRecord(
-      date: DateTime.parse(json['date']),
-      value: json['value'].toDouble(),
+  factory MeasurementRecord.fromJson(Map<String, dynamic> json) {
+    final rawVal = json['value'];
+    final double val = (rawVal is num && rawVal.isFinite) ? rawVal.toDouble() : 0.0;
+    return MeasurementRecord(
+      date: DateTime.tryParse(json['date']?.toString() ?? '') ?? DateTime.now(),
+      value: val.clamp(0.0, 10000.0).toDouble(),
     );
+  }
 }
 
 /// Static exercise database entry
@@ -356,15 +401,24 @@ class RunPoint {
         if (speedMps != null) 'speedMps': speedMps,
       };
 
-  factory RunPoint.fromJson(Map<String, dynamic> json) => RunPoint(
-        lat: (json['lat'] as num).toDouble(),
-        lng: (json['lng'] as num).toDouble(),
-        timestamp: json['timestamp'] is int
-            ? DateTime.fromMillisecondsSinceEpoch(json['timestamp'] as int)
-            : DateTime.parse(json['timestamp'].toString()),
-        altitude: (json['altitude'] as num?)?.toDouble(),
-        speedMps: (json['speedMps'] as num?)?.toDouble(),
-      );
+  factory RunPoint.fromJson(Map<String, dynamic> json) {
+    final rawLat = json['lat'];
+    final rawLng = json['lng'];
+    final double lat = (rawLat is num && rawLat.isFinite) ? rawLat.toDouble().clamp(-90.0, 90.0).toDouble() : 0.0;
+    final double lng = (rawLng is num && rawLng.isFinite) ? rawLng.toDouble().clamp(-180.0, 180.0).toDouble() : 0.0;
+    final rawAlt = json['altitude'];
+    final rawSpd = json['speedMps'];
+    final ts = json['timestamp'] is int
+        ? DateTime.fromMillisecondsSinceEpoch(json['timestamp'] as int)
+        : (DateTime.tryParse(json['timestamp']?.toString() ?? '') ?? DateTime.now());
+    return RunPoint(
+      lat: lat,
+      lng: lng,
+      timestamp: ts,
+      altitude: (rawAlt is num && rawAlt.isFinite) ? rawAlt.toDouble() : null,
+      speedMps: (rawSpd is num && rawSpd.isFinite) ? rawSpd.toDouble().clamp(0.0, 100.0).toDouble() : null,
+    );
+  }
 }
 
 class RunSession {
@@ -456,23 +510,44 @@ class RunSession {
         if (healthData != null) 'healthData': healthData!.toJson(),
       };
 
-  factory RunSession.fromJson(Map<String, dynamic> json) => RunSession(
-        id: json['id']?.toString() ?? DateTime.now().millisecondsSinceEpoch.toString(),
-        title: json['title']?.toString() ?? 'Outdoor Run',
-        startTime: DateTime.parse(json['startTime'].toString()),
-        endTime: DateTime.parse(json['endTime'].toString()),
-        durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
-        distanceMeters: (json['distanceMeters'] as num?)?.toDouble() ?? 0.0,
-        calories: (json['calories'] as num?)?.toInt() ?? 0,
-        usedGps: json['usedGps'] as bool? ?? false,
-        routePoints: (json['routePoints'] as List? ?? [])
-            .map((p) => RunPoint.fromJson(Map<String, dynamic>.from(p as Map)))
-            .toList(),
-        locationLabel: json['locationLabel']?.toString(),
-        healthData: json['healthData'] is Map
-            ? HealthSessionMetrics.fromJson(
-                Map<String, dynamic>.from(json['healthData'] as Map),
-              )
-            : null,
-      );
+  factory RunSession.fromJson(Map<String, dynamic> json) {
+    final start = DateTime.tryParse(json['startTime']?.toString() ?? '') ?? DateTime.now();
+    final end = DateTime.tryParse(json['endTime']?.toString() ?? '') ?? start;
+    final rawDuration = json['durationSeconds'];
+    final rawDistance = json['distanceMeters'];
+    final rawCalories = json['calories'];
+    final rawPoints = json['routePoints'] is List ? json['routePoints'] as List : const [];
+    final points = <RunPoint>[];
+    for (final p in rawPoints.take(50000)) {
+      if (p is! Map) continue;
+      final lat = p['lat'];
+      final lng = p['lng'];
+      if (lat is! num || lng is! num || !lat.isFinite || !lng.isFinite) continue;
+      if (lat < -90 || lat > 90 || lng < -180 || lng > 180) continue;
+      points.add(RunPoint.fromJson(Map<String, dynamic>.from(p)));
+    }
+    return RunSession(
+      id: json['id']?.toString() ?? DateTime.now().millisecondsSinceEpoch.toString(),
+      title: json['title']?.toString() ?? 'Outdoor Run',
+      startTime: start,
+      endTime: end,
+      durationSeconds: (rawDuration is num && rawDuration.isFinite)
+          ? rawDuration.toInt().clamp(0, 604800)
+          : 0,
+      distanceMeters: (rawDistance is num && rawDistance.isFinite)
+          ? rawDistance.toDouble().clamp(0.0, 500000.0).toDouble()
+          : 0.0,
+      calories: (rawCalories is num && rawCalories.isFinite)
+          ? rawCalories.toInt().clamp(0, 100000)
+          : 0,
+      usedGps: json['usedGps'] is bool ? json['usedGps'] as bool : false,
+      routePoints: points,
+      locationLabel: json['locationLabel']?.toString(),
+      healthData: json['healthData'] is Map
+          ? HealthSessionMetrics.fromJson(
+              Map<String, dynamic>.from(json['healthData'] as Map),
+            )
+          : null,
+    );
+  }
 }

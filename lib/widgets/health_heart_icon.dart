@@ -33,6 +33,33 @@ class _HealthHeartPainter extends CustomPainter {
 
   const _HealthHeartPainter({required this.color});
 
+  static final Path _heartPath = Path()
+    ..moveTo(12.0, 21.2)
+    ..cubicTo(10.4, 20.0, 2.5, 14.5, 2.5, 8.9)
+    ..cubicTo(2.5, 5.4, 5.3, 3.2, 8.3, 3.2)
+    ..cubicTo(10.2, 3.2, 11.4, 4.3, 12.0, 5.8)
+    ..cubicTo(12.6, 4.3, 13.8, 3.2, 15.7, 3.2)
+    ..cubicTo(18.7, 3.2, 21.5, 5.4, 21.5, 8.9)
+    ..cubicTo(21.5, 14.5, 13.6, 20.0, 12.0, 21.2)
+    ..close();
+
+  static final Path _pulseCutout = Path()
+    ..moveTo(1.2, 12.1)
+    ..lineTo(7.4, 12.1)
+    ..lineTo(9.3, 8.5)
+    ..lineTo(11.6, 15.7)
+    ..lineTo(13.9, 10.1)
+    ..lineTo(15.4, 12.1)
+    ..lineTo(22.8, 12.1);
+
+  static final Paint _cutoutPaint = Paint()
+    ..blendMode = BlendMode.clear
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.65
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round
+    ..isAntiAlias = true;
+
   @override
   void paint(Canvas canvas, Size size) {
     final double scaleX = size.width / 24.0;
@@ -45,43 +72,15 @@ class _HealthHeartPainter extends CustomPainter {
     // Offscreen layer so the ECG pulse stroke cleanly punches out of the heart fill
     canvas.saveLayer(const Rect.fromLTWH(0, 0, 24, 24), Paint());
 
-    final Path heartPath = Path()
-      ..moveTo(12.0, 21.2)
-      ..cubicTo(10.4, 20.0, 2.5, 14.5, 2.5, 8.9)
-      ..cubicTo(2.5, 5.4, 5.3, 3.2, 8.3, 3.2)
-      ..cubicTo(10.2, 3.2, 11.4, 4.3, 12.0, 5.8)
-      ..cubicTo(12.6, 4.3, 13.8, 3.2, 15.7, 3.2)
-      ..cubicTo(18.7, 3.2, 21.5, 5.4, 21.5, 8.9)
-      ..cubicTo(21.5, 14.5, 13.6, 20.0, 12.0, 21.2)
-      ..close();
-
     canvas.drawPath(
-      heartPath,
+      _heartPath,
       Paint()
         ..color = color
         ..style = PaintingStyle.fill
         ..isAntiAlias = true,
     );
 
-    final Path pulseCutout = Path()
-      ..moveTo(1.2, 12.1)
-      ..lineTo(7.4, 12.1)
-      ..lineTo(9.3, 8.5)
-      ..lineTo(11.6, 15.7)
-      ..lineTo(13.9, 10.1)
-      ..lineTo(15.4, 12.1)
-      ..lineTo(22.8, 12.1);
-
-    canvas.drawPath(
-      pulseCutout,
-      Paint()
-        ..blendMode = BlendMode.clear
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.65
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..isAntiAlias = true,
-    );
+    canvas.drawPath(_pulseCutout, _cutoutPaint);
 
     canvas.restore();
     canvas.restore();

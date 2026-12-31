@@ -1766,6 +1766,8 @@ class _RecordMeasurementDialog extends StatefulWidget {
 }
 
 class _RecordMeasurementDialogState extends State<_RecordMeasurementDialog> {
+  static final RegExp _decimalRe = RegExp(r'^\d*\.?\d*');
+  static const double _maxMeasurementValue = 10000.0;
   late final TextEditingController _valueController;
   late String _selectedUnit;
 
@@ -1786,15 +1788,17 @@ class _RecordMeasurementDialogState extends State<_RecordMeasurementDialog> {
     if (nextUnit.toLowerCase() == _selectedUnit.toLowerCase()) return;
     HapticFeedback.selectionClick();
     final double? typed = double.tryParse(_valueController.text.trim());
-    if (typed != null) {
+    if (typed != null && typed.isFinite && typed > 0 && typed <= _maxMeasurementValue) {
       final double? factor =
           WorkoutState.measurementConversionFactor(_selectedUnit, nextUnit);
       if (factor != null) {
-        _valueController.text =
-            WorkoutState.formatMeasurementValue(typed * factor);
-        _valueController.selection = TextSelection.collapsed(
-          offset: _valueController.text.length,
-        );
+        final double converted = typed * factor;
+        if (converted.isFinite) {
+          _valueController.text = WorkoutState.formatMeasurementValue(converted);
+          _valueController.selection = TextSelection.collapsed(
+            offset: _valueController.text.length,
+          );
+        }
       }
     }
     setState(() => _selectedUnit = nextUnit);
@@ -1837,11 +1841,13 @@ class _RecordMeasurementDialogState extends State<_RecordMeasurementDialog> {
               cursorColor: widget.textColor,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
+              maxLength: 7,
               inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                FilteringTextInputFormatter.allow(_decimalRe),
               ],
               autofocus: true,
               decoration: InputDecoration(
+                counterText: '',
                 labelText: 'Value',
                 labelStyle: TextStyle(color: hintColor),
                 suffixText: _selectedUnit,
@@ -1906,9 +1912,11 @@ class _RecordMeasurementDialogState extends State<_RecordMeasurementDialog> {
           onTap: () {
             final double? value =
                 double.tryParse(_valueController.text.trim());
-            if (value != null) {
-              widget.onSave(value, _selectedUnit);
+            if (value == null || !value.isFinite || value <= 0 || value > _maxMeasurementValue) {
+              HapticFeedback.heavyImpact();
+              return;
             }
+            widget.onSave(value, _selectedUnit);
             Navigator.pop(context);
           },
           child: Padding(

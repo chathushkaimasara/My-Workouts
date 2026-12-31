@@ -102,6 +102,8 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
   }
 
   void _startSessionTimerIfActive() {
+    _sessionTimer?.cancel();
+    _sessionTimer = null;
     if (widget.appState.activeSession != null && 
         widget.appState.activeSession!.dayId == widget.dayId) {
       _sessionElapsedNotifier.value = widget.appState.activeSession!.duration;
@@ -146,6 +148,10 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
       ).then((started) {
         // Fallback to local Dart countdown if platform service could not start
         if (!started && mounted && _isResting && _restTimer == null) {
+          _startLocalRestTimer();
+        }
+      }).catchError((_) {
+        if (mounted && _isResting && _restTimer == null) {
           _startLocalRestTimer();
         }
       });
@@ -225,6 +231,7 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
       HapticFeedback.mediumImpact();
     } else {
       // Start session
+      _sessionTimer?.cancel();
       widget.appState.startSession(widget.dayId);
       _sessionElapsedNotifier.value = Duration.zero;
       _sessionTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -264,7 +271,9 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
     Color textColor, {
     BuildContext? anchorContext,
   }) {
-    final day = widget.appState.days.firstWhere((d) => d.id == widget.dayId);
+    final dayMatches = widget.appState.days.where((d) => d.id == widget.dayId);
+    if (dayMatches.isEmpty) return;
+    final day = dayMatches.first;
     List<int> selectedDays = List<int>.from(day.scheduledDays);
     
     showAnchoredGeneralDialog(
@@ -365,174 +374,18 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
     required Function(String name) onPicked,
     BuildContext? anchorContext,
   }) {
-    String searchQuery = '';
-    String? selectedCategory;
-    final TextEditingController searchController = TextEditingController();
-
     showAnchoredGeneralDialog(
       context: context,
       anchorContext: anchorContext,
-      builder: (bottomContext) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            List<ExerciseInfo> filtered = selectedCategory != null 
-              ? getExercisesByCategory(selectedCategory!)
-              : searchExercises(searchQuery);
-            
-            final Color sheetBg = useMaterialYou ? scheme.surfaceContainerHigh : (isDark ? const Color(0xFF1C1C1E) : Colors.white);
-            final Color chipBg = useMaterialYou ? scheme.surfaceContainerHighest : (isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.05));
-            final Color hintColor = useMaterialYou ? scheme.onSurfaceVariant : Colors.grey;
-
-            return Center(
-              child: Material(
-                type: MaterialType.transparency,
-                child: Container(
-                  width: MediaQuery.of(context).size.width * 0.92,
-                  height: MediaQuery.of(context).size.height * 0.72,
-                  decoration: BoxDecoration(
-                    color: sheetBg,
-                    borderRadius: BorderRadius.circular(26),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.35),
-                        blurRadius: 24,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            PopupStaggerItem(
-                              index: 0,
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text('Exercise Database', style: TextStyle(color: textColor, fontSize: 22, fontWeight: FontWeight.bold)),
-                                  ),
-                                  BouncingWidget(
-                                    onTap: () => Navigator.pop(bottomContext),
-                                    child: CircleAvatar(
-                                      radius: 18,
-                                      backgroundColor: chipBg,
-                                      child: Icon(Icons.close_rounded, color: textColor, size: 18),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            PopupStaggerItem(
-                              index: 1,
-                              child: TextField(
-                                controller: searchController,
-                                style: TextStyle(color: textColor),
-                                cursorColor: textColor,
-                                onChanged: (v) => setSheetState(() {
-                                  searchQuery = v;
-                                  selectedCategory = null;
-                                }),
-                                decoration: InputDecoration(
-                                  hintText: 'Search exercises...',
-                                  hintStyle: TextStyle(color: hintColor),
-                                  prefixIcon: Icon(Icons.search, color: hintColor),
-                                  suffixIcon: CraftClearButton(
-                                    controller: searchController,
-                                    iconColor: hintColor,
-                                    onCleared: () => setSheetState(() {
-                                      searchQuery = '';
-                                      selectedCategory = null;
-                                    }),
-                                  ),
-                                  filled: true,
-                                  fillColor: chipBg,
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            PopupStaggerItem(
-                              index: 2,
-                              child: SizedBox(
-                                height: 36,
-                                child: ListView(
-                                  scrollDirection: Axis.horizontal,
-                                  children: [
-                                    _buildCategoryChip('All', null, selectedCategory, textColor, chipBg, useMaterialYou, scheme, isDark, (cat) => setSheetState(() => selectedCategory = cat)),
-                                    ...getExerciseCategories().map((cat) =>
-                                      _buildCategoryChip(cat, cat, selectedCategory, textColor, chipBg, useMaterialYou, scheme, isDark, (c) => setSheetState(() { selectedCategory = c; searchQuery = ''; searchController.clear(); })),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Expanded(
-                        child: ListView.builder(
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          itemCount: filtered.length,
-                          itemBuilder: (context, index) {
-                            final exercise = filtered[index];
-                            return BouncingWidget(
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                Navigator.pop(bottomContext);
-                                onPicked(exercise.name);
-                              },
-                              child: Container(
-                                margin: const EdgeInsets.only(bottom: 8),
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: chipBg,
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Icon(_getCategoryIcon(exercise.category), color: textColor.withValues(alpha: 0.7), size: 20),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: Text(exercise.name, style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600)),
-                                        ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                          decoration: BoxDecoration(
-                                            color: textColor.withValues(alpha: 0.1),
-                                            borderRadius: BorderRadius.circular(8),
-                                          ),
-                                          child: Text(exercise.category, style: TextStyle(color: textColor.withValues(alpha: 0.7), fontSize: 11, fontWeight: FontWeight.w600)),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(exercise.muscleGroups, style: TextStyle(color: hintColor, fontSize: 13)),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    ).whenComplete(searchController.dispose);
+      builder: (bottomContext) => _ExerciseDatabasePickerDialog(
+        isDark: isDark,
+        useMaterialYou: useMaterialYou,
+        scheme: scheme,
+        textColor: textColor,
+        onPicked: onPicked,
+        categoryIconBuilder: _getCategoryIcon,
+      ),
+    );
   }
 
   Widget _buildCategoryChip(String label, String? category, String? selected, Color textColor, Color chipBg, bool useMaterialYou, ColorScheme scheme, bool isDark, Function(String?) onTap) {
@@ -713,9 +566,10 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         BouncingWidget(
-                          onTap: () { 
-                            _closeAddMenu(); 
-                            _showAddWorkoutDialog(this.context, isDark, useMaterialYou, scheme, dialogBg, textColor); 
+                          onTap: () {
+                            _closeAddMenu();
+                            if (!mounted) return;
+                            _showAddWorkoutDialog(this.context, isDark, useMaterialYou, scheme, dialogBg, textColor);
                           },
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -1109,13 +963,13 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
 
               // THE FIX: Changed the anchor to pop up perfectly from the bottom of the screen!
               AnimatedPositioned(
-                bottom: _isResting ? MediaQuery.of(context).padding.bottom + 30 : -150,
+                bottom: _isResting ? MediaQuery.paddingOf(context).bottom + 30 : -150,
                 left: 15,
                 right: 15,
                 duration: const Duration(milliseconds: 500),
                 curve: Curves.easeOutBack,
                 child: AppFrostedSurface(
-                  enabled: widget.appState.frostedBlurEnabled,
+                  enabled: _isResting && widget.appState.frostedBlurEnabled,
                   intensity: widget.appState.blurIntensity,
                   baseColor: useMaterialYou ? scheme.surfaceContainerHigh : (isDark ? const Color(0xFF141414) : Colors.white),
                   isDark: isDark,
@@ -1270,7 +1124,11 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
               
               if (_selectedWorkoutId != null) ...[
                 Builder(builder: (context) {
-                  final w = day.workouts.firstWhere((w) => w.id == _selectedWorkoutId);
+                  final matches = day.workouts.where((w) => w.id == _selectedWorkoutId);
+                  if (matches.isEmpty) {
+                    return const SizedBox.shrink();
+                  }
+                  final w = matches.first;
                   
                   String? highestDisplay;
                   if (!w.isDivider && w.name.trim().isNotEmpty) {
@@ -1878,6 +1736,286 @@ class _WorkoutFormDialogState extends State<_WorkoutFormDialog> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Owns its [TextEditingController] so disposal runs in [State.dispose] after the
+/// dialog exit animation completes instead of prematurely when Navigator.pop resolves.
+class _ExerciseDatabasePickerDialog extends StatefulWidget {
+  final bool isDark;
+  final bool useMaterialYou;
+  final ColorScheme scheme;
+  final Color textColor;
+  final Function(String name) onPicked;
+  final IconData Function(String category) categoryIconBuilder;
+
+  const _ExerciseDatabasePickerDialog({
+    required this.isDark,
+    required this.useMaterialYou,
+    required this.scheme,
+    required this.textColor,
+    required this.onPicked,
+    required this.categoryIconBuilder,
+  });
+
+  @override
+  State<_ExerciseDatabasePickerDialog> createState() =>
+      _ExerciseDatabasePickerDialogState();
+}
+
+class _ExerciseDatabasePickerDialogState
+    extends State<_ExerciseDatabasePickerDialog> {
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String? _selectedCategory;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Widget _buildChip(String label, String? category, Color chipBg) {
+    final bool isSelected = _selectedCategory == category;
+    return BouncingWidget(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        setState(() {
+          _selectedCategory = category;
+          if (category != null) {
+            _searchQuery = '';
+            _searchController.clear();
+          }
+        });
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? (widget.useMaterialYou
+                  ? widget.scheme.primary
+                  : (widget.isDark ? Colors.white : Colors.black))
+              : chipBg,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isSelected
+                  ? (widget.useMaterialYou
+                      ? widget.scheme.onPrimary
+                      : (widget.isDark ? Colors.black : Colors.white))
+                  : widget.textColor,
+              fontSize: 13,
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final List<ExerciseInfo> filtered = _selectedCategory != null
+        ? getExercisesByCategory(_selectedCategory!)
+        : searchExercises(_searchQuery);
+    final Size screenSize = MediaQuery.sizeOf(context);
+    final Color sheetBg = widget.useMaterialYou
+        ? widget.scheme.surfaceContainerHigh
+        : (widget.isDark ? const Color(0xFF1C1C1E) : Colors.white);
+    final Color chipBg = widget.useMaterialYou
+        ? widget.scheme.surfaceContainerHighest
+        : (widget.isDark
+            ? Colors.white.withValues(alpha: 0.12)
+            : Colors.black.withValues(alpha: 0.05));
+    final Color hintColor =
+        widget.useMaterialYou ? widget.scheme.onSurfaceVariant : Colors.grey;
+
+    return Center(
+      child: Material(
+        type: MaterialType.transparency,
+        child: Container(
+          width: screenSize.width * 0.92,
+          height: screenSize.height * 0.72,
+          decoration: BoxDecoration(
+            color: sheetBg,
+            borderRadius: BorderRadius.circular(26),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.35),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    PopupStaggerItem(
+                      index: 0,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Exercise Database',
+                              style: TextStyle(
+                                color: widget.textColor,
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          BouncingWidget(
+                            onTap: () => Navigator.pop(context),
+                            child: CircleAvatar(
+                              radius: 18,
+                              backgroundColor: chipBg,
+                              child: Icon(Icons.close_rounded,
+                                  color: widget.textColor, size: 18),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    PopupStaggerItem(
+                      index: 1,
+                      child: TextField(
+                        controller: _searchController,
+                        style: TextStyle(color: widget.textColor),
+                        cursorColor: widget.textColor,
+                        onChanged: (v) => setState(() {
+                          _searchQuery = v;
+                          _selectedCategory = null;
+                        }),
+                        decoration: InputDecoration(
+                          hintText: 'Search exercises...',
+                          hintStyle: TextStyle(color: hintColor),
+                          prefixIcon: Icon(Icons.search, color: hintColor),
+                          suffixIcon: CraftClearButton(
+                            controller: _searchController,
+                            iconColor: hintColor,
+                            onCleared: () => setState(() {
+                              _searchQuery = '';
+                              _selectedCategory = null;
+                            }),
+                          ),
+                          filled: true,
+                          fillColor: chipBg,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 12),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    PopupStaggerItem(
+                      index: 2,
+                      child: SizedBox(
+                        height: 36,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                            _buildChip('All', null, chipBg),
+                            ...getExerciseCategories()
+                                .map((cat) => _buildChip(cat, cat, chipBg)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: filtered.length,
+                  itemBuilder: (context, index) {
+                    final exercise = filtered[index];
+                    return BouncingWidget(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        Navigator.pop(context);
+                        widget.onPicked(exercise.name);
+                      },
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: chipBg,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  widget.categoryIconBuilder(exercise.category),
+                                  color: widget.textColor.withValues(alpha: 0.7),
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    exercise.name,
+                                    style: TextStyle(
+                                      color: widget.textColor,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        widget.textColor.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    exercise.category,
+                                    style: TextStyle(
+                                      color:
+                                          widget.textColor.withValues(alpha: 0.7),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              exercise.muscleGroups,
+                              style: TextStyle(color: hintColor, fontSize: 13),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

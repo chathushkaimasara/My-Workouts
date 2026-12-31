@@ -764,6 +764,9 @@ class _GPUAcceleratedSplat extends StatelessWidget {
       animation: animation,
       builder: (context, child) {
         final double raw = animation.value;
+        if (raw <= 0.0 || raw >= 1.0) {
+          return const SizedBox.shrink();
+        }
         final double opacity = (1.0 - Curves.easeOut.transform(raw)).clamp(0.0, 1.0);
         final double scale = 0.2 + 1.6 * Curves.easeOutCubic.transform(raw);
         return Opacity(

@@ -70,6 +70,7 @@ class _BodyProfileDialogContent extends StatefulWidget {
 }
 
 class _BodyProfileDialogContentState extends State<_BodyProfileDialogContent> {
+  static final RegExp _decimalRe = RegExp(r'^\d*\.?\d*');
   late bool _useLbs;
   late String _selectedSex;
   late final TextEditingController _weightController;
@@ -154,8 +155,10 @@ class _BodyProfileDialogContentState extends State<_BodyProfileDialogContent> {
                       style: TextStyle(color: widget.textColor, fontSize: 16, fontWeight: FontWeight.w600),
                       cursorColor: widget.accent,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))],
+                      maxLength: 6,
+                      inputFormatters: [FilteringTextInputFormatter.allow(_decimalRe)],
                       decoration: InputDecoration(
+                        counterText: '',
                         filled: true,
                         fillColor: widget.cardBg,
                         labelText: 'Weight',
@@ -220,8 +223,10 @@ class _BodyProfileDialogContentState extends State<_BodyProfileDialogContent> {
                       style: TextStyle(color: widget.textColor, fontSize: 16, fontWeight: FontWeight.w600),
                       cursorColor: widget.accent,
                       keyboardType: TextInputType.number,
+                      maxLength: 3,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: InputDecoration(
+                        counterText: '',
                         filled: true,
                         fillColor: widget.cardBg,
                         labelText: 'Height',
@@ -242,8 +247,10 @@ class _BodyProfileDialogContentState extends State<_BodyProfileDialogContent> {
                       style: TextStyle(color: widget.textColor, fontSize: 16, fontWeight: FontWeight.w600),
                       cursorColor: widget.accent,
                       keyboardType: TextInputType.number,
+                      maxLength: 3,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       decoration: InputDecoration(
+                        counterText: '',
                         filled: true,
                         fillColor: widget.cardBg,
                         labelText: 'Age',
@@ -310,11 +317,17 @@ class _BodyProfileDialogContentState extends State<_BodyProfileDialogContent> {
         BouncingWidget(
           onTap: () {
             final double? rawW = double.tryParse(_weightController.text.trim());
-            final double? weightKg = rawW != null && rawW > 0
-                ? (_useLbs ? rawW / 2.20462 : rawW)
+            final double? weightKg = (rawW != null && rawW.isFinite && rawW > 0)
+                ? (_useLbs ? rawW / 2.20462 : rawW).clamp(25.0, 250.0).toDouble()
                 : null;
-            final double? heightCm = double.tryParse(_heightController.text.trim());
-            final int? age = int.tryParse(_ageController.text.trim());
+            final double? rawH = double.tryParse(_heightController.text.trim());
+            final double? heightCm = (rawH != null && rawH.isFinite && rawH > 0)
+                ? rawH.clamp(100.0, 250.0).toDouble()
+                : null;
+            final int? rawAge = int.tryParse(_ageController.text.trim());
+            final int? age = (rawAge != null && rawAge > 0)
+                ? rawAge.clamp(10, 100)
+                : null;
             widget.appState.setBodyProfile(
               weightKg: weightKg,
               heightCm: heightCm,

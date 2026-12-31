@@ -38,18 +38,26 @@ class RunTrackingSnapshot {
 
   factory RunTrackingSnapshot.fromMap(Map<dynamic, dynamic> map) {
     final rawPoints = (map['routePoints'] as List?) ?? const [];
-    final points = rawPoints.map((entry) {
-      final m = Map<dynamic, dynamic>.from(entry as Map);
-      return RunPoint(
-        lat: (m['lat'] as num).toDouble(),
-        lng: (m['lng'] as num).toDouble(),
+    final points = <RunPoint>[];
+    for (final entry in rawPoints) {
+      if (entry is! Map) continue;
+      final lat = entry['lat'];
+      final lng = entry['lng'];
+      if (lat is! num || lng is! num || !lat.isFinite || !lng.isFinite) continue;
+      if (lat < -90 || lat > 90 || lng < -180 || lng > 180) continue;
+      final alt = entry['altitude'];
+      final spd = entry['speed'];
+      points.add(RunPoint(
+        lat: lat.toDouble(),
+        lng: lng.toDouble(),
         timestamp: DateTime.fromMillisecondsSinceEpoch(
-          (m['timestamp'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+          (entry['timestamp'] as num?)?.toInt() ??
+              DateTime.now().millisecondsSinceEpoch,
         ),
-        altitude: (m['altitude'] as num?)?.toDouble(),
-        speedMps: (m['speed'] as num?)?.toDouble(),
-      );
-    }).toList();
+        altitude: (alt is num && alt.isFinite) ? alt.toDouble() : null,
+        speedMps: (spd is num && spd.isFinite) ? spd.toDouble() : null,
+      ));
+    }
 
     return RunTrackingSnapshot(
       status: map['status']?.toString() ?? 'idle',
@@ -82,44 +90,76 @@ class RunTrackingService {
     if (!Platform.isAndroid) {
       return const Stream.empty();
     }
-    _cachedStream ??= _events.receiveBroadcastStream().map((event) {
-      return RunTrackingSnapshot.fromMap(Map<dynamic, dynamic>.from(event as Map));
-    });
+    _cachedStream ??= _events
+        .receiveBroadcastStream()
+        .where((event) => event is Map)
+        .map((event) => RunTrackingSnapshot.fromMap(
+            Map<dynamic, dynamic>.from(event as Map)));
     return _cachedStream!;
   }
 
   static Future<bool> hasLocationPermission() async {
     if (!Platform.isAndroid) return false;
-    return (await _method.invokeMethod<bool>('hasLocationPermission')) ?? false;
+    try {
+      return (await _method.invokeMethod<bool>('hasLocationPermission')) ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<bool> isLocationServiceEnabled() async {
     if (!Platform.isAndroid) return false;
-    return (await _method.invokeMethod<bool>('isLocationServiceEnabled')) ?? false;
+    try {
+      return (await _method.invokeMethod<bool>('isLocationServiceEnabled')) ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<bool> requestLocationPermission() async {
     if (!Platform.isAndroid) return false;
-    return (await _method.invokeMethod<bool>('requestLocationPermission')) ?? false;
+    try {
+      return (await _method.invokeMethod<bool>('requestLocationPermission')) ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<bool> requestNotificationPermission() async {
     if (!Platform.isAndroid) return false;
-    return (await _method.invokeMethod<bool>('requestNotificationPermission')) ?? false;
+    try {
+      return (await _method.invokeMethod<bool>('requestNotificationPermission')) ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<({double lat, double lng, double? accuracy})?> getCurrentFix() async {
     if (!Platform.isAndroid) return null;
-    final res = await _method.invokeMethod<Map<dynamic, dynamic>>('getCurrentFix');
-    if (res == null) return null;
-    final lat = (res['lat'] as num?)?.toDouble();
-    final lng = (res['lng'] as num?)?.toDouble();
-    if (lat == null || lng == null) return null;
-    return (
-      lat: lat,
-      lng: lng,
-      accuracy: (res['accuracy'] as num?)?.toDouble(),
-    );
+    try {
+      final res = await _method.invokeMethod<Map<dynamic, dynamic>>('getCurrentFix');
+      if (res == null) return null;
+      final lat = (res['lat'] as num?)?.toDouble();
+      final lng = (res['lng'] as num?)?.toDouble();
+      if (lat == null ||
+          lng == null ||
+          !lat.isFinite ||
+          !lng.isFinite ||
+          lat < -90 ||
+          lat > 90 ||
+          lng < -180 ||
+          lng > 180) {
+        return null;
+      }
+      final acc = (res['accuracy'] as num?)?.toDouble();
+      return (
+        lat: lat,
+        lng: lng,
+        accuracy: (acc != null && acc.isFinite) ? acc : null,
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   static Future<void> startRun({
@@ -133,16 +173,20 @@ class RunTrackingService {
     int progressColorArgb = 0xFFFFFFFF,
   }) async {
     if (!Platform.isAndroid) return;
-    await _method.invokeMethod('startRun', {
-      'useLocation': useLocation,
-      'useMiles': useMiles,
-      'targetDistanceMeters': targetDistanceMeters,
-      'weightKg': weightKg,
-      'heightCm': heightCm,
-      'age': age,
-      'sex': sex,
-      'progressColorArgb': progressColorArgb,
-    });
+    try {
+      await _method.invokeMethod('startRun', {
+        'useLocation': useLocation,
+        'useMiles': useMiles,
+        'targetDistanceMeters': targetDistanceMeters.isFinite
+            ? targetDistanceMeters.clamp(0.0, 500000.0)
+            : 0.0,
+        'weightKg': weightKg.isFinite ? weightKg.clamp(25.0, 250.0) : 70.0,
+        'heightCm': heightCm.isFinite ? heightCm.clamp(100.0, 250.0) : 170.0,
+        'age': age.clamp(10, 100),
+        'sex': sex,
+        'progressColorArgb': progressColorArgb,
+      });
+    } catch (_) {}
   }
 
   static Future<void> updateRunConfig({
@@ -155,46 +199,64 @@ class RunTrackingService {
     required int progressColorArgb,
   }) async {
     if (!Platform.isAndroid) return;
-    await _method.invokeMethod('updateRunConfig', {
-      'useMiles': useMiles,
-      'targetDistanceMeters': targetDistanceMeters,
-      'weightKg': weightKg,
-      'heightCm': heightCm,
-      'age': age,
-      'sex': sex,
-      'progressColorArgb': progressColorArgb,
-    });
+    try {
+      await _method.invokeMethod('updateRunConfig', {
+        'useMiles': useMiles,
+        'targetDistanceMeters': targetDistanceMeters.isFinite
+            ? targetDistanceMeters.clamp(0.0, 500000.0)
+            : 0.0,
+        'weightKg': weightKg.isFinite ? weightKg.clamp(25.0, 250.0) : 70.0,
+        'heightCm': heightCm.isFinite ? heightCm.clamp(100.0, 250.0) : 170.0,
+        'age': age.clamp(10, 100),
+        'sex': sex,
+        'progressColorArgb': progressColorArgb,
+      });
+    } catch (_) {}
   }
 
   static Future<void> pauseRun() async {
     if (!Platform.isAndroid) return;
-    await _method.invokeMethod('pauseRun');
+    try {
+      await _method.invokeMethod('pauseRun');
+    } catch (_) {}
   }
 
   static Future<void> resumeRun() async {
     if (!Platform.isAndroid) return;
-    await _method.invokeMethod('resumeRun');
+    try {
+      await _method.invokeMethod('resumeRun');
+    } catch (_) {}
   }
 
   static Future<void> stopRun() async {
     if (!Platform.isAndroid) return;
-    await _method.invokeMethod('stopRun');
+    try {
+      await _method.invokeMethod('stopRun');
+    } catch (_) {}
   }
 
   static Future<void> setRunLocationEnabled(bool enabled) async {
     if (!Platform.isAndroid) return;
-    await _method.invokeMethod('setRunLocationEnabled', {'enabled': enabled});
+    try {
+      await _method.invokeMethod('setRunLocationEnabled', {'enabled': enabled});
+    } catch (_) {}
   }
 
   static Future<RunTrackingSnapshot?> getActiveRunState() async {
     if (!Platform.isAndroid) return null;
-    final res = await _method.invokeMethod<Map<dynamic, dynamic>>('getActiveRunState');
-    if (res == null) return null;
-    return RunTrackingSnapshot.fromMap(res);
+    try {
+      final res = await _method.invokeMethod<Map<dynamic, dynamic>>('getActiveRunState');
+      if (res == null) return null;
+      return RunTrackingSnapshot.fromMap(res);
+    } catch (_) {
+      return null;
+    }
   }
 
   static Future<void> clearLastSnapshot() async {
     if (!Platform.isAndroid) return;
-    await _method.invokeMethod('clearLastSnapshot');
+    try {
+      await _method.invokeMethod('clearLastSnapshot');
+    } catch (_) {}
   }
 }

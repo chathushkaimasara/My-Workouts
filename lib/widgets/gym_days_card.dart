@@ -356,10 +356,11 @@ class _GymDaysCardState extends State<GymDaysCard> {
     final Color emptySquareColor = widget.isDark
         ? Colors.white.withValues(alpha: 0.13)
         : Colors.black.withValues(alpha: 0.08);
-    final int minYear = widget.appState.availableGymYears.isEmpty
+    final availableYears = widget.appState.availableGymYears;
+    final int minYear = availableYears.isEmpty
         ? currentYear - 1
-        : (widget.appState.availableGymYears.first < currentYear - 1
-            ? widget.appState.availableGymYears.first
+        : (availableYears.first < currentYear - 1
+            ? availableYears.first
             : currentYear - 1);
 
     return Column(
@@ -759,12 +760,17 @@ class _MonthSquaresPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _MonthSquaresPainter oldDelegate) {
-    return oldDelegate.year != year ||
+    if (oldDelegate.year != year ||
         oldDelegate.month != month ||
         oldDelegate.accentColor != accentColor ||
         oldDelegate.emptyColor != emptyColor ||
-        oldDelegate.now.day != now.day ||
-        oldDelegate.gymDays.length != gymDays.length ||
+        oldDelegate.now.year != now.year ||
+        oldDelegate.now.month != now.month ||
+        oldDelegate.now.day != now.day) {
+      return true;
+    }
+    if (identical(oldDelegate.gymDays, gymDays)) return false;
+    return oldDelegate.gymDays.length != gymDays.length ||
         !oldDelegate.gymDays.containsAll(gymDays);
   }
 }

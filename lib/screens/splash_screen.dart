@@ -65,9 +65,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                 ? WelcomePage(appState: widget.appState)
                 : MainShellPage(appState: widget.appState),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          final Animation<double> curved = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
+          final Animation<double> curved = animation.drive(
+            CurveTween(curve: Curves.easeOutCubic),
           );
           final Animation<double> scale = Tween<double>(
             begin: 0.985,
@@ -132,18 +131,12 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
         onTap: _skipAnimation, 
         behavior: HitTestBehavior.opaque, // Ensures taps register on the empty black space
         child: Center(
-          child: AnimatedBuilder(
-            animation: _controller,
-            builder: (context, child) {
-              return Opacity(
-                opacity: _opacityAnimation.value,
-                child: Transform.scale(
-                  scale: _scaleAnimation.value,
-                  child: child,
-                ),
-              );
-            },
-            child: _buildCustomDumbbell(dumbbellColor),
+          child: FadeTransition(
+            opacity: _opacityAnimation,
+            child: ScaleTransition(
+              scale: _scaleAnimation,
+              child: _buildCustomDumbbell(dumbbellColor),
+            ),
           ),
         ),
       ),

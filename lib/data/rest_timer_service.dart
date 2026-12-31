@@ -51,9 +51,11 @@ class RestTimerService {
     if (!Platform.isAndroid) {
       return const Stream.empty();
     }
-    _cachedStream ??= _events.receiveBroadcastStream().map((event) {
-      return RestTimerSnapshot.fromMap(Map<dynamic, dynamic>.from(event as Map));
-    });
+    _cachedStream ??= _events
+        .receiveBroadcastStream()
+        .where((event) => event is Map)
+        .map((event) =>
+            RestTimerSnapshot.fromMap(Map<dynamic, dynamic>.from(event as Map)));
     return _cachedStream!;
   }
 

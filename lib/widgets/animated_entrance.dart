@@ -220,9 +220,8 @@ class MicroValueSwitcher extends StatelessWidget {
         ],
       ),
       transitionBuilder: (child, animation) => FadeTransition(
-        opacity: CurvedAnimation(
-          parent: animation,
-          curve: const Interval(0.0, 0.65, curve: Curves.easeOut),
+        opacity: animation.drive(
+          CurveTween(curve: const Interval(0.0, 0.65, curve: Curves.easeOut)),
         ),
         child: ScaleTransition(
           scale: Tween<double>(begin: beginScale, end: 1.0).animate(animation),

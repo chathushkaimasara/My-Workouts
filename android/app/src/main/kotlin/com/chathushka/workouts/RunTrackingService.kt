@@ -25,6 +25,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.graphics.drawable.IconCompat
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -37,6 +38,9 @@ class RunTrackingService : Service(), LocationListener {
     companion object {
         const val CHANNEL_ID = "live_run_tracking_channel"
         const val NOTIFICATION_ID = 4102
+        private const val MAX_ROUTE_POINTS = 50_000
+        private const val REMAINING_BAR_COLOR = 0xFF3A3A3C.toInt()
+        private const val MIN_NOTIFICATION_UPDATE_INTERVAL_MS = 900L
 
         const val ACTION_START = "com.chathushka.workouts.action.START_RUN"
         const val ACTION_PAUSE = "com.chathushka.workouts.action.PAUSE_RUN"
@@ -106,6 +110,12 @@ class RunTrackingService : Service(), LocationListener {
 
     private val routePoints = mutableListOf<Map<String, Any>>()
     private var lastEmittedPointCount = 0
+    private var lastNotificationUpdateElapsedMs = 0L
+    private var cachedOpenPi: PendingIntent? = null
+    private var cachedPausePi: PendingIntent? = null
+    private var cachedResumePi: PendingIntent? = null
+    private var cachedStopPi: PendingIntent? = null
+    private var cachedTrackerIcon: IconCompat? = null
 
     private val tickRunnable = object : Runnable {
         override fun run() {
@@ -128,17 +138,19 @@ class RunTrackingService : Service(), LocationListener {
             ACTION_START -> {
                 useLocation = intent.getBooleanExtra(EXTRA_USE_LOCATION, false)
                 useMiles = intent.getBooleanExtra(EXTRA_USE_MILES, false)
-                targetDistanceMeters = intent.getDoubleExtra(EXTRA_TARGET_DISTANCE_M, 0.0)
+                val rawTarget = intent.getDoubleExtra(EXTRA_TARGET_DISTANCE_M, 0.0)
+                targetDistanceMeters = if (rawTarget.isFinite()) rawTarget.coerceIn(0.0, 500_000.0) else 0.0
                 applyBodyAndStyleExtras(intent)
                 startRun()
             }
             ACTION_UPDATE_CONFIG -> {
                 useMiles = intent.getBooleanExtra(EXTRA_USE_MILES, useMiles)
-                targetDistanceMeters = intent.getDoubleExtra(EXTRA_TARGET_DISTANCE_M, targetDistanceMeters)
+                val rawTarget = intent.getDoubleExtra(EXTRA_TARGET_DISTANCE_M, targetDistanceMeters)
+                targetDistanceMeters = if (rawTarget.isFinite()) rawTarget.coerceIn(0.0, 500_000.0) else targetDistanceMeters
                 applyBodyAndStyleExtras(intent)
                 if (isRunning) {
                     emitState()
-                    updateNotification()
+                    updateNotification(force = true)
                 }
             }
             ACTION_PAUSE -> pauseRun()
@@ -206,7 +218,7 @@ class RunTrackingService : Service(), LocationListener {
         stopLocationUpdates()
         releaseWakeLock()
         emitState()
-        updateNotification()
+        updateNotification(force = true)
     }
 
     private fun resumeRun() {
@@ -218,7 +230,7 @@ class RunTrackingService : Service(), LocationListener {
             startLocationUpdates()
         }
         emitState()
-        updateNotification()
+        updateNotification(force = true)
     }
 
     private fun stopRun(cancelledBySystem: Boolean) {
@@ -257,7 +269,7 @@ class RunTrackingService : Service(), LocationListener {
             stopLocationUpdates()
         }
         emitState()
-        updateNotification()
+        updateNotification(force = true)
     }
 
     private fun promoteForeground() {
@@ -286,8 +298,7 @@ class RunTrackingService : Service(), LocationListener {
                     this,
                     Looper.getMainLooper()
                 )
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 lm.hasProvider(LocationManager.FUSED_PROVIDER)
             ) {
                 lm.requestLocationUpdates(
@@ -334,6 +345,12 @@ class RunTrackingService : Service(), LocationListener {
 
         val prev = lastLocation
         if (prev != null) {
+            if (location.elapsedRealtimeNanos > 0L &&
+                prev.elapsedRealtimeNanos > 0L &&
+                location.elapsedRealtimeNanos <= prev.elapsedRealtimeNanos
+            ) {
+                return
+            }
             val delta = prev.distanceTo(location).toDouble()
             // Ignore stationary GPS jitter (< 1.5m) and impossible jumps (> 120m between ticks)
             if (delta < 1.5 || delta > 120.0) {
@@ -345,7 +362,14 @@ class RunTrackingService : Service(), LocationListener {
                 }
                 return
             }
-            val dtSec = ((location.time - prev.time) / 1000.0).coerceIn(0.5, 60.0)
+            val dtSec = if (location.elapsedRealtimeNanos > prev.elapsedRealtimeNanos &&
+                prev.elapsedRealtimeNanos > 0L
+            ) {
+                ((location.elapsedRealtimeNanos - prev.elapsedRealtimeNanos) / 1_000_000_000.0)
+                    .coerceIn(0.5, 60.0)
+            } else {
+                ((location.time - prev.time) / 1000.0).coerceIn(0.5, 60.0)
+            }
             val segSpeedMps = if (location.hasSpeed() && location.speed > 0.2f) {
                 location.speed.toDouble()
             } else {
@@ -394,6 +418,7 @@ class RunTrackingService : Service(), LocationListener {
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
 
     private fun recordPoint(location: Location) {
+        if (routePoints.size >= MAX_ROUTE_POINTS) return
         routePoints.add(
             mapOf(
                 "lat" to location.latitude,
@@ -527,9 +552,17 @@ class RunTrackingService : Service(), LocationListener {
         }
     }
 
-    private fun updateNotification() {
+    private fun updateNotification(force: Boolean = false) {
+        val now = SystemClock.elapsedRealtime()
+        if (!force && now - lastNotificationUpdateElapsedMs < MIN_NOTIFICATION_UPDATE_INTERVAL_MS) {
+            return
+        }
+        lastNotificationUpdateElapsedMs = now
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIFICATION_ID, buildNotification())
+        try {
+            nm.notify(NOTIFICATION_ID, buildNotification())
+        } catch (_: SecurityException) {
+        }
     }
 
     private fun buildNotification(): Notification {
@@ -539,12 +572,12 @@ class RunTrackingService : Service(), LocationListener {
         val unitLabel = if (useMiles) "mi" else "km"
         val distUnit = totalDistanceMeters / unitDivisor
 
-        val distFormatted = String.format("%.2f %s", distUnit, unitLabel)
+        val distFormatted = String.format(Locale.US, "%.2f %s", distUnit, unitLabel)
         val shortChipText = if (useLocation && totalDistanceMeters >= 5.0) {
             if (distUnit >= 10.0) {
-                String.format("%.1f%s", distUnit, unitLabel)
+                String.format(Locale.US, "%.1f%s", distUnit, unitLabel)
             } else {
-                String.format("%.2f%s", distUnit, unitLabel)
+                String.format(Locale.US, "%.2f%s", distUnit, unitLabel)
             }
         } else {
             formatShortDuration(elapsedSec)
@@ -566,35 +599,37 @@ class RunTrackingService : Service(), LocationListener {
             else -> "$paceFormatted • $kcal kcal"
         }
 
-        val openIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val openPendingIntent = PendingIntent.getActivity(
+        val openPendingIntent = cachedOpenPi ?: PendingIntent.getActivity(
             this,
             0,
-            openIntent,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        ).also { cachedOpenPi = it }
 
-        val toggleActionIntent = Intent(this, RunTrackingService::class.java).apply {
-            action = if (isPaused) ACTION_RESUME else ACTION_PAUSE
+        val toggleActionPendingIntent = if (isPaused) {
+            cachedResumePi ?: PendingIntent.getService(
+                this,
+                1,
+                Intent(this, RunTrackingService::class.java).apply { action = ACTION_RESUME },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            ).also { cachedResumePi = it }
+        } else {
+            cachedPausePi ?: PendingIntent.getService(
+                this,
+                3,
+                Intent(this, RunTrackingService::class.java).apply { action = ACTION_PAUSE },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            ).also { cachedPausePi = it }
         }
-        val toggleActionPendingIntent = PendingIntent.getService(
-            this,
-            1,
-            toggleActionIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
 
-        val stopIntent = Intent(this, RunTrackingService::class.java).apply {
-            action = ACTION_STOP
-        }
-        val stopPendingIntent = PendingIntent.getService(
+        val stopPendingIntent = cachedStopPi ?: PendingIntent.getService(
             this,
             2,
-            stopIntent,
+            Intent(this, RunTrackingService::class.java).apply { action = ACTION_STOP },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        ).also { cachedStopPi = it }
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_run_notification)
@@ -635,10 +670,13 @@ class RunTrackingService : Service(), LocationListener {
             val progressStyle = NotificationCompat.ProgressStyle()
             progressStyle.setProgress(lapProgress)
             progressStyle.setProgressTrackerIcon(
-                IconCompat.createWithResource(this@RunTrackingService, R.drawable.ic_run_notification)
+                cachedTrackerIcon ?: IconCompat.createWithResource(
+                    this@RunTrackingService,
+                    R.drawable.ic_run_notification
+                ).also { cachedTrackerIcon = it }
             )
             val completedColor = progressColorArgb
-            val remainingColor = Color.parseColor("#3A3A3C")
+            val remainingColor = REMAINING_BAR_COLOR
             val completedLen = lapProgress.coerceAtLeast(1)
             val remainingLen = (100 - lapProgress).coerceAtLeast(1)
             if (lapProgress <= 0) {
@@ -668,7 +706,7 @@ class RunTrackingService : Service(), LocationListener {
         val secPerUnit = (elapsedSec / distUnit).roundToInt().coerceIn(0, 5999)
         val mins = secPerUnit / 60
         val secs = secPerUnit % 60
-        return String.format("%d:%02d /%s", mins, secs, unitLabel)
+        return String.format(Locale.US, "%d:%02d /%s", mins, secs, unitLabel)
     }
 
     private fun formatClock(totalSeconds: Int): String {
@@ -676,9 +714,9 @@ class RunTrackingService : Service(), LocationListener {
         val m = (totalSeconds % 3600) / 60
         val s = totalSeconds % 60
         return if (h > 0) {
-            String.format("%d:%02d:%02d", h, m, s)
+            String.format(Locale.US, "%d:%02d:%02d", h, m, s)
         } else {
-            String.format("%02d:%02d", m, s)
+            String.format(Locale.US, "%02d:%02d", m, s)
         }
     }
 
@@ -688,7 +726,7 @@ class RunTrackingService : Service(), LocationListener {
         return if (m >= 60) {
             "${m / 60}h${m % 60}m"
         } else {
-            String.format("%d:%02d", m, s)
+            String.format(Locale.US, "%d:%02d", m, s)
         }
     }
 }

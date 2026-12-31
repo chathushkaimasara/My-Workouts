@@ -28,7 +28,10 @@
     <application
         android:label="My Workouts"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher_dark">
+        android:icon="@mipmap/ic_launcher_dark"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:usesCleartextTraffic="false">
         
         <activity
             android:name=".MainActivity"
@@ -105,6 +108,7 @@
 
         <activity
             android:name="com.yalantis.ucrop.UCropActivity"
+            android:exported="false"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar"/>
 

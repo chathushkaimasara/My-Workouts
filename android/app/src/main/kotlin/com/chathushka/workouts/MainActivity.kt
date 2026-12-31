@@ -41,8 +41,11 @@ class MainActivity : FlutterFragmentActivity() {
 
     private var pendingLocationResult: MethodChannel.Result? = null
     private var pendingNotificationResult: MethodChannel.Result? = null
+    private var activeLocationSignal: CancellationSignal? = null
     private var eventSink: EventChannel.EventSink? = null
     private var restEventSink: EventChannel.EventSink? = null
+    private var runStateCallback: ((Map<String, Any?>) -> Unit)? = null
+    private var restStateCallback: ((Map<String, Any?>) -> Unit)? = null
     private val singleLocationExecutor = Executors.newSingleThreadExecutor()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -57,11 +60,15 @@ class MainActivity : FlutterFragmentActivity() {
             .setStreamHandler(object : EventChannel.StreamHandler {
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
                     eventSink = events
-                    RunTrackingService.stateListener = { snapshot ->
+                    val cb: (Map<String, Any?>) -> Unit = { snapshot ->
                         runOnUiThread {
-                            eventSink?.success(snapshot)
+                            if (!isDestroyed && !isFinishing) {
+                                eventSink?.success(snapshot)
+                            }
                         }
                     }
+                    runStateCallback = cb
+                    RunTrackingService.stateListener = cb
                     // Immediately push current full state if service is active
                     val active = RunTrackingService.currentInstance?.getCurrentSnapshot(includeFullRoute = true)
                         ?: RunTrackingService.lastSnapshot
@@ -71,7 +78,11 @@ class MainActivity : FlutterFragmentActivity() {
                 }
 
                 override fun onCancel(arguments: Any?) {
-                    RunTrackingService.stateListener = null
+                    val cb = runStateCallback
+                    if (cb != null && RunTrackingService.stateListener === cb) {
+                        RunTrackingService.stateListener = null
+                    }
+                    runStateCallback = null
                     eventSink = null
                 }
             })
@@ -90,11 +101,15 @@ class MainActivity : FlutterFragmentActivity() {
             .setStreamHandler(object : EventChannel.StreamHandler {
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
                     restEventSink = events
-                    RestTimerService.stateListener = { snapshot ->
+                    val cb: (Map<String, Any?>) -> Unit = { snapshot ->
                         runOnUiThread {
-                            restEventSink?.success(snapshot)
+                            if (!isDestroyed && !isFinishing) {
+                                restEventSink?.success(snapshot)
+                            }
                         }
                     }
+                    restStateCallback = cb
+                    RestTimerService.stateListener = cb
                     val active = RestTimerService.currentInstance?.getCurrentSnapshot()
                         ?: RestTimerService.lastSnapshot
                     if (active != null) {
@@ -103,7 +118,11 @@ class MainActivity : FlutterFragmentActivity() {
                 }
 
                 override fun onCancel(arguments: Any?) {
-                    RestTimerService.stateListener = null
+                    val cb = restStateCallback
+                    if (cb != null && RestTimerService.stateListener === cb) {
+                        RestTimerService.stateListener = null
+                    }
+                    restStateCallback = null
                     restEventSink = null
                 }
             })
@@ -171,7 +190,8 @@ class MainActivity : FlutterFragmentActivity() {
             "startRun" -> {
                 val useLocation = call.argument<Boolean>("useLocation") ?: false
                 val useMiles = call.argument<Boolean>("useMiles") ?: false
-                val targetDistanceMeters = call.argument<Double>("targetDistanceMeters") ?: 0.0
+                val rawTarget = call.argument<Double>("targetDistanceMeters") ?: 0.0
+                val targetDistanceMeters = if (rawTarget.isFinite()) rawTarget.coerceIn(0.0, 500_000.0) else 0.0
                 val weightKg = call.argument<Double>("weightKg") ?: 70.0
                 val heightCm = call.argument<Double>("heightCm") ?: 170.0
                 val age = call.argument<Int>("age") ?: 28
@@ -194,7 +214,8 @@ class MainActivity : FlutterFragmentActivity() {
             "updateRunConfig" -> {
                 if (RunTrackingService.currentInstance != null) {
                     val useMiles = call.argument<Boolean>("useMiles") ?: false
-                    val targetDistanceMeters = call.argument<Double>("targetDistanceMeters") ?: 0.0
+                    val rawTarget = call.argument<Double>("targetDistanceMeters") ?: 0.0
+                val targetDistanceMeters = if (rawTarget.isFinite()) rawTarget.coerceIn(0.0, 500_000.0) else 0.0
                     val weightKg = call.argument<Double>("weightKg") ?: 70.0
                     val heightCm = call.argument<Double>("heightCm") ?: 170.0
                     val age = call.argument<Int>("age") ?: 28
@@ -214,30 +235,48 @@ class MainActivity : FlutterFragmentActivity() {
                 result.success(true)
             }
             "pauseRun" -> {
-                startService(Intent(this, RunTrackingService::class.java).apply {
-                    action = RunTrackingService.ACTION_PAUSE
-                })
+                if (RunTrackingService.currentInstance != null) {
+                    try {
+                        startService(Intent(this, RunTrackingService::class.java).apply {
+                            action = RunTrackingService.ACTION_PAUSE
+                        })
+                    } catch (_: IllegalStateException) {
+                    }
+                }
                 result.success(true)
             }
             "resumeRun" -> {
-                startService(Intent(this, RunTrackingService::class.java).apply {
-                    action = RunTrackingService.ACTION_RESUME
-                })
+                if (RunTrackingService.currentInstance != null) {
+                    try {
+                        startService(Intent(this, RunTrackingService::class.java).apply {
+                            action = RunTrackingService.ACTION_RESUME
+                        })
+                    } catch (_: IllegalStateException) {
+                    }
+                }
                 result.success(true)
             }
             "stopRun" -> {
-                startService(Intent(this, RunTrackingService::class.java).apply {
-                    action = RunTrackingService.ACTION_STOP
-                })
+                if (RunTrackingService.currentInstance != null) {
+                    try {
+                        startService(Intent(this, RunTrackingService::class.java).apply {
+                            action = RunTrackingService.ACTION_STOP
+                        })
+                    } catch (_: IllegalStateException) {
+                    }
+                }
                 result.success(true)
             }
             "setRunLocationEnabled" -> {
                 val enabled = call.argument<Boolean>("enabled") ?: false
                 if (RunTrackingService.currentInstance != null) {
-                    startService(Intent(this, RunTrackingService::class.java).apply {
-                        action = RunTrackingService.ACTION_SET_USE_LOCATION
-                        putExtra(RunTrackingService.EXTRA_USE_LOCATION, enabled)
-                    })
+                    try {
+                        startService(Intent(this, RunTrackingService::class.java).apply {
+                            action = RunTrackingService.ACTION_SET_USE_LOCATION
+                            putExtra(RunTrackingService.EXTRA_USE_LOCATION, enabled)
+                        })
+                    } catch (_: IllegalStateException) {
+                    }
                 }
                 result.success(true)
             }
@@ -326,9 +365,17 @@ class MainActivity : FlutterFragmentActivity() {
                 return
             }
             try {
+                activeLocationSignal?.cancel()
                 val signal = CancellationSignal()
+                activeLocationSignal = signal
+                val replied = java.util.concurrent.atomic.AtomicBoolean(false)
                 lm.getCurrentLocation(provider, signal, singleLocationExecutor) { loc ->
+                    if (!replied.compareAndSet(false, true)) return@getCurrentLocation
                     runOnUiThread {
+                        if (activeLocationSignal === signal) {
+                            activeLocationSignal = null
+                        }
+                        if (isDestroyed || isFinishing) return@runOnUiThread
                         if (loc != null) {
                             result.success(
                                 mapOf(
@@ -343,6 +390,7 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                 }
             } catch (_: Exception) {
+                activeLocationSignal = null
                 result.success(null)
             }
         } else {
@@ -405,10 +453,13 @@ class MainActivity : FlutterFragmentActivity() {
             "addRestSeconds" -> {
                 val seconds = call.argument<Int>("seconds") ?: 15
                 if (RestTimerService.currentInstance != null) {
-                    startService(Intent(this, RestTimerService::class.java).apply {
-                        action = RestTimerService.ACTION_ADD_SECONDS
-                        putExtra(RestTimerService.EXTRA_DURATION_SECONDS, seconds)
-                    })
+                    try {
+                        startService(Intent(this, RestTimerService::class.java).apply {
+                            action = RestTimerService.ACTION_ADD_SECONDS
+                            putExtra(RestTimerService.EXTRA_DURATION_SECONDS, seconds)
+                        })
+                    } catch (_: IllegalStateException) {
+                    }
                 }
                 result.success(true)
             }
@@ -484,17 +535,28 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
-        RunTrackingService.stateListener = null
-        RestTimerService.stateListener = null
-        singleLocationExecutor.shutdown()
+        activeLocationSignal?.cancel()
+        activeLocationSignal = null
+        pendingLocationResult = null
+        pendingNotificationResult = null
+        val runCb = runStateCallback
+        if (runCb != null && RunTrackingService.stateListener === runCb) {
+            RunTrackingService.stateListener = null
+        }
+        runStateCallback = null
+        val restCb = restStateCallback
+        if (restCb != null && RestTimerService.stateListener === restCb) {
+            RestTimerService.stateListener = null
+        }
+        restStateCallback = null
+        eventSink = null
+        restEventSink = null
+        singleLocationExecutor.shutdownNow()
         super.onDestroy()
     }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
-            // Signal GC to reclaim transient resources when the app goes to the background
-            System.gc()
-        }
+        // Avoid forcing System.gc(); ART manages heap reclamation without UI pauses.
     }
 }

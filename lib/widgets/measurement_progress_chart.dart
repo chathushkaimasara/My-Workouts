@@ -433,7 +433,7 @@ class _MeasurementChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _MeasurementChartPainter oldDelegate) {
-    return oldDelegate.dataLength != dataLength ||
+    if (oldDelegate.dataLength != dataLength ||
         oldDelegate.latestValue != latestValue ||
         oldDelegate.firstValue != firstValue ||
         oldDelegate.minVal != minVal ||
@@ -441,6 +441,16 @@ class _MeasurementChartPainter extends CustomPainter {
         oldDelegate.selectedIndex != selectedIndex ||
         oldDelegate.accentColor != accentColor ||
         oldDelegate.subTextColor != subTextColor ||
-        oldDelegate.surfaceColor != surfaceColor;
+        oldDelegate.surfaceColor != surfaceColor) {
+      return true;
+    }
+    if (identical(oldDelegate.records, records)) return false;
+    for (int i = 0; i < records.length; i++) {
+      if (oldDelegate.records[i].value != records[i].value ||
+          oldDelegate.records[i].date != records[i].date) {
+        return true;
+      }
+    }
+    return false;
   }
 }

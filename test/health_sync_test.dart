@@ -241,10 +241,12 @@ void main() {
       final tempRoot = await Directory.systemTemp.createTemp('mw_backup_test_');
       addTearDown(() => tempRoot.delete(recursive: true));
 
+      const avatarBytes = [0xFF, 0xD8, 0xFF, 0xE0, 0, 1, 2, 3, 4, 5, 6, 7, 1, 2, 3];
+      const dayBytes = [0xFF, 0xD8, 0xFF, 0xE0, 0, 1, 2, 3, 4, 5, 6, 7, 9, 8, 7];
       final profileImg = File('${tempRoot.path}/avatar_orig.jpg')
-        ..writeAsBytesSync([1, 2, 3, 4, 5]);
+        ..writeAsBytesSync(avatarBytes);
       final dayImg = File('${tempRoot.path}/push_day.jpg')
-        ..writeAsBytesSync([9, 8, 7, 6, 5]);
+        ..writeAsBytesSync(dayBytes);
 
       final source = WorkoutState();
       await source.loadData();
@@ -298,9 +300,15 @@ void main() {
         ),
       ];
 
-      final payload = jsonDecode(jsonEncode(await source.buildFullBackupPayload())) as Map<String, dynamic>;
+      final payload = jsonDecode(jsonEncode(
+        await source.buildFullBackupPayload(
+          overrideAllowedImageRoots: [tempRoot.path],
+        ),
+      )) as Map<String, dynamic>;
       expect(payload['profileImageBase64'], isNotNull);
       expect((payload['days'] as List).first['imageBase64'], isNotNull);
+      // Active OAuth identity and secrets must not be exported in unencrypted backups
+      expect(payload['googleAccountEmail'], isNull);
 
       final restoredDir = Directory('${tempRoot.path}/restored')..createSync();
       final target = WorkoutState();
@@ -311,15 +319,16 @@ void main() {
       );
 
       expect(target.userName, 'Custom Name');
-      expect(target.googleAccountEmail, 'alex@gmail.com');
+      // Restoring an untrusted backup must not spoof active Google Sign-In state
+      expect(target.googleAccountEmail, isNull);
       expect(target.runLocationEnabled, true);
       expect(target.autoSyncRunsToHealth, true);
       expect(target.healthConnectEnabled, true);
       expect(target.profileImagePath, isNotNull);
-      expect(File(target.profileImagePath!).readAsBytesSync(), [1, 2, 3, 4, 5]);
+      expect(File(target.profileImagePath!).readAsBytesSync(), avatarBytes);
       expect(target.days.length, 1);
       expect(target.days.first.imagePath, isNotNull);
-      expect(File(target.days.first.imagePath!).readAsBytesSync(), [9, 8, 7, 6, 5]);
+      expect(File(target.days.first.imagePath!).readAsBytesSync(), dayBytes);
       expect(target.runHistory.single.routePoints.length, 2);
       expect(target.runHistory.single.healthData?.activeCalories, 392);
       expect(target.sessionHistory.single.healthData?.activeMinutes, 39);

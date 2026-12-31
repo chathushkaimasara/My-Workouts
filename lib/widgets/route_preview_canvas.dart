@@ -199,19 +199,21 @@ class _RoutePreviewPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _RoutePreviewPainter oldDelegate) {
-    if (identical(oldDelegate.points, points) &&
-        oldDelegate.routeColor == routeColor &&
-        oldDelegate.gridColor == gridColor &&
-        oldDelegate.showGrid == showGrid &&
-        oldDelegate.strokeWidth == strokeWidth &&
-        oldDelegate.padding == padding) {
-      return false;
-    }
-    return oldDelegate.points.length != points.length ||
-        oldDelegate.routeColor != routeColor ||
+    if (oldDelegate.routeColor != routeColor ||
         oldDelegate.gridColor != gridColor ||
         oldDelegate.showGrid != showGrid ||
         oldDelegate.strokeWidth != strokeWidth ||
-        oldDelegate.padding != padding;
+        oldDelegate.padding != padding ||
+        oldDelegate.points.length != points.length) {
+      return true;
+    }
+    if (identical(oldDelegate.points, points)) return false;
+    for (int i = 0; i < points.length; i++) {
+      if (oldDelegate.points[i].lat != points[i].lat ||
+          oldDelegate.points[i].lng != points[i].lng) {
+        return true;
+      }
+    }
+    return false;
   }
 }

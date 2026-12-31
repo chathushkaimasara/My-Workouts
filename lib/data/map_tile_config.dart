@@ -201,6 +201,11 @@ class MapTileConfig {
     -0.174, -0.586, -0.059, 0.0, 229,
      0.000,  0.000,  0.000, 1.0,   0,
   ]);
+  static final Map<String, ColorFilter?> _presetFilterCache = <String, ColorFilter?>{};
+
+  static String redactApiKey(String text) {
+    return text.replaceAll(RegExp(r'(api_key=)[^&\s]+', caseSensitive: false), r'$1[REDACTED]');
+  }
 
   static ColorFilter? resolveColorFilter({
     required String providerId,
@@ -241,21 +246,30 @@ class MapTileConfig {
       }
     }
 
-    final option = getColorOption(mapColorId);
-    if (isDark) {
-      if (option.darkBg != null && option.darkFg != null) {
-        return _invertedTintMatrix(
-          bg: option.darkBg!,
-          fg: option.darkFg!,
-          isCartoDark: providerId == 'carto',
-        );
-      }
-      return providerId == 'carto' ? null : _defaultDarkFilter;
-    } else if (option.lightTint != null) {
-      return _lightTintMatrix(tint: option.lightTint!);
+    final bool isCartoDark = providerId == 'carto';
+    final String cacheKey = '$mapColorId|$isDark|$isCartoDark';
+    if (_presetFilterCache.containsKey(cacheKey)) {
+      return _presetFilterCache[cacheKey];
     }
 
-    return null;
+    final option = getColorOption(mapColorId);
+    ColorFilter? resolved;
+    if (isDark) {
+      if (option.darkBg != null && option.darkFg != null) {
+        resolved = _invertedTintMatrix(
+          bg: option.darkBg!,
+          fg: option.darkFg!,
+          isCartoDark: isCartoDark,
+        );
+      } else {
+        resolved = isCartoDark ? null : _defaultDarkFilter;
+      }
+    } else if (option.lightTint != null) {
+      resolved = _lightTintMatrix(tint: option.lightTint!);
+    }
+
+    _presetFilterCache[cacheKey] = resolved;
+    return resolved;
   }
 
   /// Maps raster tiles cleanly onto `(fg -> dark lines)` and `(bg -> land/blocks)`.

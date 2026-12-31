@@ -426,10 +426,12 @@ const List<ExerciseInfo> exerciseDatabase = [
   ),
 ];
 
+final List<String> _cachedExerciseCategories = List<String>.unmodifiable(
+  exerciseDatabase.map((e) => e.category).toSet().toList()..sort(),
+);
+
 /// Get all unique categories from the database
-List<String> getExerciseCategories() {
-  return exerciseDatabase.map((e) => e.category).toSet().toList()..sort();
-}
+List<String> getExerciseCategories() => _cachedExerciseCategories;
 
 /// Search exercises by name or category
 List<ExerciseInfo> searchExercises(String query) {

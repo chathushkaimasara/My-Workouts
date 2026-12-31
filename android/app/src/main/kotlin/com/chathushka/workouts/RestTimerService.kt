@@ -20,6 +20,7 @@ import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.graphics.drawable.IconCompat
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -33,6 +34,7 @@ class RestTimerService : Service() {
     companion object {
         const val CHANNEL_ID = "live_rest_timer_channel"
         const val NOTIFICATION_ID = 4103
+        private const val REMAINING_BAR_COLOR = 0xFF3A3A3C.toInt()
 
         const val ACTION_START_REST = "com.chathushka.workouts.action.START_REST_TIMER"
         const val ACTION_ADD_15S = "com.chathushka.workouts.action.ADD_REST_15S"
@@ -86,6 +88,10 @@ class RestTimerService : Service() {
     private var dayId = ""
     private var dayName = ""
     private var progressColorArgb: Int = Color.WHITE
+    private var cachedOpenPi: PendingIntent? = null
+    private var cachedAdd15Pi: PendingIntent? = null
+    private var cachedSkipPi: PendingIntent? = null
+    private var cachedTrackerIcon: IconCompat? = null
 
     private val tickRunnable = object : Runnable {
         override fun run() {
@@ -281,7 +287,10 @@ class RestTimerService : Service() {
     private fun updateNotification() {
         if (!isResting) return
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIFICATION_ID, buildNotification())
+        try {
+            nm.notify(NOTIFICATION_ID, buildNotification())
+        } catch (_: SecurityException) {
+        }
     }
 
     private fun buildNotification(): Notification {
@@ -307,35 +316,32 @@ class RestTimerService : Service() {
             "Resting between sets"
         }
 
-        val openIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val openPendingIntent = PendingIntent.getActivity(
+        val openPendingIntent = cachedOpenPi ?: PendingIntent.getActivity(
             this,
             10,
-            openIntent,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        ).also { cachedOpenPi = it }
 
-        val add15Intent = Intent(this, RestTimerService::class.java).apply {
-            action = ACTION_ADD_15S
-        }
-        val add15PendingIntent = PendingIntent.getService(
+        val add15PendingIntent = cachedAdd15Pi ?: PendingIntent.getService(
             this,
             11,
-            add15Intent,
+            Intent(this, RestTimerService::class.java).apply {
+                action = ACTION_ADD_15S
+            },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        ).also { cachedAdd15Pi = it }
 
-        val skipIntent = Intent(this, RestTimerService::class.java).apply {
-            action = ACTION_STOP
-        }
-        val skipPendingIntent = PendingIntent.getService(
+        val skipPendingIntent = cachedSkipPi ?: PendingIntent.getService(
             this,
             12,
-            skipIntent,
+            Intent(this, RestTimerService::class.java).apply {
+                action = ACTION_STOP
+            },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        ).also { cachedSkipPi = it }
 
         val targetWallClockMs = System.currentTimeMillis() + remainingMs
 
@@ -361,10 +367,13 @@ class RestTimerService : Service() {
         val progressStyle = NotificationCompat.ProgressStyle()
         progressStyle.setProgress(progressPercent)
         progressStyle.setProgressTrackerIcon(
-            IconCompat.createWithResource(this@RestTimerService, R.drawable.ic_rest_timer_notification)
+            cachedTrackerIcon ?: IconCompat.createWithResource(
+                this@RestTimerService,
+                R.drawable.ic_rest_timer_notification
+            ).also { cachedTrackerIcon = it }
         )
         val completedColor = progressColorArgb
-        val remainingColor = Color.parseColor("#3A3A3C")
+        val remainingColor = REMAINING_BAR_COLOR
         val completedLen = progressPercent.coerceAtLeast(1)
         val remainingLen = (100 - progressPercent).coerceAtLeast(1)
 
@@ -416,7 +425,7 @@ class RestTimerService : Service() {
         } else {
             val m = totalSeconds / 60
             val s = totalSeconds % 60
-            String.format("%d:%02d", m, s)
+            String.format(Locale.US, "%d:%02d", m, s)
         }
     }
 }

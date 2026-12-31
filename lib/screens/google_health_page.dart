@@ -1167,7 +1167,10 @@ class _BentoArcGaugePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _BentoArcGaugePainter old) =>
-      old.progress != progress || old.active != active || old.color != color;
+      old.progress != progress ||
+      old.active != active ||
+      old.color != color ||
+      old.trackColor != trackColor;
 }
 
 class _BentoSpectrumPainter extends CustomPainter {
@@ -1207,11 +1210,18 @@ class _BentoSpectrumPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _BentoSpectrumPainter old) =>
-      !identical(old.samples, samples) ||
-      old.samples.length != samples.length ||
-      old.color != color ||
-      old.mutedColor != mutedColor;
+  bool shouldRepaint(covariant _BentoSpectrumPainter old) {
+    if (old.color != color ||
+        old.mutedColor != mutedColor ||
+        old.samples.length != samples.length) {
+      return true;
+    }
+    if (identical(old.samples, samples)) return false;
+    for (int i = 0; i < samples.length; i++) {
+      if (old.samples[i] != samples[i]) return true;
+    }
+    return false;
+  }
 }
 
 class _BentoWaveBarsPainter extends CustomPainter {
@@ -1247,7 +1257,10 @@ class _BentoWaveBarsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _BentoWaveBarsPainter old) =>
-      old.intensity != intensity || old.active != active || old.color != color;
+      old.intensity != intensity ||
+      old.active != active ||
+      old.color != color ||
+      old.mutedColor != mutedColor;
 }
 
 class _BentoSparklinePainter extends CustomPainter {
@@ -1311,5 +1324,8 @@ class _BentoSparklinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _BentoSparklinePainter old) =>
-      old.progress != progress || old.active != active || old.color != color;
+      old.progress != progress ||
+      old.active != active ||
+      old.color != color ||
+      old.mutedColor != mutedColor;
 }
