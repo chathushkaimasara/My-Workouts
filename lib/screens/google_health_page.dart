@@ -753,6 +753,22 @@ class _GoogleHealthPageState extends State<GoogleHealthPage> {
                             ),
                             Divider(height: 1, color: dividerColor, indent: 54),
                             _buildSwitchTile(
+                              icon: Icons.restaurant_rounded,
+                              title: 'Sync Food & Nutrition',
+                              subtitle: 'Write logged calories & macros to Health Connect',
+                              value: widget.appState.autoSyncNutritionToHealth,
+                              activeTrackColor: primaryColor,
+                              thumbColor: invertedColor,
+                              inactiveTrackColor: inactiveTrackColor,
+                              textColor: textColor,
+                              subTextColor: subTextColor,
+                              onChanged: (val) async {
+                                HapticFeedback.selectionClick();
+                                await widget.appState.setAutoSyncNutritionToHealth(val);
+                              },
+                            ),
+                            Divider(height: 1, color: dividerColor, indent: 54),
+                            _buildSwitchTile(
                               icon: Icons.watch_outlined,
                               title: 'Import Watch Workouts',
                               subtitle: 'Pull standalone watch workouts into History',

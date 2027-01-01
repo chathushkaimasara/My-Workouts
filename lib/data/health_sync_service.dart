@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:health/health.dart';
 import '../models/workout_models.dart';
+import '../models/nutrition_models.dart';
 
 enum HealthIntegrationAvailability {
   available,
@@ -145,6 +146,16 @@ class HealthSyncService {
   static final List<HealthDataAccess> runningWritePermissions =
       List<HealthDataAccess>.filled(
     runningWriteTypes.length,
+    HealthDataAccess.READ_WRITE,
+  );
+
+  static const List<HealthDataType> nutritionWriteTypes = [
+    HealthDataType.NUTRITION,
+  ];
+
+  static final List<HealthDataAccess> nutritionWritePermissions =
+      List<HealthDataAccess>.filled(
+    nutritionWriteTypes.length,
     HealthDataAccess.READ_WRITE,
   );
 
@@ -310,6 +321,87 @@ class HealthSyncService {
       );
     } catch (e) {
       if (kDebugMode) debugPrint('HealthSyncService.writeRunSessionToHealthConnect error: ${e.runtimeType}');
+      return false;
+    }
+  }
+
+  Future<bool> hasNutritionWritePermissions({
+    bool skipAvailabilityCheck = false,
+  }) async {
+    if (!skipAvailabilityCheck &&
+        await checkAvailability() != HealthIntegrationAvailability.available) {
+      return false;
+    }
+    try {
+      final bool? granted = await _health.hasPermissions(
+        nutritionWriteTypes,
+        permissions: nutritionWritePermissions,
+      );
+      return granted ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> requestNutritionWritePermissions() async {
+    if (await checkAvailability() != HealthIntegrationAvailability.available) {
+      return false;
+    }
+    try {
+      if (await hasNutritionWritePermissions(skipAvailabilityCheck: true)) {
+        return true;
+      }
+      return await _health.requestAuthorization(
+        nutritionWriteTypes,
+        permissions: nutritionWritePermissions,
+      );
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint(
+          'HealthSyncService.requestNutritionWritePermissions error: ${e.runtimeType}',
+        );
+      }
+      return false;
+    }
+  }
+
+  static MealType _mapMealType(MealCategory category) => switch (category) {
+        MealCategory.breakfast => MealType.BREAKFAST,
+        MealCategory.lunch => MealType.LUNCH,
+        MealCategory.dinner => MealType.DINNER,
+        MealCategory.snack => MealType.SNACK,
+      };
+
+  /// Export a logged [FoodLogEntry] (calories + P/C/F) to Google Health Connect.
+  /// Uses `clientRecordId: entry.id` to avoid duplicate entries on re-sync.
+  Future<bool> writeFoodLogToHealthConnect(
+    FoodLogEntry entry, {
+    bool skipPermissionCheck = false,
+  }) async {
+    if (entry.calories <= 0 && entry.protein <= 0) return false;
+    if (!skipPermissionCheck && !await hasNutritionWritePermissions()) {
+      return false;
+    }
+    try {
+      return await _health.writeMeal(
+        mealType: _mapMealType(entry.meal),
+        startTime: entry.loggedAt,
+        endTime: entry.loggedAt.add(const Duration(minutes: 1)),
+        clientRecordId: entry.id,
+        clientRecordVersion: entry.loggedAt.millisecondsSinceEpoch.toDouble(),
+        name: entry.name,
+        caloriesConsumed: entry.calories.toDouble(),
+        protein: entry.protein,
+        carbohydrates: entry.carbs,
+        fatTotal: entry.fat,
+        recordingMethod: RecordingMethod.manual,
+      );
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint(
+          'HealthSyncService.writeFoodLogToHealthConnect error: ${e.runtimeType}',
+        );
+      }
       return false;
     }
   }

@@ -11,7 +11,6 @@ import '../state/workout_state.dart';
 import '../models/workout_models.dart';
 import '../widgets/anchored_popup.dart';
 import '../widgets/bouncing_widget.dart';
-import '../widgets/live_pulse_dot.dart';
 import '../widgets/profile_avatar_button.dart';
 import '../widgets/frosted_surface.dart';
 import '../widgets/high_craft_transitions.dart';
@@ -37,8 +36,44 @@ class _HomePageState extends State<HomePage> {
   double _headerHeight = 350.0;
   bool _headerMeasureScheduled = false;
   int _gymBurstCount = 0;
+  int _selectedWeekday = DateTime.now().weekday;
+  int _calendarSortAnimTick = 0;
 
   final ScrollController _listScrollController = ScrollController();
+
+  List<WorkoutDay> _computeDisplayDays(List<WorkoutDay> rawDays) {
+    if (!widget.appState.calendarSortEnabled || rawDays.length <= 1) {
+      return rawDays;
+    }
+    final List<WorkoutDay> matching = [];
+    final List<WorkoutDay> pinnedOther = [];
+    final List<WorkoutDay> rest = [];
+    for (final d in rawDays) {
+      if (d.scheduledDays.contains(_selectedWeekday)) {
+        matching.add(d);
+      } else if (d.isPinned) {
+        pinnedOther.add(d);
+      } else {
+        rest.add(d);
+      }
+    }
+    return [...matching, ...pinnedOther, ...rest];
+  }
+
+  void _onCalendarDaySelected(int weekday) {
+    if (_selectedWeekday == weekday && _calendarSortAnimTick > 0) return;
+    setState(() {
+      _selectedWeekday = weekday;
+      _calendarSortAnimTick++;
+    });
+    if (widget.appState.calendarSortEnabled && _listScrollController.hasClients) {
+      _listScrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 340),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
 
   void _scheduleHeaderMeasurement() {
     if (_headerMeasureScheduled) return;
@@ -334,133 +369,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildTodaysWorkoutWidget(Color textColor, Color primaryColor, Color invertedColor, bool isDark, bool useMaterialYou, ColorScheme scheme) {
-    if (!widget.appState.showTodaysWorkout) return const SizedBox.shrink();
-    final todaysWorkouts = widget.appState.getTodaysWorkouts();
-    if (todaysWorkouts.isEmpty) return const SizedBox.shrink();
-
-    // Session stats
-    final activeSession = widget.appState.activeSession;
-    final weeklyCount = widget.appState.getWeeklySessionCount();
-    final avgDuration = widget.appState.getAverageSessionDuration();
-    final bool isPremiumBlack = !useMaterialYou && widget.appState.themePresetId == 'default_black';
-
-    final Color cardBg = !isPremiumBlack
-        ? scheme.primaryContainer.withValues(alpha: 0.4)
-        : (isDark ? const Color(0xFF141414) : Colors.white);
-    final Color accentColor = !isPremiumBlack ? scheme.primary : primaryColor;
-    final Color liveColor = widget.appState.resolveLiveIndicatorColor(context);
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.today, color: accentColor, size: 18),
-              const SizedBox(width: 6),
-              Text("Today's Workout", style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.bold)),
-              const Spacer(),
-              if (weeklyCount > 0)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    '$weeklyCount this week${avgDuration > 0 ? ' • ${avgDuration.round()}m avg' : ''}',
-                    style: TextStyle(color: accentColor, fontSize: 11, fontWeight: FontWeight.w600),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          ...todaysWorkouts.map((day) {
-            int total = day.workouts.where((w) => !w.isDivider).length;
-            int completed = day.workouts.where((w) => !w.isDivider && w.isCompleted).length;
-            double progress = total > 0 ? completed / total : 0;
-            bool isActiveSession = activeSession != null && activeSession.dayId == day.id;
-
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Builder(
-                builder: (dayTileCtx) {
-                  return BouncingWidget(
-                    onTap: () {
-                      _closeMenu();
-                      Navigator.push(
-                        context,
-                        buildSlidePageRoute(
-                          builder: (context) => WorkoutPage(appState: widget.appState, dayId: day.id),
-                        ),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: cardBg,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(day.name, style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.bold)),
-                              ),
-                              if (isActiveSession)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: liveColor.withValues(alpha: 0.18),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      LivePulseDot(color: liveColor, size: 6.5),
-                                      const SizedBox(width: 5),
-                                      Text('Live', style: TextStyle(color: liveColor, fontSize: 11, fontWeight: FontWeight.bold)),
-                                    ],
-                                  ),
-                                )
-                              else
-                                Text('$completed/$total', style: TextStyle(color: accentColor, fontSize: 14, fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: TweenAnimationBuilder<double>(
-                              tween: Tween<double>(end: progress.clamp(0.0, 1.0)),
-                              duration: const Duration(milliseconds: 420),
-                              curve: Curves.easeOutCubic,
-                              builder: (context, animVal, _) {
-                                return LinearProgressIndicator(
-                                  value: animVal,
-                                  backgroundColor: accentColor.withValues(alpha: 0.1),
-                                  valueColor: AlwaysStoppedAnimation(accentColor),
-                                  minHeight: 4,
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            );
-          }),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -480,7 +388,8 @@ class _HomePageState extends State<HomePage> {
         final Color dialogBg = isPremiumBlack ? (isDark ? const Color(0xFF121212) : Colors.white) : scheme.surfaceContainerHigh;
         final Color borderColor = isPremiumBlack ? (isDark ? Colors.white24 : Colors.black12) : scheme.outlineVariant;
 
-        final days = widget.appState.days;
+        final rawDays = widget.appState.days;
+        final days = _computeDisplayDays(rawDays);
         _scheduleHeaderMeasurement();
 
         return Scaffold(
@@ -582,36 +491,74 @@ class _HomePageState extends State<HomePage> {
                           },
                           onReorder: (oldIndex, newIndex) {
                             _closeMenu();
-                            widget.appState.reorderDays(oldIndex, newIndex);
+                            if (oldIndex < 0 || oldIndex >= days.length) return;
+                            final int clampedNew = newIndex.clamp(0, days.length);
+                            final movedId = days[oldIndex].id;
+                            final int realOld =
+                                rawDays.indexWhere((d) => d.id == movedId);
+                            int realNew = rawDays.length;
+                            if (clampedNew < days.length) {
+                              final targetId = days[clampedNew].id;
+                              realNew =
+                                  rawDays.indexWhere((d) => d.id == targetId);
+                            }
+                            if (realOld >= 0) {
+                              widget.appState.reorderDays(realOld, realNew);
+                            }
                           },
                           itemBuilder: (context, index) {
                             final day = days[index];
+                            final bool isScheduledForSelected =
+                                widget.appState.calendarSortEnabled &&
+                                    day.scheduledDays.contains(_selectedWeekday);
                             return Padding(
                               key: ValueKey(day.id),
                               padding: const EdgeInsets.only(bottom: 20.0),
                               child: RepaintBoundary(
-                                child: Builder(
-                                  builder: (dayCardCtx) {
-                                    return _DayCard(
-                                      day: day,
-                                      index: index,
-                                      selectedIdNotifier: _selectedDayIdNotifier,
-                                      isDark: isDark,
-                                      useMaterialYou: useMaterialYou,
-                                      textColor: textColor,
-                                      onTap: () {
-                                        _closeMenu();
-                                        Navigator.push(
-                                          context,
-                                          buildSlidePageRoute(
-                                            builder: (context) => WorkoutPage(appState: widget.appState, dayId: day.id),
-                                          ),
-                                        );
-                                      },
-                                      onOpenMenu: (pos) => _openMenu(day.id, pos),
-                                      onCloseMenu: _closeMenu,
+                                child: TweenAnimationBuilder<double>(
+                                  key: ValueKey(
+                                    'cal_anim_${day.id}_${isScheduledForSelected ? _calendarSortAnimTick : 0}',
+                                  ),
+                                  tween: Tween<double>(
+                                    begin: isScheduledForSelected && _calendarSortAnimTick > 0
+                                        ? 0.0
+                                        : 1.0,
+                                    end: 1.0,
+                                  ),
+                                  duration: const Duration(milliseconds: 360),
+                                  curve: Curves.easeOutCubic,
+                                  builder: (context, t, child) {
+                                    return Transform.translate(
+                                      offset: Offset(0, (1.0 - t) * 18.0),
+                                      child: Opacity(
+                                        opacity: 0.7 + 0.3 * t,
+                                        child: child,
+                                      ),
                                     );
                                   },
+                                  child: Builder(
+                                    builder: (dayCardCtx) {
+                                      return _DayCard(
+                                        day: day,
+                                        index: index,
+                                        selectedIdNotifier: _selectedDayIdNotifier,
+                                        isDark: isDark,
+                                        useMaterialYou: useMaterialYou,
+                                        textColor: textColor,
+                                        onTap: () {
+                                          _closeMenu();
+                                          Navigator.push(
+                                            context,
+                                            buildSlidePageRoute(
+                                              builder: (context) => WorkoutPage(appState: widget.appState, dayId: day.id),
+                                            ),
+                                          );
+                                        },
+                                        onOpenMenu: (pos) => _openMenu(day.id, pos),
+                                        onCloseMenu: _closeMenu,
+                                      );
+                                    },
+                                  ),
                                 ),
                               ),
                             );
@@ -703,9 +650,6 @@ class _HomePageState extends State<HomePage> {
                             ),
                             const SizedBox(height: 25),
                             
-                            // Today's Workout section
-                            _buildTodaysWorkoutWidget(textColor, primaryColor, invertedColor, isDark, useMaterialYou, scheme),
-
                             ...widget.appState.homeWidgetOrder.map((widgetName) {
                               if (widgetName == 'quote' && widget.appState.showQuote) {
                                 return Padding(
@@ -724,6 +668,7 @@ class _HomePageState extends State<HomePage> {
                                     primaryColor: primaryColor,
                                     invertedColor: invertedColor,
                                     textColor: textColor,
+                                    onDaySelected: _onCalendarDaySelected,
                                   ),
                                 );
                               } else if (widgetName == 'timer' && widget.appState.showTimer) {
@@ -883,6 +828,7 @@ class _HomeCalendarWidget extends StatefulWidget {
   final Color primaryColor;
   final Color invertedColor;
   final Color textColor;
+  final ValueChanged<int>? onDaySelected;
 
   const _HomeCalendarWidget({
     required this.isDark,
@@ -891,6 +837,7 @@ class _HomeCalendarWidget extends StatefulWidget {
     required this.primaryColor,
     required this.invertedColor,
     required this.textColor,
+    this.onDaySelected,
   });
 
   @override
@@ -966,6 +913,7 @@ class _HomeCalendarWidgetState extends State<_HomeCalendarWidget> {
                     onTap: () {
                       HapticFeedback.selectionClick();
                       setState(() => _focusedDayOffset = index - 15);
+                      widget.onDaySelected?.call(date.weekday);
                     },
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 180),

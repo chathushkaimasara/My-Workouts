@@ -92,15 +92,23 @@ class WorkoutState extends ChangeNotifier {
 
   Map<String, List<WeightRecord>> exerciseProgress = {};
 
-  // THE FIX: Changed default toggles and widget order
-  bool showTodaysWorkout = true;
+  // Home widget toggles and order
+  bool calendarSortEnabled = true;
   bool showCalendar = true;
   bool showTimer = true;
   bool showQuote = false; // Now turned off by default
   String customQuote = "Push harder than yesterday.";
   List<String> homeWidgetOrder = ['calendar', 'timer', 'quote']; // Quote is now at the bottom
 
-  // ─── NAVIGATION BAR PAGE VISIBILITY ───
+  // ─── NAVIGATION BAR PAGE VISIBILITY & ORDER ───
+  static const List<String> defaultNavTabOrder = [
+    'home',
+    'running',
+    'nutrition',
+    'measurements',
+    'progress',
+  ];
+  List<String> navTabOrder = List<String>.from(defaultNavTabOrder);
   bool showRunningTab = true;
   bool showNutritionTab = true;
   bool showMeasurementsTab = true;
@@ -160,11 +168,13 @@ class WorkoutState extends ChangeNotifier {
   // ─── GOOGLE HEALTH CONNECT SYNC ───
   bool healthConnectEnabled = false;
   bool autoSyncRunsToHealth = false;
+  bool autoSyncNutritionToHealth = false;
   DateTime? lastHealthSyncTime;
   TodayHealthOverview? todayHealthOverview;
   bool isSyncingHealth = false;
   String healthSyncStatus = '';
   Set<String> _exportedRunIds = <String>{};
+  Set<String> _exportedFoodLogIds = <String>{};
   Timer? _autoHealthSyncTimer;
 
   // ─── GOOGLE ACCOUNT & GOOGLE DRIVE BACKUP ───
@@ -469,8 +479,31 @@ class WorkoutState extends ChangeNotifier {
     _savePrefsOnlyDebounced();
   }
 
-  void toggleTodaysWorkout() {
-    showTodaysWorkout = !showTodaysWorkout;
+  void toggleCalendarSort() {
+    calendarSortEnabled = !calendarSortEnabled;
+    _savePrefsOnly();
+  }
+
+  static List<String> normalizeNavTabOrder(Iterable<String> raw) {
+    final Set<String> seen = <String>{};
+    final List<String> out = <String>[];
+    for (final item in raw) {
+      if (defaultNavTabOrder.contains(item) && seen.add(item)) {
+        out.add(item);
+      }
+    }
+    for (final requiredId in defaultNavTabOrder) {
+      if (seen.add(requiredId)) out.add(requiredId);
+    }
+    return out;
+  }
+
+  void reorderNavTabs(int oldIndex, int newIndex) {
+    if (oldIndex < 0 || oldIndex >= navTabOrder.length) return;
+    if (oldIndex < newIndex) newIndex -= 1;
+    final int target = newIndex.clamp(0, navTabOrder.length - 1);
+    final String item = navTabOrder.removeAt(oldIndex);
+    navTabOrder.insert(target, item);
     _savePrefsOnly();
   }
 
@@ -585,13 +618,84 @@ class WorkoutState extends ChangeNotifier {
     }
     foodLogs.add(entry);
     _saveNutrition();
+    if (healthConnectEnabled && autoSyncNutritionToHealth) {
+      unawaited(_pushSingleFoodLogToHealthConnect(entry));
+    }
   }
 
   void updateFoodLog(FoodLogEntry updated) {
     final int idx = foodLogs.indexWhere((e) => e.id == updated.id);
     if (idx < 0) return;
     foodLogs[idx] = updated;
+    _exportedFoodLogIds.remove(updated.id);
     _saveNutrition();
+    if (healthConnectEnabled && autoSyncNutritionToHealth) {
+      unawaited(_pushSingleFoodLogToHealthConnect(updated));
+    }
+  }
+
+  void commitBulkNutritionChanges() {
+    _saveNutrition();
+    if (healthConnectEnabled && autoSyncNutritionToHealth) {
+      unawaited(syncPendingNutritionToHealthConnect());
+    }
+  }
+
+  void commitBulkRunChanges() {
+    _dirtyRuns = true;
+    _saveData();
+  }
+
+  Future<void> _pushSingleFoodLogToHealthConnect(FoodLogEntry entry) async {
+    if (_exportedFoodLogIds.contains(entry.id)) return;
+    final ok =
+        await HealthSyncService.instance.writeFoodLogToHealthConnect(entry);
+    if (ok) {
+      _exportedFoodLogIds.add(entry.id);
+      _savePrefsOnly();
+    }
+  }
+
+  Future<int> syncPendingNutritionToHealthConnect() async {
+    if (!healthConnectEnabled || !autoSyncNutritionToHealth) return 0;
+    final bool canWrite =
+        await HealthSyncService.instance.hasNutritionWritePermissions();
+    if (!canWrite) return 0;
+    int exported = 0;
+    final DateTime cutoff = DateTime.now().subtract(const Duration(days: 30));
+    for (final entry in foodLogs) {
+      if (_exportedFoodLogIds.contains(entry.id)) continue;
+      if (entry.loggedAt.isBefore(cutoff)) continue;
+      final ok = await HealthSyncService.instance.writeFoodLogToHealthConnect(
+        entry,
+        skipPermissionCheck: true,
+      );
+      if (ok) {
+        _exportedFoodLogIds.add(entry.id);
+        exported++;
+      }
+    }
+    if (exported > 0) {
+      _savePrefsOnly();
+    }
+    return exported;
+  }
+
+  Future<void> setAutoSyncNutritionToHealth(bool enabled) async {
+    if (enabled) {
+      final bool granted =
+          await HealthSyncService.instance.requestNutritionWritePermissions();
+      if (!granted) {
+        healthSyncStatus = 'Nutrition write permission not granted';
+        notifyListeners();
+        return;
+      }
+    }
+    autoSyncNutritionToHealth = enabled;
+    await _saveData();
+    if (enabled && healthConnectEnabled) {
+      unawaited(syncPendingNutritionToHealthConnect());
+    }
   }
 
   void deleteFoodLog(String id) {
@@ -1263,6 +1367,7 @@ class WorkoutState extends ChangeNotifier {
     _autoHealthSyncTimer?.cancel();
     healthConnectEnabled = false;
     autoSyncRunsToHealth = false;
+    autoSyncNutritionToHealth = false;
     todayHealthOverview = null;
     lastHealthSyncTime = null;
     await HealthSyncService.instance.revokePermissions();
@@ -1349,6 +1454,10 @@ class WorkoutState extends ChangeNotifier {
             }
           }
         }
+      }
+
+      if (autoSyncNutritionToHealth) {
+        await syncPendingNutritionToHealthConnect();
       }
 
       final DateTime now = DateTime.now();
@@ -1792,12 +1901,13 @@ class WorkoutState extends ChangeNotifier {
       'exerciseProgress': exerciseProgress.map(
         (k, v) => MapEntry(k, v.map((e) => e.toJson()).toList()),
       ),
-      'showTodaysWorkout': showTodaysWorkout,
+      'calendarSortEnabled': calendarSortEnabled,
       'showCalendar': showCalendar,
       'showTimer': showTimer,
       'showQuote': showQuote,
       'customQuote': customQuote,
       'homeWidgetOrder': homeWidgetOrder,
+      'navTabOrder': navTabOrder,
       'showRunningTab': showRunningTab,
       'showNutritionTab': showNutritionTab,
       'showMeasurementsTab': showMeasurementsTab,
@@ -1832,6 +1942,7 @@ class WorkoutState extends ChangeNotifier {
       'profileSex': profileSex,
       'healthConnectEnabled': healthConnectEnabled,
       'autoSyncRunsToHealth': autoSyncRunsToHealth,
+      'autoSyncNutritionToHealth': autoSyncNutritionToHealth,
       if (lastHealthSyncTime != null)
         'lastHealthSyncTime': lastHealthSyncTime!.toIso8601String(),
       // Intentionally omit active OAuth identity and Carto API key from unencrypted backups.
@@ -1903,8 +2014,9 @@ class WorkoutState extends ChangeNotifier {
     final bool nextUseMaterialYou =
         backup['useMaterialYou'] is bool ? backup['useMaterialYou'] as bool : false;
 
-    final bool nextShowTodaysWorkout =
-        backup['showTodaysWorkout'] is bool ? backup['showTodaysWorkout'] as bool : true;
+    final bool nextCalendarSortEnabled = backup['calendarSortEnabled'] is bool
+        ? backup['calendarSortEnabled'] as bool
+        : true;
     final bool nextShowCalendar =
         backup['showCalendar'] is bool ? backup['showCalendar'] as bool : true;
     final bool nextShowTimer =
@@ -1920,6 +2032,11 @@ class WorkoutState extends ChangeNotifier {
             .take(3)
             .toList()
         : ['calendar', 'timer', 'quote'];
+    final List<String> nextNavTabOrder = backup['navTabOrder'] is List
+        ? normalizeNavTabOrder(
+            (backup['navTabOrder'] as List).map((e) => e.toString()),
+          )
+        : List<String>.from(defaultNavTabOrder);
     final bool nextShowRunningTab =
         backup['showRunningTab'] is bool ? backup['showRunningTab'] as bool : true;
     final bool nextShowNutritionTab =
@@ -2104,6 +2221,10 @@ class WorkoutState extends ChangeNotifier {
     final bool nextAutoSyncRunsToHealth = backup['autoSyncRunsToHealth'] is bool
         ? backup['autoSyncRunsToHealth'] as bool
         : autoSyncRunsToHealth;
+    final bool nextAutoSyncNutritionToHealth =
+        backup['autoSyncNutritionToHealth'] is bool
+            ? backup['autoSyncNutritionToHealth'] as bool
+            : autoSyncNutritionToHealth;
     final DateTime? nextLastHealthSyncTime = backup['lastHealthSyncTime'] != null
         ? DateTime.tryParse(backup['lastHealthSyncTime'].toString())
         : lastHealthSyncTime;
@@ -2163,7 +2284,7 @@ class WorkoutState extends ChangeNotifier {
     isKg = nextIsKg;
     isFirstLaunch = nextIsFirstLaunch;
     _useMaterialYou = nextUseMaterialYou;
-    showTodaysWorkout = nextShowTodaysWorkout;
+    calendarSortEnabled = nextCalendarSortEnabled;
     showCalendar = nextShowCalendar;
     showTimer = nextShowTimer;
     showQuote = nextShowQuote;
@@ -2171,6 +2292,7 @@ class WorkoutState extends ChangeNotifier {
     homeWidgetOrder = nextHomeWidgetOrder.isNotEmpty
         ? nextHomeWidgetOrder
         : ['calendar', 'timer', 'quote'];
+    navTabOrder = nextNavTabOrder;
     showRunningTab = nextShowRunningTab;
     showNutritionTab = nextShowNutritionTab;
     showMeasurementsTab = nextShowMeasurementsTab;
@@ -2224,6 +2346,7 @@ class WorkoutState extends ChangeNotifier {
     profileSex = nextProfileSex;
     healthConnectEnabled = nextHealthConnectEnabled;
     autoSyncRunsToHealth = nextAutoSyncRunsToHealth;
+    autoSyncNutritionToHealth = nextAutoSyncNutritionToHealth;
     lastHealthSyncTime = nextLastHealthSyncTime;
     // Do NOT overwrite active Google Sign-In identity (email/name/photo) from untrusted backup.
     if (nextProfileImagePath != oldProfileImagePath &&
@@ -2551,12 +2674,13 @@ class WorkoutState extends ChangeNotifier {
     await prefs.setString('custom_color_history', jsonEncode(_customColorHistory));
     await prefs.setInt('live_indicator_color', _liveIndicatorColorValue);
 
-    await prefs.setBool('show_todays_workout', showTodaysWorkout);
+    await prefs.setBool('calendar_sort_enabled', calendarSortEnabled);
     await prefs.setBool('show_calendar', showCalendar);
     await prefs.setBool('show_timer', showTimer);
     await prefs.setBool('show_quote', showQuote);
     await prefs.setString('custom_quote', customQuote);
     await prefs.setStringList('home_widget_order', homeWidgetOrder);
+    await prefs.setStringList('nav_tab_order', navTabOrder);
     await prefs.setBool('show_running_tab', showRunningTab);
     await prefs.setBool('show_nutrition_tab', showNutritionTab);
     await prefs.setBool('show_measurements_tab', showMeasurementsTab);
@@ -2678,7 +2802,12 @@ class WorkoutState extends ChangeNotifier {
       await prefs.setString('profile_sex', profileSex);
       await prefs.setBool('health_connect_enabled', healthConnectEnabled);
       await prefs.setBool('auto_sync_runs_to_health', autoSyncRunsToHealth);
+      await prefs.setBool('auto_sync_nutrition_to_health', autoSyncNutritionToHealth);
       await prefs.setStringList('exported_hc_run_ids', _exportedRunIds.toList());
+      await prefs.setStringList(
+        'exported_hc_food_ids',
+        _exportedFoodLogIds.toList(),
+      );
       if (lastHealthSyncTime != null) {
         await prefs.setString('last_health_sync_time', lastHealthSyncTime!.toIso8601String());
       } else {
@@ -2727,12 +2856,15 @@ class WorkoutState extends ChangeNotifier {
     frostedBlurEnabled = prefs.getBool('frosted_blur_enabled') ?? false;
     blurIntensity = (prefs.getDouble('blur_intensity') ?? 0.55).clamp(0.15, 1.0);
     
-    showTodaysWorkout = prefs.getBool('show_todays_workout') ?? true;
+    calendarSortEnabled = prefs.getBool('calendar_sort_enabled') ?? true;
     showCalendar = prefs.getBool('show_calendar') ?? true;
     showTimer = prefs.getBool('show_timer') ?? true;
     showQuote = prefs.getBool('show_quote') ?? false; // THE FIX: Default Off
     customQuote = prefs.getString('custom_quote') ?? "Push harder than yesterday.";
     homeWidgetOrder = prefs.getStringList('home_widget_order') ?? ['calendar', 'timer', 'quote']; // THE FIX: Order
+    navTabOrder = normalizeNavTabOrder(
+      prefs.getStringList('nav_tab_order') ?? defaultNavTabOrder,
+    );
     showRunningTab = prefs.getBool('show_running_tab') ?? true;
     showNutritionTab = prefs.getBool('show_nutrition_tab') ?? true;
     showMeasurementsTab = prefs.getBool('show_measurements_tab') ?? true;
@@ -2853,7 +2985,11 @@ class WorkoutState extends ChangeNotifier {
     profileSex = prefs.getString('profile_sex') ?? 'unspecified';
     healthConnectEnabled = prefs.getBool('health_connect_enabled') ?? false;
     autoSyncRunsToHealth = prefs.getBool('auto_sync_runs_to_health') ?? false;
+    autoSyncNutritionToHealth =
+        prefs.getBool('auto_sync_nutrition_to_health') ?? false;
     _exportedRunIds = (prefs.getStringList('exported_hc_run_ids') ?? []).toSet();
+    _exportedFoodLogIds =
+        (prefs.getStringList('exported_hc_food_ids') ?? []).toSet();
     final String? lastSyncStr = prefs.getString('last_health_sync_time');
     if (lastSyncStr != null) {
       lastHealthSyncTime = DateTime.tryParse(lastSyncStr);

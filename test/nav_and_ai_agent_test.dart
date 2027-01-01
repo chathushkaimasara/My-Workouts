@@ -305,5 +305,76 @@ void main() {
       );
       expect(socketMsg, contains('Wi-Fi or mobile data'));
     });
+
+    test('supports adaptable running & nutrition modes, food scanner parsing, and navTabOrder backup', () async {
+      final state = WorkoutState();
+      await state.loadData();
+
+      final runningPayload = GeminiWorkoutAgent.buildRequestPayload(
+        appState: state,
+        prompt: 'Set 5 km goal',
+        mode: AiAgentMode.running,
+      );
+      expect(runningPayload.toString(), contains('My Running'));
+
+      final nutritionPayload = GeminiWorkoutAgent.buildRequestPayload(
+        appState: state,
+        prompt: 'Build a 600 kcal lunch',
+        mode: AiAgentMode.nutrition,
+      );
+      expect(nutritionPayload.toString(), contains('My Nutrition'));
+
+      final applied = GeminiWorkoutAgent.applyActions(state, const [
+        AiWorkoutAction(
+          type: AiWorkoutActionType.setRunGoal,
+          distanceKm: 5.0,
+        ),
+        AiWorkoutAction(
+          type: AiWorkoutActionType.setRunUnits,
+          useMiles: true,
+        ),
+        AiWorkoutAction(
+          type: AiWorkoutActionType.logFood,
+          workoutName: 'Chicken Rice Bowl',
+          calories: 580,
+          protein: 46,
+          carbs: 55,
+          fat: 14,
+        ),
+      ]);
+      expect(applied, 3);
+      expect(state.runTargetDistanceKm, 5.0);
+      expect(state.runUseMiles, true);
+      expect(state.foodLogs.length, 1);
+
+      final scan = GeminiWorkoutAgent.parseFoodScanJson(
+        '{"name":"Pancakes with blueberries","suggestedMeal":"breakfast",'
+        '"calories":615,"protein":11,"carbs":93,"fat":21,"healthScore":7,'
+        '"healthNote":"Tasty carb-heavy breakfast",'
+        '"items":[{"name":"Pancakes","calories":595,"x":0.8,"y":0.4},{"name":"Blueberries","calories":8,"x":0.01,"y":0.99}]}',
+      );
+      expect(scan, isNotNull);
+      expect(scan!.calories, 615);
+      expect(scan.healthScore, 7);
+      expect(scan.items.length, 2);
+      expect(scan.items.last.x, 0.14); // clamped
+      expect(scan.items.last.y, 0.78); // clamped
+
+      // Reorder nav tabs and verify backup round-trip
+      state.reorderNavTabs(2, 0); // move nutrition to index 0
+      expect(state.navTabOrder.first, 'nutrition');
+      final payload = await state.buildFullBackupPayload();
+      final tempDir = Directory.systemTemp.createTempSync('nav_order_backup_');
+      addTearDown(() => tempDir.deleteSync(recursive: true));
+      final restored = WorkoutState();
+      await restored.loadData();
+      await restored.restoreFullBackupPayload(
+        payload,
+        overrideDocumentsDir: tempDir.path,
+      );
+      expect(restored.navTabOrder.first, 'nutrition');
+      state.dispose();
+      restored.dispose();
+    });
   });
 }

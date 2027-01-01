@@ -2,11 +2,15 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../data/food_database.dart';
+import '../data/gemini_workout_agent.dart';
 import '../models/nutrition_models.dart';
 import '../state/workout_state.dart';
+import '../widgets/anchored_popup.dart';
 import '../widgets/body_profile_dialog.dart';
 import '../widgets/bouncing_widget.dart';
 import '../widgets/high_craft_transitions.dart';
+import 'ai_workout_agent_sheet.dart';
+import 'food_scanner_page.dart';
 
 class NutritionPage extends StatefulWidget {
   final WorkoutState appState;
@@ -235,15 +239,62 @@ class _NutritionPageState extends State<NutritionPage> {
                       ],
                       Expanded(
                         child: Text(
-                          'Nutrition',
+                          'My Nutrition',
                           style: TextStyle(
+                            fontFamily: 'WorkoutFont',
                             color: textColor,
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: -0.5,
+                            fontSize: 30,
+                            height: 1.0,
                           ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      if (widget.appState.aiAgentEnabled) ...[
+                        BouncingWidget(
+                          key: const Key('nutrition_scan_btn'),
+                          onTap: () => Navigator.push(
+                            context,
+                            buildSlidePageRoute(
+                              builder: (_) => FoodScannerPage(
+                                appState: widget.appState,
+                                targetDate: _selectedDate,
+                              ),
+                            ),
+                          ),
+                          child: SizedBox(
+                            width: 40,
+                            height: 40,
+                            child: Icon(
+                              Icons.center_focus_strong_rounded,
+                              color: textColor,
+                              size: 21,
+                            ),
+                          ),
+                        ),
+                        BouncingWidget(
+                          key: const Key('nutrition_ai_btn'),
+                          onTap: () => Navigator.push(
+                            context,
+                            buildSlidePageRoute(
+                              builder: (_) => AiWorkoutAgentPage(
+                                appState: widget.appState,
+                                mode: AiAgentMode.nutrition,
+                              ),
+                            ),
+                          ),
+                          child: SizedBox(
+                            width: 40,
+                            height: 40,
+                            child: Icon(
+                              Icons.auto_awesome_rounded,
+                              color: textColor,
+                              size: 21,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
                       BouncingWidget(
                         key: const Key('nutrition_goal_btn'),
                         onTap: _openCalculatorSheet,
