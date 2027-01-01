@@ -476,7 +476,7 @@ class CraftStateSwap extends StatelessWidget {
     return AnimatedSwitcher(
       duration: enterDuration,
       reverseDuration: exitDuration,
-      switchInCurve: Curves.easeOutBack,
+      switchInCurve: Curves.linear,
       switchOutCurve: Curves.easeInCubic,
       layoutBuilder: (currentChild, previousChildren) => Stack(
         alignment: alignment,
@@ -490,7 +490,9 @@ class CraftStateSwap extends StatelessWidget {
           CurveTween(curve: const Interval(0.0, 0.72, curve: Curves.easeOut)),
         ),
         child: ScaleTransition(
-          scale: Tween<double>(begin: 0.86, end: 1.0).animate(animation),
+          scale: Tween<double>(begin: 0.86, end: 1.0).animate(
+            CurvedAnimation(parent: animation, curve: Curves.easeOutBack),
+          ),
           alignment: alignment,
           child: child,
         ),

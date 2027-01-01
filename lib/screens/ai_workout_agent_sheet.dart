@@ -46,7 +46,7 @@ Future<bool> showAiEnableWarningDialog({
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Enable AI Workout Agent?',
+              'Enable AI Features?',
               style: TextStyle(
                 color: textColor,
                 fontWeight: FontWeight.bold,
@@ -417,8 +417,13 @@ Future<void> showGeminiModelPicker({
 /// every proposed add/edit/delete action before changing saved workouts.
 class AiWorkoutAgentPage extends StatefulWidget {
   final WorkoutState appState;
+  final AiAgentMode mode;
 
-  const AiWorkoutAgentPage({super.key, required this.appState});
+  const AiWorkoutAgentPage({
+    super.key,
+    required this.appState,
+    this.mode = AiAgentMode.workout,
+  });
 
   @override
   State<AiWorkoutAgentPage> createState() => _AiWorkoutAgentPageState();
@@ -432,12 +437,29 @@ class _AiWorkoutAgentPageState extends State<AiWorkoutAgentPage> {
   List<AiWorkoutAction> _pendingActions = const [];
   bool _hasText = false;
 
-  static const List<(String label, String prompt)> _examplePrompts = [
-    ('3-day PPL split', 'Create a 3-day Push / Pull / Legs split'),
-    ('Add Lateral Raises', 'Add 3×12 Lateral Raises to my Push day'),
-    ('Schedule my week', 'Schedule my existing workout days across the week'),
-    ('Bench Press 4×6', 'Update Bench Press to 4×6 at RPE 8'),
-  ];
+  static const Map<AiAgentMode, List<(String label, String prompt)>> _examplesByMode = {
+    AiAgentMode.workout: [
+      ('3-day PPL split', 'Create a 3-day Push / Pull / Legs split'),
+      ('Add Lateral Raises', 'Add 3×12 Lateral Raises to my Push day'),
+      ('Schedule my week', 'Schedule my existing workout days across the week'),
+      ('Bench Press 4×6', 'Update Bench Press to 4×6 at RPE 8'),
+    ],
+    AiAgentMode.running: [
+      ('Set 5 km goal', 'Set my running target distance goal to 5 km'),
+      ('Log 3 km run', 'Log a 3 km easy run taking 18 minutes'),
+      ('Switch to miles', 'Switch my running units to miles'),
+      ('5K training tips', 'Give me a simple 3-runs-a-week plan to improve my 5K pace'),
+    ],
+    AiAgentMode.nutrition: [
+      ('600 kcal meal', 'Build a 600 kcal high-protein lunch using chicken, rice, and avocado'),
+      ('Eggs & oats', 'Make a filling breakfast with 3 eggs, oats, and a banana'),
+      ('Hit protein goal', 'Suggest a quick snack to hit my remaining protein target today'),
+      ('Log 2 eggs', 'Log 2 whole eggs for breakfast'),
+    ],
+  };
+
+  List<(String label, String prompt)> get _examplePrompts =>
+      _examplesByMode[widget.mode] ?? _examplesByMode[AiAgentMode.workout]!;
 
   @override
   void initState() {
@@ -481,6 +503,7 @@ class _AiWorkoutAgentPageState extends State<AiWorkoutAgentPage> {
     final result = await GeminiWorkoutAgent.planChanges(
       appState: widget.appState,
       prompt: text,
+      mode: widget.mode,
     );
     if (!mounted) return;
     setState(() {
@@ -587,7 +610,7 @@ class _AiWorkoutAgentPageState extends State<AiWorkoutAgentPage> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'Workout AI',
+                              widget.mode.title,
                               style: TextStyle(
                                 color: textColor,
                                 fontSize: 17,
@@ -670,7 +693,7 @@ class _AiWorkoutAgentPageState extends State<AiWorkoutAgentPage> {
                                 ),
                                 const SizedBox(height: 12),
                                 Text(
-                                  'What should we change?',
+                                  widget.mode.emptyPrompt,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     color: subTextColor,
@@ -1044,8 +1067,7 @@ class _AiWorkoutAgentPageState extends State<AiWorkoutAgentPage> {
                                     vertical: 8,
                                   ),
                                   counterText: '',
-                                  hintText:
-                                      'Ask to add, edit, or delete workouts...',
+                                  hintText: widget.mode.hintText,
                                   hintStyle: TextStyle(
                                     color: subTextColor,
                                     fontSize: 15,

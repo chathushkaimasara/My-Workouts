@@ -526,11 +526,11 @@ class _ProgressPageState extends State<ProgressPage> {
                                 ],
                                 Expanded(
                                   child: Text(
-                                    'Progress',
+                                    'My Progress',
                                     style: TextStyle(
+                                      fontFamily: 'WorkoutFont',
                                       color: textColor,
                                       fontSize: 30,
-                                      fontWeight: FontWeight.bold,
                                       height: 1.0,
                                     ),
                                     maxLines: 1,

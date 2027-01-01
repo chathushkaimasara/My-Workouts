@@ -74,18 +74,40 @@ class _MainShellPageState extends State<MainShellPage> {
   }
 
   String _computeTabsSig() =>
-      '${widget.appState.showRunningTab}|${widget.appState.showNutritionTab}|${widget.appState.showMeasurementsTab}|${widget.appState.showProgressTab}';
+      '${widget.appState.navTabOrder.join(",")}|${widget.appState.showRunningTab}|${widget.appState.showNutritionTab}|${widget.appState.showMeasurementsTab}|${widget.appState.showProgressTab}';
 
   List<({String id, Widget page})> _visibleTabs() {
-    return [
-      (id: 'home', page: _homeTab),
-      if (widget.appState.showRunningTab) (id: 'running', page: _runningTab),
-      if (widget.appState.showNutritionTab)
-        (id: 'nutrition', page: _nutritionTab),
-      if (widget.appState.showMeasurementsTab)
-        (id: 'measurements', page: _measurementsTab),
-      if (widget.appState.showProgressTab) (id: 'progress', page: _progressTab),
-    ];
+    final List<({String id, Widget page})> ordered = [];
+    final List<String> order =
+        WorkoutState.normalizeNavTabOrder(widget.appState.navTabOrder);
+    for (final id in order) {
+      switch (id) {
+        case 'home':
+          ordered.add((id: 'home', page: _homeTab));
+          break;
+        case 'running':
+          if (widget.appState.showRunningTab) {
+            ordered.add((id: 'running', page: _runningTab));
+          }
+          break;
+        case 'nutrition':
+          if (widget.appState.showNutritionTab) {
+            ordered.add((id: 'nutrition', page: _nutritionTab));
+          }
+          break;
+        case 'measurements':
+          if (widget.appState.showMeasurementsTab) {
+            ordered.add((id: 'measurements', page: _measurementsTab));
+          }
+          break;
+        case 'progress':
+          if (widget.appState.showProgressTab) {
+            ordered.add((id: 'progress', page: _progressTab));
+          }
+          break;
+      }
+    }
+    return ordered;
   }
 
   void _onAppStateChanged() {

@@ -18,7 +18,9 @@ import '../widgets/high_craft_transitions.dart';
 import '../widgets/live_pulse_dot.dart';
 import '../widgets/profile_avatar_button.dart';
 import '../widgets/route_preview_canvas.dart';
+import '../data/gemini_workout_agent.dart';
 import '../widgets/running_shoe_icon.dart';
+import 'ai_workout_agent_sheet.dart';
 
 class RunningPage extends StatefulWidget {
   final WorkoutState appState;
@@ -1066,18 +1068,51 @@ class _RunningPageState extends State<RunningPage>
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             Expanded(
-                              child: Text(
-                                'Running',
-                                style: TextStyle(
-                                  color: textColor,
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.bold,
-                                  height: 1.0,
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    'My Running',
+                                    style: TextStyle(
+                                      fontFamily: 'WorkoutFont',
+                                      color: textColor,
+                                      fontSize: 30,
+                                      height: 1.0,
+                                    ),
+                                    maxLines: 1,
+                                  ),
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
+                            const SizedBox(width: 8),
+                            if (widget.appState.aiAgentEnabled) ...[
+                              BouncingWidget(
+                                onTap: () {
+                                  FocusManager.instance.primaryFocus?.unfocus();
+                                  Navigator.push(
+                                    context,
+                                    buildSlidePageRoute(
+                                      builder: (_) => AiWorkoutAgentPage(
+                                        appState: widget.appState,
+                                        mode: AiAgentMode.running,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                child: SizedBox(
+                                  width: 34,
+                                  height: 40,
+                                  child: Icon(
+                                    Icons.auto_awesome_rounded,
+                                    color: textColor,
+                                    size: 21,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                            ],
                             // Distance goal & units button (40x40, replaces extra map edit button)
                             BouncingWidget(
                               key: _distanceButtonKey,
@@ -1095,8 +1130,8 @@ class _RunningPageState extends State<RunningPage>
                                   intensity: blurIntensity,
                                   baseColor: targetKm > 0 ? runAccent : topBtnBg,
                                   isDark: isDark,
-                                  width: 40,
-                                  height: 40,
+                                  width: 38,
+                                  height: 38,
                                   shape: BoxShape.circle,
                                   backdropKey: _hudBackdropKey,
                                   border: frostedEnabled && targetKm <= 0
@@ -1129,8 +1164,8 @@ class _RunningPageState extends State<RunningPage>
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            // Icon-only Map toggle (40x40, borderless, micro scale+fade icon switch)
+                            const SizedBox(width: 6),
+                            // Icon-only Map toggle (38x38, borderless, micro scale+fade icon switch)
                             BouncingWidget(
                               key: _mapToggleKey,
                               pressedScale: 0.80,
@@ -1145,8 +1180,8 @@ class _RunningPageState extends State<RunningPage>
                                   intensity: blurIntensity,
                                   baseColor: mapEnabled ? runAccent : topBtnBg,
                                   isDark: isDark,
-                                  width: 40,
-                                  height: 40,
+                                  width: 38,
+                                  height: 38,
                                   shape: BoxShape.circle,
                                   backdropKey: _hudBackdropKey,
                                   border: frostedEnabled && !mapEnabled
@@ -1177,8 +1212,8 @@ class _RunningPageState extends State<RunningPage>
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            // Icon-only optional GPS toggle (40x40, borderless)
+                            const SizedBox(width: 6),
+                            // Icon-only optional GPS toggle (38x38, borderless)
                             BouncingWidget(
                               pressedScale: 0.80,
                               releaseOvershoot: 1.14,
@@ -1192,8 +1227,8 @@ class _RunningPageState extends State<RunningPage>
                                   intensity: blurIntensity,
                                   baseColor: gpsEnabled ? runAccent : topBtnBg,
                                   isDark: isDark,
-                                  width: 40,
-                                  height: 40,
+                                  width: 38,
+                                  height: 38,
                                   shape: BoxShape.circle,
                                   backdropKey: _hudBackdropKey,
                                   border: frostedEnabled && !gpsEnabled
@@ -1226,7 +1261,7 @@ class _RunningPageState extends State<RunningPage>
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 6),
                             ProfileAvatarButton(
                               appState: widget.appState,
                               textColor: textColor,

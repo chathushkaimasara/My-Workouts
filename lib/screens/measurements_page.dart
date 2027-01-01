@@ -1511,11 +1511,11 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                         ],
                         Expanded(
                           child: Text(
-                            'Body Measurements',
+                            'My Body',
                             style: TextStyle(
+                              fontFamily: 'WorkoutFont',
                               color: textColor,
-                              fontSize: 28,
-                              fontWeight: FontWeight.bold,
+                              fontSize: 30,
                               height: 1.0,
                             ),
                             maxLines: 1,
