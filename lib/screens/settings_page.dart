@@ -1619,6 +1619,18 @@ class _SettingsPageState extends State<SettingsPage> {
                             ),
                             Divider(height: 1, color: dividerColor, indent: 54),
                             _buildHomescreenToggleRow(
+                              key: const Key('settings_toggle_nav_nutrition'),
+                              icon: Icons.restaurant_rounded,
+                              title: 'Nutrition',
+                              value: widget.appState.showNutritionTab,
+                              onToggle: widget.appState.toggleNutritionTab,
+                              textColor: textColor,
+                              activeToggleColor: activeToggleColor,
+                              activeThumbColor: activeThumbColor,
+                              inactiveTrackColor: inactiveTrackColor,
+                            ),
+                            Divider(height: 1, color: dividerColor, indent: 54),
+                            _buildHomescreenToggleRow(
                               key: const Key('settings_toggle_nav_measurements'),
                               icon: Icons.straighten,
                               title: 'Measurements',

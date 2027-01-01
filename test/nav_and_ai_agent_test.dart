@@ -61,8 +61,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.byKey(const Key('main_shell_page_view')), findsOneWidget);
 
-      // Hide all 3 optional tabs -> Home stays active and dock hides
+      // Hide all 4 optional tabs -> Home stays active and dock hides
       state.toggleRunningTab();
+      state.toggleNutritionTab();
       state.toggleMeasurementsTab();
       state.toggleProgressTab();
       await tester.pump(const Duration(milliseconds: 200));

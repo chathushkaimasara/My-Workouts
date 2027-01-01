@@ -11,6 +11,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/workout_models.dart';
+import '../models/nutrition_models.dart';
 import '../data/app_icon_service.dart';
 import '../data/google_drive_service.dart';
 import '../data/health_sync_service.dart';
@@ -101,8 +102,16 @@ class WorkoutState extends ChangeNotifier {
 
   // ─── NAVIGATION BAR PAGE VISIBILITY ───
   bool showRunningTab = true;
+  bool showNutritionTab = true;
   bool showMeasurementsTab = true;
   bool showProgressTab = true;
+
+  // ─── FOOD CALORIES & NUTRITION (100% OFFLINE) ───
+  NutritionSettings nutritionSettings = const NutritionSettings();
+  List<FoodLogEntry> foodLogs = [];
+  List<FoodItem> customFoods = [];
+  static const int _maxFoodLogs = 20000;
+  static const int _maxCustomFoods = 2000;
 
   // ─── GEMINI AI WORKOUT AGENT (OFFLINE BY DEFAULT, API KEY NEVER BACKED UP) ───
   bool aiAgentEnabled = false;
@@ -341,6 +350,7 @@ class WorkoutState extends ChangeNotifier {
   bool _dirtySessions = true;
   bool _dirtyMeasurements = true;
   bool _dirtyRuns = true;
+  bool _dirtyNutrition = true;
   bool _dirtyWidgets = true;
 
   void _markAllDirty() {
@@ -350,7 +360,13 @@ class WorkoutState extends ChangeNotifier {
     _dirtySessions = true;
     _dirtyMeasurements = true;
     _dirtyRuns = true;
+    _dirtyNutrition = true;
     _dirtyWidgets = true;
+  }
+
+  void _saveNutrition() {
+    _dirtyNutrition = true;
+    _saveData();
   }
 
   void _savePrefsOnlyDebounced({bool widgets = false}) {
@@ -490,9 +506,116 @@ class WorkoutState extends ChangeNotifier {
     _savePrefsOnly();
   }
 
+  void toggleNutritionTab() {
+    showNutritionTab = !showNutritionTab;
+    _savePrefsOnly();
+  }
+
   void toggleMeasurementsTab() {
     showMeasurementsTab = !showMeasurementsTab;
     _savePrefsOnly();
+  }
+
+  // ─── NUTRITION TRACKER API ───
+
+  List<FoodLogEntry> foodLogsForDate(DateTime date) {
+    final String key = CalorieCalculator.dateKey(date);
+    return foodLogs.where((e) => e.dateKey == key).toList();
+  }
+
+  NutritionDayTotals nutritionTotalsForDate(DateTime date) {
+    final String key = CalorieCalculator.dateKey(date);
+    int kcal = 0;
+    double protein = 0.0;
+    double carbs = 0.0;
+    double fat = 0.0;
+    for (final entry in foodLogs) {
+      if (entry.dateKey != key) continue;
+      kcal += entry.calories;
+      protein += entry.protein;
+      carbs += entry.carbs;
+      fat += entry.fat;
+    }
+    return NutritionDayTotals(
+      calories: kcal,
+      protein: protein,
+      carbs: carbs,
+      fat: fat,
+    );
+  }
+
+  /// Sums recorded run calories and synced active workout calories on [date].
+  int burnedCaloriesForDate(DateTime date) {
+    final String key = CalorieCalculator.dateKey(date);
+    int total = 0;
+    for (final run in runHistory) {
+      if (CalorieCalculator.dateKey(run.startTime) == key) {
+        total += run.healthData?.activeCalories ?? run.calories;
+      }
+    }
+    for (final session in sessionHistory) {
+      if (CalorieCalculator.dateKey(session.startTime) == key) {
+        total += session.healthData?.activeCalories ?? 0;
+      }
+    }
+    return total;
+  }
+
+  CaloriePlan computeCaloriePlan() {
+    final bool estimated =
+        profileWeightKg == null || profileHeightCm == null || profileAge == null;
+    return CalorieCalculator.computePlan(
+      weightKg: effectiveWeightKg,
+      heightCm: profileHeightCm ?? 170.0,
+      age: profileAge ?? 25,
+      sex: profileSex,
+      settings: nutritionSettings,
+      usingEstimatedProfile: estimated,
+    );
+  }
+
+  void updateNutritionSettings(NutritionSettings next) {
+    nutritionSettings = next;
+    _saveNutrition();
+  }
+
+  void addFoodLog(FoodLogEntry entry) {
+    if (foodLogs.length >= _maxFoodLogs) {
+      foodLogs.removeAt(0);
+    }
+    foodLogs.add(entry);
+    _saveNutrition();
+  }
+
+  void updateFoodLog(FoodLogEntry updated) {
+    final int idx = foodLogs.indexWhere((e) => e.id == updated.id);
+    if (idx < 0) return;
+    foodLogs[idx] = updated;
+    _saveNutrition();
+  }
+
+  void deleteFoodLog(String id) {
+    final int before = foodLogs.length;
+    foodLogs.removeWhere((e) => e.id == id);
+    if (foodLogs.length != before) {
+      _saveNutrition();
+    }
+  }
+
+  void addCustomFood(FoodItem food) {
+    if (customFoods.length >= _maxCustomFoods) {
+      customFoods.removeAt(0);
+    }
+    customFoods.add(food);
+    _saveNutrition();
+  }
+
+  void deleteCustomFood(String id) {
+    final int before = customFoods.length;
+    customFoods.removeWhere((f) => f.id == id);
+    if (customFoods.length != before) {
+      _saveNutrition();
+    }
   }
 
   void toggleProgressTab() {
@@ -1574,7 +1697,7 @@ class WorkoutState extends ChangeNotifier {
       );
       if (res.success) {
         lastDriveBackupTime = res.info?.modifiedTime ?? DateTime.now();
-        googleDriveStatus = 'Backed up all workouts, runs & images to Drive';
+        googleDriveStatus = 'Backed up workouts, runs, nutrition & images to Drive';
         await _saveData();
       } else {
         googleDriveStatus = res.message;
@@ -1633,7 +1756,7 @@ class WorkoutState extends ChangeNotifier {
       }
 
       lastDriveBackupTime = res.info?.modifiedTime ?? DateTime.now();
-      googleDriveStatus = 'Restored all workouts, runs & images from Drive';
+      googleDriveStatus = 'Restored workouts, runs, nutrition & images from Drive';
       await restoreFullBackupPayload(decoded);
       return res;
     } catch (e) {
@@ -1676,8 +1799,12 @@ class WorkoutState extends ChangeNotifier {
       'customQuote': customQuote,
       'homeWidgetOrder': homeWidgetOrder,
       'showRunningTab': showRunningTab,
+      'showNutritionTab': showNutritionTab,
       'showMeasurementsTab': showMeasurementsTab,
       'showProgressTab': showProgressTab,
+      'nutritionSettings': nutritionSettings.toJson(),
+      'foodLogs': foodLogs.map((e) => e.toJson()).toList(),
+      'customFoods': customFoods.map((f) => f.toJson()).toList(),
       'sessionHistory': sessionHistory.map((s) => s.toJson()).toList(),
       if (activeSession != null) 'activeSession': activeSession!.toJson(),
       'gymDays': (gymDays.toList()..sort()),
@@ -1795,11 +1922,33 @@ class WorkoutState extends ChangeNotifier {
         : ['calendar', 'timer', 'quote'];
     final bool nextShowRunningTab =
         backup['showRunningTab'] is bool ? backup['showRunningTab'] as bool : true;
+    final bool nextShowNutritionTab =
+        backup['showNutritionTab'] is bool ? backup['showNutritionTab'] as bool : true;
     final bool nextShowMeasurementsTab = backup['showMeasurementsTab'] is bool
         ? backup['showMeasurementsTab'] as bool
         : true;
     final bool nextShowProgressTab =
         backup['showProgressTab'] is bool ? backup['showProgressTab'] as bool : true;
+    final NutritionSettings? nextNutritionSettings =
+        backup['nutritionSettings'] is Map
+            ? NutritionSettings.fromJson(
+                Map<String, dynamic>.from(backup['nutritionSettings'] as Map),
+              )
+            : null;
+    final List<FoodLogEntry>? nextFoodLogs = backup['foodLogs'] is List
+        ? (backup['foodLogs'] as List)
+            .take(_maxFoodLogs)
+            .whereType<Map>()
+            .map((e) => FoodLogEntry.fromJson(Map<String, dynamic>.from(e)))
+            .toList()
+        : null;
+    final List<FoodItem>? nextCustomFoods = backup['customFoods'] is List
+        ? (backup['customFoods'] as List)
+            .take(_maxCustomFoods)
+            .whereType<Map>()
+            .map((f) => FoodItem.fromJson(Map<String, dynamic>.from(f)))
+            .toList()
+        : null;
 
     final String nextThemePresetId =
         backup['themePresetId'] is String ? backup['themePresetId'] as String : 'default_black';
@@ -2023,8 +2172,18 @@ class WorkoutState extends ChangeNotifier {
         ? nextHomeWidgetOrder
         : ['calendar', 'timer', 'quote'];
     showRunningTab = nextShowRunningTab;
+    showNutritionTab = nextShowNutritionTab;
     showMeasurementsTab = nextShowMeasurementsTab;
     showProgressTab = nextShowProgressTab;
+    if (nextNutritionSettings != null) {
+      nutritionSettings = nextNutritionSettings;
+    }
+    if (nextFoodLogs != null) {
+      foodLogs = nextFoodLogs;
+    }
+    if (nextCustomFoods != null) {
+      customFoods = nextCustomFoods;
+    }
     _themePresetId = nextThemePresetId;
     if (nextAppIconId != null) {
       appIconId = nextAppIconId;
@@ -2336,6 +2495,7 @@ class WorkoutState extends ChangeNotifier {
       final bool writeSessions = _dirtySessions;
       final bool writeMeasurements = _dirtyMeasurements;
       final bool writeRuns = _dirtyRuns;
+      final bool writeNutrition = _dirtyNutrition;
       final bool writeWidgets = _dirtyWidgets;
       _dirtyPrefs = false;
       _dirtyDays = false;
@@ -2343,6 +2503,7 @@ class WorkoutState extends ChangeNotifier {
       _dirtySessions = false;
       _dirtyMeasurements = false;
       _dirtyRuns = false;
+      _dirtyNutrition = false;
       _dirtyWidgets = false;
       // Default to full persist if called via unmarked _saveData().
       final bool anyMarked = writePrefs ||
@@ -2351,14 +2512,17 @@ class WorkoutState extends ChangeNotifier {
           writeSessions ||
           writeMeasurements ||
           writeRuns ||
+          writeNutrition ||
           writeWidgets;
+      final bool fullData = !anyMarked ||
+          writeDays ||
+          writeProgress ||
+          writeSessions ||
+          writeMeasurements ||
+          writeRuns;
       await _persistPrefsImpl(
-        prefsOnly: anyMarked &&
-            !writeDays &&
-            !writeProgress &&
-            !writeSessions &&
-            !writeMeasurements &&
-            !writeRuns,
+        prefsOnly: !fullData,
+        includeNutrition: !anyMarked || writeNutrition,
         updateWidgets: !anyMarked ||
             writeWidgets ||
             writeDays ||
@@ -2369,6 +2533,7 @@ class WorkoutState extends ChangeNotifier {
 
   Future<void> _persistPrefsImpl({
     bool prefsOnly = false,
+    bool includeNutrition = true,
     bool updateWidgets = true,
   }) async {
     final prefs = _prefs ??= await SharedPreferences.getInstance();
@@ -2393,8 +2558,23 @@ class WorkoutState extends ChangeNotifier {
     await prefs.setString('custom_quote', customQuote);
     await prefs.setStringList('home_widget_order', homeWidgetOrder);
     await prefs.setBool('show_running_tab', showRunningTab);
+    await prefs.setBool('show_nutrition_tab', showNutritionTab);
     await prefs.setBool('show_measurements_tab', showMeasurementsTab);
     await prefs.setBool('show_progress_tab', showProgressTab);
+    if (includeNutrition) {
+      await prefs.setString(
+        'nutrition_settings',
+        jsonEncode(nutritionSettings.toJson()),
+      );
+      await prefs.setString(
+        'food_logs',
+        jsonEncode(foodLogs.map((e) => e.toJson()).toList()),
+      );
+      await prefs.setString(
+        'custom_foods',
+        jsonEncode(customFoods.map((f) => f.toJson()).toList()),
+      );
+    }
     await prefs.setBool('ai_agent_enabled', aiAgentEnabled);
     await prefs.setBool('ai_consent_accepted', aiConsentAccepted);
     await prefs.setString('gemini_api_key', geminiApiKey);
@@ -2554,8 +2734,39 @@ class WorkoutState extends ChangeNotifier {
     customQuote = prefs.getString('custom_quote') ?? "Push harder than yesterday.";
     homeWidgetOrder = prefs.getStringList('home_widget_order') ?? ['calendar', 'timer', 'quote']; // THE FIX: Order
     showRunningTab = prefs.getBool('show_running_tab') ?? true;
+    showNutritionTab = prefs.getBool('show_nutrition_tab') ?? true;
     showMeasurementsTab = prefs.getBool('show_measurements_tab') ?? true;
     showProgressTab = prefs.getBool('show_progress_tab') ?? true;
+    final String? nutritionSettingsJson = prefs.getString('nutrition_settings');
+    if (nutritionSettingsJson != null) {
+      try {
+        nutritionSettings = NutritionSettings.fromJson(
+          Map<String, dynamic>.from(jsonDecode(nutritionSettingsJson) as Map),
+        );
+      } catch (_) {}
+    }
+    final String? foodLogsJson = prefs.getString('food_logs');
+    if (foodLogsJson != null) {
+      try {
+        final List<dynamic> decoded = jsonDecode(foodLogsJson) as List<dynamic>;
+        foodLogs = decoded
+            .take(_maxFoodLogs)
+            .whereType<Map>()
+            .map((e) => FoodLogEntry.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+      } catch (_) {}
+    }
+    final String? customFoodsJson = prefs.getString('custom_foods');
+    if (customFoodsJson != null) {
+      try {
+        final List<dynamic> decoded = jsonDecode(customFoodsJson) as List<dynamic>;
+        customFoods = decoded
+            .take(_maxCustomFoods)
+            .whereType<Map>()
+            .map((f) => FoodItem.fromJson(Map<String, dynamic>.from(f)))
+            .toList();
+      } catch (_) {}
+    }
     aiAgentEnabled = prefs.getBool('ai_agent_enabled') ?? false;
     aiConsentAccepted = prefs.getBool('ai_consent_accepted') ?? false;
     geminiApiKey = prefs.getString('gemini_api_key') ?? '';
