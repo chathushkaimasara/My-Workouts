@@ -6,6 +6,7 @@ import '../widgets/liquid_pill_indicator.dart';
 import '../widgets/running_shoe_icon.dart';
 import 'home_page.dart';
 import 'running_page.dart';
+import 'nutrition_page.dart';
 import 'measurements_page.dart';
 import 'progress_page.dart';
 
@@ -29,6 +30,7 @@ class _MainShellPageState extends State<MainShellPage> {
   final ValueNotifier<bool> _runningPageActiveNotifier = ValueNotifier<bool>(false);
   late final Widget _homeTab;
   late final Widget _runningTab;
+  late final Widget _nutritionTab;
   late final Widget _measurementsTab;
   late final Widget _progressTab;
   late String _lastTabsSig;
@@ -55,6 +57,10 @@ class _MainShellPageState extends State<MainShellPage> {
         },
       ),
     );
+    _nutritionTab = _KeepAliveTabPage(
+      key: const ValueKey('tab_slot_nutrition'),
+      child: NutritionPage(appState: widget.appState, showBackButton: false),
+    );
     _measurementsTab = _KeepAliveTabPage(
       key: const ValueKey('tab_slot_2'),
       child: MeasurementsPage(appState: widget.appState, showBackButton: false),
@@ -68,12 +74,14 @@ class _MainShellPageState extends State<MainShellPage> {
   }
 
   String _computeTabsSig() =>
-      '${widget.appState.showRunningTab}|${widget.appState.showMeasurementsTab}|${widget.appState.showProgressTab}';
+      '${widget.appState.showRunningTab}|${widget.appState.showNutritionTab}|${widget.appState.showMeasurementsTab}|${widget.appState.showProgressTab}';
 
   List<({String id, Widget page})> _visibleTabs() {
     return [
       (id: 'home', page: _homeTab),
       if (widget.appState.showRunningTab) (id: 'running', page: _runningTab),
+      if (widget.appState.showNutritionTab)
+        (id: 'nutrition', page: _nutritionTab),
       if (widget.appState.showMeasurementsTab)
         (id: 'measurements', page: _measurementsTab),
       if (widget.appState.showProgressTab) (id: 'progress', page: _progressTab),
@@ -285,6 +293,12 @@ class _MainShellPageState extends State<MainShellPage> {
                                   switch (navTabs[i].id) {
                                     case 'running':
                                       return RunningShoeIcon(color: color, size: size);
+                                    case 'nutrition':
+                                      return Icon(
+                                        Icons.restaurant_rounded,
+                                        color: color,
+                                        size: size - 2,
+                                      );
                                     case 'measurements':
                                       return _MuscularManIcon(color: color, size: size);
                                     case 'progress':
