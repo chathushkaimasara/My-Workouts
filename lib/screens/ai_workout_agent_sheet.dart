@@ -4,8 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data/gemini_workout_agent.dart';
 import '../state/workout_state.dart';
+import '../widgets/ai_thinking_animation.dart';
 import '../widgets/anchored_popup.dart';
 import '../widgets/bouncing_widget.dart';
+import '../widgets/flex_intro_overlay.dart';
 import '../widgets/high_craft_transitions.dart';
 
 /// Shows an explicit offline/data-usage warning before enabling the Gemini AI Workout Agent.
@@ -101,18 +103,26 @@ Future<void> showGeminiApiKeyDialog({
   required BuildContext context,
   required WorkoutState appState,
   BuildContext? anchorContext,
+  AiProvider provider = AiProvider.gemini,
 }) {
   return showAnchoredGeneralDialog<void>(
     context: context,
     anchorContext: anchorContext,
-    builder: (_) => _GeminiApiKeyDialogContent(appState: appState),
+    builder: (_) => _GeminiApiKeyDialogContent(
+      appState: appState,
+      provider: provider,
+    ),
   );
 }
 
 class _GeminiApiKeyDialogContent extends StatefulWidget {
   final WorkoutState appState;
+  final AiProvider provider;
 
-  const _GeminiApiKeyDialogContent({required this.appState});
+  const _GeminiApiKeyDialogContent({
+    required this.appState,
+    required this.provider,
+  });
 
   @override
   State<_GeminiApiKeyDialogContent> createState() =>
@@ -127,7 +137,9 @@ class _GeminiApiKeyDialogContentState
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: widget.appState.geminiApiKey);
+    _controller = TextEditingController(
+      text: GeminiWorkoutAgent.apiKeyFor(widget.appState, widget.provider),
+    );
   }
 
   @override
@@ -165,7 +177,7 @@ class _GeminiApiKeyDialogContentState
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       title: Text(
-        'Gemini API Key',
+        widget.provider.dialogTitle,
         style: TextStyle(color: textColor, fontWeight: FontWeight.bold),
       ),
       content: SingleChildScrollView(
@@ -188,7 +200,7 @@ class _GeminiApiKeyDialogContentState
               decoration: InputDecoration(
                 filled: true,
                 fillColor: fieldBg,
-                hintText: 'Paste AIza... API key',
+                hintText: 'Paste ${widget.provider.keyHint} API key',
                 hintStyle: TextStyle(color: subTextColor, fontSize: 13),
                 prefixIcon: Icon(Icons.key_rounded, color: subTextColor, size: 18),
                 suffixIcon: IconButton(
@@ -211,7 +223,10 @@ class _GeminiApiKeyDialogContentState
                 Navigator.push(
                   context,
                   buildSlidePageRoute(
-                    builder: (_) => AiApiKeyGuidePage(appState: widget.appState),
+                    builder: (_) => AiApiKeyGuidePage(
+                      appState: widget.appState,
+                      initialProvider: widget.provider,
+                    ),
                   ),
                 );
               },
@@ -231,11 +246,17 @@ class _GeminiApiKeyDialogContentState
         ),
       ),
       actions: [
-        if (widget.appState.geminiApiKey.isNotEmpty)
+        if (GeminiWorkoutAgent.apiKeyFor(widget.appState, widget.provider).isNotEmpty)
           BouncingWidget(
             onTap: () {
-              widget.appState.clearGeminiApiKey();
+              GeminiWorkoutAgent.clearApiKeyFor(widget.appState, widget.provider);
+              final next = GeminiWorkoutAgent.effectiveModelFor(widget.appState);
+              widget.appState.setGeminiModel(next.id);
               Navigator.pop(context);
+              CraftToast.show(
+                context,
+                message: '${widget.provider.label} key cleared',
+              );
             },
             child: const Padding(
               padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -257,13 +278,22 @@ class _GeminiApiKeyDialogContentState
         ),
         BouncingWidget(
           onTap: () {
-            widget.appState.setGeminiApiKey(_controller.text.trim());
+            final String trimmed = _controller.text.trim();
+            GeminiWorkoutAgent.setApiKeyFor(
+              widget.appState,
+              widget.provider,
+              trimmed,
+            );
+            final next = GeminiWorkoutAgent.effectiveModelFor(widget.appState);
+            if (widget.appState.geminiModel != next.id) {
+              widget.appState.setGeminiModel(next.id);
+            }
             Navigator.pop(context);
             CraftToast.show(
               context,
-              message: _controller.text.trim().isEmpty
-                  ? 'API key cleared'
-                  : 'API key saved on device',
+              message: trimmed.isEmpty
+                  ? '${widget.provider.label} key cleared'
+                  : '${widget.provider.label} key saved on device',
             );
           },
           child: Container(
@@ -283,10 +313,11 @@ class _GeminiApiKeyDialogContentState
   }
 }
 
-/// Minimal bottom-sheet picker for choosing the active Gemini model.
+/// Minimal bottom-sheet picker displaying models for every configured provider.
 Future<void> showGeminiModelPicker({
   required BuildContext context,
   required WorkoutState appState,
+  bool visionMode = false,
 }) {
   final bool isDark = appState.isDarkMode;
   final bool useMaterialYou = appState.useMaterialYou;
@@ -309,103 +340,190 @@ Future<void> showGeminiModelPicker({
       : scheme.outlineVariant.withValues(alpha: 0.45);
   final Color accent =
       isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.primary;
+  final List<GeminiModelOption> available =
+      GeminiWorkoutAgent.availableModelsFor(appState);
   final String currentId =
-      GeminiWorkoutAgent.normalizeModel(appState.geminiModel);
+      GeminiWorkoutAgent.effectiveModelFor(appState).id;
+  final bool multiProvider =
+      available.map((m) => m.provider).toSet().length > 1;
 
   return showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
     backgroundColor: sheetBg,
     showDragHandle: true,
+    sheetAnimationStyle: craftSheetAnimationStyle,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
     ),
     builder: (sheetCtx) {
       final double bottomPad = MediaQuery.paddingOf(sheetCtx).bottom;
-      return Padding(
-        padding: EdgeInsets.fromLTRB(16, 0, 16, bottomPad + 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+      final double maxHeight = MediaQuery.sizeOf(sheetCtx).height * 0.68;
+      AiProvider? lastProvider;
+      final List<Widget> rows = [];
+      for (int i = 0; i < available.length; i++) {
+        final model = available[i];
+        if (multiProvider && lastProvider != model.provider) {
+          if (lastProvider != null) {
+            rows.add(const SizedBox(height: 10));
+          }
+          rows.add(
             Padding(
-              padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
               child: Text(
-                'Model',
+                model.provider.label.toUpperCase(),
                 style: TextStyle(
-                  color: textColor,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
+                  color: subTextColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.9,
                 ),
               ),
             ),
-            for (int i = 0;
-                i < GeminiWorkoutAgent.supportedModels.length;
-                i++) ...[
-              Builder(
-                builder: (_) {
-                  final model = GeminiWorkoutAgent.supportedModels[i];
-                  final bool selected = model.id == currentId;
-                  return BouncingWidget(
-                    pressedScale: 0.98,
-                    releaseOvershoot: 1.0,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      appState.setGeminiModel(model.id);
-                      Navigator.pop(sheetCtx);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 14,
-                      ),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? textColor.withValues(alpha: 0.06)
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  model.label,
-                                  style: TextStyle(
-                                    color: textColor,
-                                    fontSize: 15,
-                                    fontWeight: selected
-                                        ? FontWeight.w600
-                                        : FontWeight.w500,
-                                  ),
+          );
+          lastProvider = model.provider;
+        }
+        final bool selected = model.id == currentId;
+        final bool unsupportedForVision = visionMode && !model.supportsVision;
+        rows.add(
+          BouncingWidget(
+            pressedScale: 0.98,
+            releaseOvershoot: 1.0,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              appState.setGeminiModel(model.id);
+              Navigator.pop(sheetCtx);
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 13,
+              ),
+              decoration: BoxDecoration(
+                color: selected
+                    ? textColor.withValues(alpha: 0.06)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                model.label,
+                                style: TextStyle(
+                                  color: unsupportedForVision
+                                      ? subTextColor
+                                      : textColor,
+                                  fontSize: 15,
+                                  fontWeight: selected
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  model.subtitle,
-                                  style: TextStyle(
-                                    color: subTextColor,
-                                    fontSize: 12.5,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
+                            if (!model.supportsVision) ...[
+                              const SizedBox(width: 7),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: (visionMode
+                                          ? Colors.amber
+                                          : subTextColor)
+                                      .withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  visionMode ? 'No scan' : 'Text only',
+                                  style: TextStyle(
+                                    color: visionMode
+                                        ? Colors.amber
+                                        : subTextColor,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          model.subtitle,
+                          style: TextStyle(
+                            color: subTextColor,
+                            fontSize: 12.2,
                           ),
-                          const SizedBox(width: 12),
-                          if (selected)
-                            Icon(Icons.check_rounded, color: accent, size: 20)
-                          else
-                            const SizedBox(width: 20),
-                        ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  if (selected)
+                    Icon(Icons.check_rounded, color: accent, size: 20)
+                  else
+                    const SizedBox(width: 20),
+                ],
+              ),
+            ),
+          ),
+        );
+        if (i < available.length - 1 &&
+            available[i + 1].provider == model.provider) {
+          rows.add(
+            Divider(height: 1, color: hairlineColor, indent: 14, endIndent: 14),
+          );
+        }
+      }
+
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, bottomPad + 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
+                child: Row(
+                  children: [
+                    Text(
+                      'Model',
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  );
-                },
+                    const Spacer(),
+                    Text(
+                      '${available.length} available',
+                      style: TextStyle(color: subTextColor, fontSize: 12),
+                    ),
+                  ],
+                ),
               ),
-              if (i < GeminiWorkoutAgent.supportedModels.length - 1)
-                Divider(height: 1, color: hairlineColor, indent: 14, endIndent: 14),
+              Flexible(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: rows,
+                  ),
+                ),
+              ),
             ],
-          ],
+          ),
         ),
       );
     },
@@ -436,6 +554,7 @@ class _AiWorkoutAgentPageState extends State<AiWorkoutAgentPage> {
   bool _isError = false;
   List<AiWorkoutAction> _pendingActions = const [];
   bool _hasText = false;
+  late bool _showFlexIntro;
 
   static const Map<AiAgentMode, List<(String label, String prompt)>> _examplesByMode = {
     AiAgentMode.workout: [
@@ -465,6 +584,14 @@ class _AiWorkoutAgentPageState extends State<AiWorkoutAgentPage> {
   void initState() {
     super.initState();
     _promptController.addListener(_handleTextChanged);
+    _showFlexIntro = !widget.appState.hasSeenFlexIntro;
+    if (_showFlexIntro) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          widget.appState.markFlexIntroSeen();
+        }
+      });
+    }
   }
 
   void _handleTextChanged() {
@@ -570,23 +697,27 @@ class _AiWorkoutAgentPageState extends State<AiWorkoutAgentPage> {
             ? (isDark ? Colors.black : Colors.white)
             : scheme.onPrimary;
 
-        final bool hasKey = widget.appState.geminiApiKey.trim().isNotEmpty;
+        final bool hasKey = widget.appState.hasAnyAiApiKey;
         final bool canSend = hasKey && _hasText && !_isLoading;
         final bool showSuggestions =
             hasKey && !_isLoading && _pendingActions.isEmpty && _statusMessage == null;
+        final bool showLoadingState =
+            hasKey && _isLoading && _pendingActions.isEmpty && _statusMessage == null;
         final bool showEmptyState =
             hasKey && !_isLoading && _pendingActions.isEmpty && _statusMessage == null;
         final GeminiModelOption activeModel =
-            GeminiWorkoutAgent.optionFor(widget.appState.geminiModel);
+            GeminiWorkoutAgent.effectiveModelFor(widget.appState);
         final double topPad = MediaQuery.paddingOf(context).top;
         final double bottomPad = MediaQuery.paddingOf(context).bottom;
 
         return Scaffold(
           backgroundColor: bgColor,
-          body: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-            child: Column(
+          body: Stack(
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+                child: Column(
               children: [
                 // Minimal header with interactive model picker
                 Padding(
@@ -679,112 +810,146 @@ class _AiWorkoutAgentPageState extends State<AiWorkoutAgentPage> {
 
                 // Open canvas content above bottom dock
                 Expanded(
-                  child: showEmptyState
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 32),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.auto_awesome_rounded,
-                                  color: subTextColor.withValues(alpha: 0.45),
-                                  size: 28,
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  widget.mode.emptyPrompt,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: subTextColor,
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                      : SingleChildScrollView(
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (!hasKey)
-                                Container(
-                                  margin: const EdgeInsets.only(bottom: 16),
-                                  padding: const EdgeInsets.all(16),
-                                  decoration: BoxDecoration(
-                                    color: surfaceColor,
-                                    borderRadius: BorderRadius.circular(18),
-                                    border: Border.all(
-                                      color: hairlineColor,
-                                      width: 0.8,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        Icons.key_rounded,
-                                        color: subTextColor,
-                                        size: 20,
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Text(
-                                          'Add a Gemini API key to get started',
-                                          style: TextStyle(
-                                            color: textColor,
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      BouncingWidget(
-                                        onTap: () => showGeminiApiKeyDialog(
-                                          context: context,
-                                          appState: widget.appState,
-                                        ),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 13,
-                                            vertical: 7,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: accent,
-                                            borderRadius:
-                                                BorderRadius.circular(14),
-                                          ),
-                                          child: Text(
-                                            'Add',
-                                            style: TextStyle(
-                                              color: onAccent,
-                                              fontWeight: FontWeight.w600,
-                                              fontSize: 13,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-
-                              if (_isLoading) ...[
-                                const SizedBox(height: 60),
-                                Center(
-                                  child: Text(
-                                    'Thinking...',
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 260),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    child: showEmptyState
+                        ? Center(
+                            key: const ValueKey('agent_empty'),
+                            child: Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 32),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const FlexMascotView(width: 96),
+                                  const SizedBox(height: 14),
+                                  Text(
+                                    widget.mode.emptyPrompt,
+                                    textAlign: TextAlign.center,
                                     style: TextStyle(
                                       color: subTextColor,
-                                      fontSize: 14,
+                                      fontSize: 15.5,
+                                      fontWeight: FontWeight.w500,
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
+                            ),
+                          )
+                        : showLoadingState
+                            ? LayoutBuilder(
+                                key: const ValueKey('agent_loading'),
+                                builder: (context, constraints) {
+                                  final double maxW = constraints.maxWidth - 12;
+                                  final double maxH = constraints.maxHeight - 52;
+                                  final double rawSide =
+                                      maxW < maxH ? maxW : maxH;
+                                  final double matrixSize =
+                                      rawSide.clamp(180.0, 420.0);
+                                  final FlexThinkingStyle flexStyle =
+                                      switch (widget.mode) {
+                                    AiAgentMode.workout =>
+                                      FlexThinkingStyle.jump,
+                                    AiAgentMode.running =>
+                                      FlexThinkingStyle.run,
+                                    AiAgentMode.nutrition =>
+                                      FlexThinkingStyle.eat,
+                                  };
+                                  return Center(
+                                    child: AiThinkingAnimation(
+                                      glyphColor: accent,
+                                      badgeColor: surfaceColor,
+                                      badgeBorderColor: hairlineColor,
+                                      iconColor: textColor,
+                                      maxGlyphOpacity: isDark ? 0.38 : 0.28,
+                                      size: matrixSize,
+                                      badgeSize: 72,
+                                      gridCount: 21,
+                                      useFlexMascot: true,
+                                      flexStyle: flexStyle,
+                                      label: 'Thinking...',
+                                      labelColor: subTextColor,
+                                      labelGap: 6,
+                                    ),
+                                  );
+                                },
+                              )
+                            : SingleChildScrollView(
+                                key: const ValueKey('agent_content'),
+                                physics: const BouncingScrollPhysics(),
+                                padding:
+                                    const EdgeInsets.fromLTRB(20, 14, 20, 16),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (!hasKey)
+                                      Container(
+                                        margin:
+                                            const EdgeInsets.only(bottom: 16),
+                                        padding: const EdgeInsets.all(16),
+                                        decoration: BoxDecoration(
+                                          color: surfaceColor,
+                                          borderRadius:
+                                              BorderRadius.circular(18),
+                                          border: Border.all(
+                                            color: hairlineColor,
+                                            width: 0.8,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              Icons.key_rounded,
+                                              color: subTextColor,
+                                              size: 20,
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Text(
+                                                'Add a Gemini API key to get started',
+                                                style: TextStyle(
+                                                  color: textColor,
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            BouncingWidget(
+                                              onTap: () =>
+                                                  showGeminiApiKeyDialog(
+                                                context: context,
+                                                appState: widget.appState,
+                                              ),
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 13,
+                                                  vertical: 7,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: accent,
+                                                  borderRadius:
+                                                      BorderRadius.circular(14),
+                                                ),
+                                                child: Text(
+                                                  'Add',
+                                                  style: TextStyle(
+                                                    color: onAccent,
+                                                    fontWeight: FontWeight.w600,
+                                                    fontSize: 13,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
 
-                              if (_statusMessage != null) ...[
+                                    if (_statusMessage != null) ...[
                                 if (_isError)
                                   Container(
                                     padding: const EdgeInsets.symmetric(
@@ -909,6 +1074,7 @@ class _AiWorkoutAgentPageState extends State<AiWorkoutAgentPage> {
                             ],
                           ),
                         ),
+                  ),
                 ),
 
                 // Bottom-anchored dock: suggestions or Apply/Discard directly above composer
@@ -1120,6 +1286,24 @@ class _AiWorkoutAgentPageState extends State<AiWorkoutAgentPage> {
               ],
             ),
           ),
+              if (_showFlexIntro)
+                Positioned.fill(
+                  child: FlexIntroOverlay(
+                    userName: widget.appState.userName,
+                    isDark: isDark,
+                    isPremiumBlack: isPremiumBlack,
+                    accentColor: accent,
+                    onAccentColor: onAccent,
+                    onDismiss: () {
+                      widget.appState.markFlexIntroSeen();
+                      if (mounted) {
+                        setState(() => _showFlexIntro = false);
+                      }
+                    },
+                  ),
+                ),
+            ],
+          ),
         );
       },
     );
@@ -1197,28 +1381,377 @@ class _ActionPreviewTile extends StatelessWidget {
 }
 
 /// Step-by-step guide teaching users how to obtain and manage a Gemini API key safely.
-class AiApiKeyGuidePage extends StatelessWidget {
+class AiSettingsPage extends StatelessWidget {
   final WorkoutState appState;
 
-  const AiApiKeyGuidePage({super.key, required this.appState});
-
-  Future<void> _openPortal() async {
-    try {
-      final Uri? uri = Uri.tryParse(GeminiWorkoutAgent.apiKeyPortalUrl);
-      if (uri == null || uri.scheme != 'https' || !uri.hasAuthority) return;
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {
-      if (kDebugMode) debugPrint('Could not open Google AI Studio');
-    }
-  }
+  const AiSettingsPage({super.key, required this.appState});
 
   @override
   Widget build(BuildContext context) {
-    final bool isDark = appState.isDarkMode;
-    final bool useMaterialYou = appState.useMaterialYou;
+    return ListenableBuilder(
+      listenable: appState,
+      builder: (context, _) {
+        final bool isDark = appState.isDarkMode;
+        final bool useMaterialYou = appState.useMaterialYou;
+        final ColorScheme scheme = Theme.of(context).colorScheme;
+        final bool isPremiumBlack =
+            !useMaterialYou && appState.themePresetId == 'default_black';
+        final Color bgColor = isPremiumBlack
+            ? (isDark ? Colors.black : const Color(0xFFF2F2F7))
+            : scheme.surface;
+        final Color cardColor = isPremiumBlack
+            ? (isDark ? const Color(0xFF1C1C1E) : Colors.white)
+            : scheme.surfaceContainer;
+        final Color textColor = isPremiumBlack
+            ? (isDark ? Colors.white : Colors.black)
+            : scheme.onSurface;
+        final Color subTextColor = isPremiumBlack
+            ? (isDark ? const Color(0xFF8E8E93) : const Color(0xFF6E6E73))
+            : scheme.onSurfaceVariant;
+        final Color dividerColor = isPremiumBlack
+            ? (isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : Colors.black.withValues(alpha: 0.07))
+            : scheme.outlineVariant.withValues(alpha: 0.4);
+        final double topPad = MediaQuery.paddingOf(context).top;
+        final double bottomPad = MediaQuery.paddingOf(context).bottom;
+
+        return Scaffold(
+          backgroundColor: bgColor,
+          body: Column(
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(16, topPad + 12, 16, 12),
+                child: Row(
+                  children: [
+                    BouncingWidget(
+                      onTap: () => Navigator.pop(context),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: cardColor,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.arrow_back_ios_new_rounded,
+                          color: textColor,
+                          size: 18,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'AI Settings',
+                        style: TextStyle(
+                          color: textColor,
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(16, 6, 16, bottomPad + 24),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+                      child: Text(
+                        'API KEYS',
+                        style: TextStyle(
+                          color: subTextColor,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: cardColor,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Column(
+                        children: [
+                          for (int i = 0; i < AiProvider.values.length; i++) ...[
+                            Builder(
+                              builder: (rowCtx) {
+                                final provider = AiProvider.values[i];
+                                final bool hasKey = GeminiWorkoutAgent
+                                        .apiKeyFor(appState, provider)
+                                    .isNotEmpty;
+                                return BouncingWidget(
+                                  key: Key('ai_settings_key_${provider.id}'),
+                                  onTap: () => showGeminiApiKeyDialog(
+                                    context: context,
+                                    appState: appState,
+                                    anchorContext: rowCtx,
+                                    provider: provider,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 18,
+                                      vertical: 14,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.key_rounded,
+                                          color: textColor,
+                                          size: 20,
+                                        ),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: Text(
+                                            provider.label,
+                                            style: TextStyle(
+                                              color: textColor,
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                        Text(
+                                          hasKey ? 'Configured' : 'Add key',
+                                          style: TextStyle(
+                                            color: hasKey
+                                                ? const Color(0xFF22C55E)
+                                                : subTextColor,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Icon(
+                                          Icons.arrow_forward_ios,
+                                          color: subTextColor,
+                                          size: 14,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                            if (i < AiProvider.values.length - 1)
+                              Divider(
+                                height: 1,
+                                color: dividerColor,
+                                indent: 52,
+                              ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 22),
+                      child: Text(
+                        'Stored on this device only. Never included in local or Google Drive backups.',
+                        style: TextStyle(
+                          color: subTextColor,
+                          fontSize: 12,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+                      child: Text(
+                        'MODEL & GUIDE',
+                        style: TextStyle(
+                          color: subTextColor,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: cardColor,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Column(
+                        children: [
+                          BouncingWidget(
+                            key: const Key('ai_settings_model_row'),
+                            onTap: () => showGeminiModelPicker(
+                              context: context,
+                              appState: appState,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 14,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.memory_rounded,
+                                    color: textColor,
+                                    size: 21,
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Text(
+                                      'Active Model',
+                                      style: TextStyle(
+                                        color: textColor,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    GeminiWorkoutAgent.effectiveModelFor(appState)
+                                        .label,
+                                    style: TextStyle(
+                                      color: subTextColor,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.unfold_more_rounded,
+                                    color: subTextColor,
+                                    size: 16,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Divider(
+                            height: 1,
+                            color: dividerColor,
+                            indent: 52,
+                          ),
+                          BouncingWidget(
+                            key: const Key('ai_settings_guide_row'),
+                            onTap: () => Navigator.push(
+                              context,
+                              buildSlidePageRoute(
+                                builder: (_) =>
+                                    AiApiKeyGuidePage(appState: appState),
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 14,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.menu_book_outlined,
+                                    color: textColor,
+                                    size: 21,
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Text(
+                                      'How to Get API Keys',
+                                      style: TextStyle(
+                                        color: textColor,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.arrow_forward_ios,
+                                    color: subTextColor,
+                                    size: 14,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class AiApiKeyGuidePage extends StatefulWidget {
+  final WorkoutState appState;
+  final AiProvider initialProvider;
+
+  const AiApiKeyGuidePage({
+    super.key,
+    required this.appState,
+    this.initialProvider = AiProvider.gemini,
+  });
+
+  @override
+  State<AiApiKeyGuidePage> createState() => _AiApiKeyGuidePageState();
+}
+
+class _AiApiKeyGuidePageState extends State<AiApiKeyGuidePage> {
+  late AiProvider _provider;
+
+  @override
+  void initState() {
+    super.initState();
+    _provider = widget.initialProvider;
+  }
+
+  Future<void> _openPortal() async {
+    try {
+      final Uri? uri = Uri.tryParse(_provider.portalUrl);
+      if (uri == null || uri.scheme != 'https' || !uri.hasAuthority) return;
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (kDebugMode) debugPrint('Could not open provider portal');
+    }
+  }
+
+  List<(String, String)> _stepsFor(AiProvider provider) => switch (provider) {
+        AiProvider.gemini => const [
+            ('1. Open Google AI Studio', 'Visit aistudio.google.com/apikey in your browser.'),
+            ('2. Sign in with Google', 'Use any Google account for your personal key.'),
+            ('3. Create an API key', 'Tap "Create API key" and choose or create a project.'),
+            ('4. Paste in Settings', 'Copy the key ("AIza...") into Settings → AI Features → Gemini.'),
+          ],
+        AiProvider.openai => const [
+            ('1. Open OpenAI Platform', 'Visit platform.openai.com/api-keys in your browser.'),
+            ('2. Sign in & set up billing', 'OpenAI API keys require an active API billing balance.'),
+            ('3. Create a secret key', 'Tap "Create new secret key" and copy it immediately.'),
+            ('4. Paste in Settings', 'Paste the key ("sk-...") into Settings → AI Features → ChatGPT.'),
+          ],
+        AiProvider.claude => const [
+            ('1. Open Anthropic Console', 'Visit console.anthropic.com/settings/keys in your browser.'),
+            ('2. Sign in & check credits', 'Ensure your workspace has API credits available.'),
+            ('3. Create an API key', 'Click "Create Key", name it, and copy it.'),
+            ('4. Paste in Settings', 'Paste the key ("sk-ant-...") into Settings → AI Features → Claude.'),
+          ],
+        AiProvider.deepseek => const [
+            ('1. Open DeepSeek Platform', 'Visit platform.deepseek.com/api_keys in your browser.'),
+            ('2. Sign in & top up', 'Ensure your account has API balance.'),
+            ('3. Create an API key', 'Tap "Create new API key" and copy it.'),
+            ('4. Paste in Settings', 'Paste the key ("sk-...") into Settings → AI Features → DeepSeek. Note: DeepSeek V4 Pro is text-only; use V4.1 Flash for food scanning.'),
+          ],
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isDark = widget.appState.isDarkMode;
+    final bool useMaterialYou = widget.appState.useMaterialYou;
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isPremiumBlack =
-        !useMaterialYou && appState.themePresetId == 'default_black';
+        !useMaterialYou && widget.appState.themePresetId == 'default_black';
     final Color bgColor = isPremiumBlack
         ? (isDark ? Colors.black : const Color(0xFFF2F2F7))
         : scheme.surface;
@@ -1237,29 +1770,7 @@ class AiApiKeyGuidePage extends StatelessWidget {
         isPremiumBlack ? (isDark ? Colors.black : Colors.white) : scheme.onPrimary;
     final double topPad = MediaQuery.paddingOf(context).top;
     final double bottomPad = MediaQuery.paddingOf(context).bottom;
-
-    const steps = <(String, String)>[
-      (
-        '1. Open Google AI Studio',
-        'Tap the button below or visit aistudio.google.com/apikey in your browser.',
-      ),
-      (
-        '2. Sign in with Google',
-        'Sign in with any Google account you want to associate with your personal API key.',
-      ),
-      (
-        '3. Create an API key',
-        'Tap "Create API key", choose a Google Cloud project (or let AI Studio create one for you), and confirm.',
-      ),
-      (
-        '4. Copy & paste into My Workouts',
-        'Copy the generated key (usually starts with "AIza...") and paste it into Settings → AI Workout Agent → Gemini API Key.',
-      ),
-      (
-        '5. Privacy & data safety',
-        'Your API key is stored strictly on this device and is never added to local JSON exports or Google Drive backups. You can delete or revoke the key anytime from Google AI Studio or clear it in Settings.',
-      ),
-    ];
+    final steps = _stepsFor(_provider);
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -1288,7 +1799,7 @@ class AiApiKeyGuidePage extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'How to Get a Gemini API Key',
+                    'How to Get API Keys',
                     style: TextStyle(
                       color: textColor,
                       fontSize: 19,
@@ -1297,6 +1808,46 @@ class AiApiKeyGuidePage extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                children: AiProvider.values.map((p) {
+                  final bool selected = p == _provider;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: BouncingWidget(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _provider = p);
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selected ? accent : cardColor,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Text(
+                          p.label,
+                          style: TextStyle(
+                            color: selected ? onAccent : textColor,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
             ),
           ),
           Expanded(
@@ -1335,6 +1886,24 @@ class AiApiKeyGuidePage extends StatelessWidget {
                           ),
                           if (i < steps.length - 1) const SizedBox(height: 16),
                         ],
+                        const SizedBox(height: 16),
+                        Text(
+                          'Privacy & backup safety',
+                          style: TextStyle(
+                            color: textColor,
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'All API keys stay strictly on this device and are never included in local JSON exports or Google Drive backups.',
+                          style: TextStyle(
+                            color: subTextColor,
+                            fontSize: 13.5,
+                            height: 1.45,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1354,7 +1923,7 @@ class AiApiKeyGuidePage extends StatelessWidget {
                               color: onAccent, size: 18),
                           const SizedBox(width: 8),
                           Text(
-                            'Open Google AI Studio',
+                            'Open ${_provider.label} Portal',
                             style: TextStyle(
                               color: onAccent,
                               fontSize: 15,
@@ -1367,7 +1936,7 @@ class AiApiKeyGuidePage extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'Note: Google AI Studio offers a free tier subject to Google\'s rate limits and terms. Sending prompts uses internet data.',
+                    'Models appear automatically in the model picker once you add that provider\'s API key. Sending prompts uses internet data.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: subTextColor, fontSize: 12),
                   ),

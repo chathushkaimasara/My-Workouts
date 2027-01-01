@@ -477,15 +477,22 @@ void main() {
       expect(find.text('Jordan Runner'), findsOneWidget);
       expect(find.text('jordan@gmail.com'), findsOneWidget);
 
-      // Verify Tracking section has Calorie Profile and Google Health row
+      // Verify Layout subpage links and Health row remain clean on Settings root
       await tester.scrollUntilVisible(
-        find.text('Calorie Profile'),
+        find.byKey(const Key('settings_homescreen_row')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.byKey(const Key('settings_homescreen_row')), findsOneWidget);
+      expect(find.byKey(const Key('settings_navigation_row')), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Google Health'),
         240,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pump(const Duration(milliseconds: 200));
-
-      expect(find.text('Calorie Profile'), findsOneWidget);
       expect(find.text('Google Health'), findsOneWidget);
       expect(find.byType(HealthHeartIcon), findsOneWidget);
 
@@ -507,6 +514,18 @@ void main() {
       );
       expect(find.text('Privacy, Terms & Legal'), findsOneWidget);
       expect(find.text('App Licenses'), findsOneWidget);
+
+      // Scroll back to top and tap the profile card to verify Profile & Body subpage
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 1600));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings_profile_card')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Profile & Body'), findsOneWidget);
+      expect(find.byKey(const Key('settings_gender_male')), findsOneWidget);
+      expect(find.byKey(const Key('settings_gender_female')), findsOneWidget);
+      expect(find.text('Body Measurements'), findsOneWidget);
+      expect(find.text('Calorie Profile'), findsOneWidget);
     });
 
     test('MapTileConfig clamps zoom per provider and exposes attributions', () {
@@ -545,23 +564,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('How to Use'), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text('Running Tracker & Maps'),
+        find.text('My Nutrition & Hydration'),
         280,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Running Tracker & Maps'), findsOneWidget);
+      expect(find.text('My Nutrition & Hydration'), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text('Google Drive & Full JSON Backups'),
+        find.text('Google Health, Drive & Local Backups'),
         280,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Google Drive & Full JSON Backups'), findsOneWidget);
+      expect(find.text('Google Health, Drive & Local Backups'), findsOneWidget);
 
       await tester.pumpWidget(MaterialApp(home: LegalCompliancePage(appState: state)));
       await tester.pumpAndSettle();
       expect(find.text('Privacy & Legal'), findsOneWidget);
       expect(find.text('Health & Fitness Disclaimer'), findsOneWidget);
-      expect(find.text('Privacy & Data Handling Policy'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Privacy & Data Handling Policy (2027)'),
+        280,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Privacy & Data Handling Policy (2027)'), findsOneWidget);
+      expect(AppLegalNotices.appLicenseText, contains('Copyright (c) 2027'));
 
       await tester.pumpWidget(MaterialApp(home: AppLicensesPage(appState: state)));
       await tester.pumpAndSettle();

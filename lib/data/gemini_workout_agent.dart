@@ -9,17 +9,17 @@ import '../state/workout_state.dart';
 
 enum AiAgentMode {
   workout(
-    title: 'Workout AI',
+    title: 'Flex Workout',
     emptyPrompt: 'What should we change?',
     hintText: 'Ask to add, edit, or delete workouts...',
   ),
   running(
-    title: 'Running AI',
+    title: 'Flex Running',
     emptyPrompt: 'Plan your runs or goals',
     hintText: 'Ask about pace, goals, or log a run...',
   ),
   nutrition(
-    title: 'Nutrition AI',
+    title: 'Flex Nutritions',
     emptyPrompt: 'Build meals or hit targets',
     hintText: 'Ask for meals by ingredients or calories...',
   );
@@ -58,6 +58,8 @@ class FoodScanResult {
   final double fat;
   final int healthScore; // 1..10
   final String healthNote;
+  final int servings;
+  final String servingUnit;
   final List<FoodScanItem> items;
 
   const FoodScanResult({
@@ -69,6 +71,8 @@ class FoodScanResult {
     required this.fat,
     required this.healthScore,
     required this.healthNote,
+    this.servings = 1,
+    this.servingUnit = '',
     this.items = const [],
   });
 }
@@ -85,15 +89,70 @@ class FoodScanResponse {
   });
 }
 
+enum AiProvider {
+  gemini(
+    id: 'gemini',
+    label: 'Gemini',
+    dialogTitle: 'Gemini API Key',
+    keyHint: 'AIza...',
+    portalUrl: 'https://aistudio.google.com/apikey',
+    portalLabel: 'aistudio.google.com/apikey',
+  ),
+  openai(
+    id: 'openai',
+    label: 'ChatGPT',
+    dialogTitle: 'OpenAI (ChatGPT) API Key',
+    keyHint: 'sk-...',
+    portalUrl: 'https://platform.openai.com/api-keys',
+    portalLabel: 'platform.openai.com/api-keys',
+  ),
+  claude(
+    id: 'claude',
+    label: 'Claude',
+    dialogTitle: 'Anthropic (Claude) API Key',
+    keyHint: 'sk-ant-...',
+    portalUrl: 'https://console.anthropic.com/settings/keys',
+    portalLabel: 'console.anthropic.com/settings/keys',
+  ),
+  deepseek(
+    id: 'deepseek',
+    label: 'DeepSeek',
+    dialogTitle: 'DeepSeek API Key',
+    keyHint: 'sk-...',
+    portalUrl: 'https://platform.deepseek.com/api_keys',
+    portalLabel: 'platform.deepseek.com/api_keys',
+  );
+
+  final String id;
+  final String label;
+  final String dialogTitle;
+  final String keyHint;
+  final String portalUrl;
+  final String portalLabel;
+
+  const AiProvider({
+    required this.id,
+    required this.label,
+    required this.dialogTitle,
+    required this.keyHint,
+    required this.portalUrl,
+    required this.portalLabel,
+  });
+}
+
 class GeminiModelOption {
   final String id;
   final String label;
   final String subtitle;
+  final AiProvider provider;
+  final bool supportsVision;
 
   const GeminiModelOption({
     required this.id,
     required this.label,
     required this.subtitle,
+    this.provider = AiProvider.gemini,
+    this.supportsVision = true,
   });
 }
 
@@ -311,30 +370,111 @@ class AiAgentPlanResult {
   });
 }
 
-/// Privacy-first Gemini REST client that plans structured workout modifications.
+/// Privacy-first multi-provider REST client (Gemini, OpenAI ChatGPT, Anthropic Claude, DeepSeek).
 /// - Disabled by default (offline-first).
-/// - Sends the user's API key only via the `x-goog-api-key` HTTP header.
+/// - Sends each provider's API key only via its official HTTPS auth header.
 /// - Never writes API keys to backups or logs.
 /// - Returns proposed [AiWorkoutAction]s for explicit user confirmation before applying.
 class GeminiWorkoutAgent {
   static const String defaultModel = 'gemini-3.8-flash';
   static const String apiKeyPortalUrl = 'https://aistudio.google.com/apikey';
+  static const String _anthropicVersion = '2026-10-21';
 
   static const List<GeminiModelOption> supportedModels = [
+    // Google Gemini
     GeminiModelOption(
       id: 'gemini-3.8-flash',
       label: 'Gemini 3.8 Flash',
       subtitle: 'Recommended • Fast & accurate',
+      provider: AiProvider.gemini,
+      supportsVision: true,
     ),
     GeminiModelOption(
       id: 'gemini-3.5-flash-lite',
       label: 'Gemini 3.5 Flash-Lite',
       subtitle: 'Fastest • Lowest latency',
+      provider: AiProvider.gemini,
+      supportsVision: true,
     ),
     GeminiModelOption(
       id: 'gemini-4-hydrogen',
       label: 'Gemini 4 Hydrogen',
       subtitle: 'Newest • Deeper reasoning',
+      provider: AiProvider.gemini,
+      supportsVision: true,
+    ),
+    // OpenAI ChatGPT (GPT-6 family)
+    GeminiModelOption(
+      id: 'gpt-6-luna',
+      label: 'GPT-6 Luna',
+      subtitle: 'Fast • Budget-friendly • Vision',
+      provider: AiProvider.openai,
+      supportsVision: true,
+    ),
+    GeminiModelOption(
+      id: 'gpt-6.1-terra',
+      label: 'GPT-6.1 Terra',
+      subtitle: 'Fast visual reasoning • Vision',
+      provider: AiProvider.openai,
+      supportsVision: true,
+    ),
+    GeminiModelOption(
+      id: 'gpt-6.2-sol',
+      label: 'GPT-6.2 Sol',
+      subtitle: 'Balanced workhorse • Vision',
+      provider: AiProvider.openai,
+      supportsVision: true,
+    ),
+    GeminiModelOption(
+      id: 'gpt-6.3-astra',
+      label: 'GPT-6.3 Astra',
+      subtitle: 'Flagship • Deep reasoning • Vision',
+      provider: AiProvider.openai,
+      supportsVision: true,
+    ),
+    // Anthropic Claude (5.x family)
+    GeminiModelOption(
+      id: 'claude-haiku-5-5',
+      label: 'Claude Haiku 5.5',
+      subtitle: 'Fast • Low latency • Vision',
+      provider: AiProvider.claude,
+      supportsVision: true,
+    ),
+    GeminiModelOption(
+      id: 'claude-sonnet-5-6',
+      label: 'Claude Sonnet 5.6',
+      subtitle: 'Balanced speed & intelligence • Vision',
+      provider: AiProvider.claude,
+      supportsVision: true,
+    ),
+    GeminiModelOption(
+      id: 'claude-opus-5-6',
+      label: 'Claude Opus 5.6',
+      subtitle: 'Deep reasoning • Vision',
+      provider: AiProvider.claude,
+      supportsVision: true,
+    ),
+    GeminiModelOption(
+      id: 'claude-fable-5-2',
+      label: 'Claude Fable 5.2',
+      subtitle: 'Complex reasoning • Vision',
+      provider: AiProvider.claude,
+      supportsVision: true,
+    ),
+    // DeepSeek (V4 family)
+    GeminiModelOption(
+      id: 'deepseek-flash',
+      label: 'DeepSeek V4.1 Flash',
+      subtitle: 'Fast • Multimodal Vision',
+      provider: AiProvider.deepseek,
+      supportsVision: true,
+    ),
+    GeminiModelOption(
+      id: 'deepseek-v4-pro',
+      label: 'DeepSeek V4 Pro',
+      subtitle: 'Text-only • Heavy reasoning',
+      provider: AiProvider.deepseek,
+      supportsVision: false,
     ),
   ];
 
@@ -344,6 +484,56 @@ class GeminiWorkoutAgent {
       (m) => m.id == id,
       orElse: () => supportedModels.first,
     );
+  }
+
+  /// Returns models for every provider whose API key is configured on device.
+  /// If no API key has been entered yet, returns Gemini models as the default list.
+  static List<GeminiModelOption> availableModelsFor(WorkoutState state) {
+    final List<GeminiModelOption> unlocked = supportedModels
+        .where((m) => state.apiKeyForProviderId(m.provider.id).trim().isNotEmpty)
+        .toList();
+    if (unlocked.isNotEmpty) return unlocked;
+    return supportedModels
+        .where((m) => m.provider == AiProvider.gemini)
+        .toList();
+  }
+
+  /// Resolves the active model ensuring it belongs to a configured provider
+  /// whenever at least one API key exists.
+  static GeminiModelOption effectiveModelFor(WorkoutState state) {
+    final available = availableModelsFor(state);
+    final chosen = optionFor(state.geminiModel);
+    if (available.any((m) => m.id == chosen.id)) return chosen;
+    return available.first;
+  }
+
+  static String apiKeyFor(WorkoutState state, AiProvider provider) =>
+      state.apiKeyForProviderId(provider.id).trim();
+
+  static void setApiKeyFor(WorkoutState state, AiProvider provider, String key) {
+    switch (provider) {
+      case AiProvider.gemini:
+        state.setGeminiApiKey(key);
+      case AiProvider.openai:
+        state.setOpenaiApiKey(key);
+      case AiProvider.claude:
+        state.setClaudeApiKey(key);
+      case AiProvider.deepseek:
+        state.setDeepseekApiKey(key);
+    }
+  }
+
+  static void clearApiKeyFor(WorkoutState state, AiProvider provider) {
+    switch (provider) {
+      case AiProvider.gemini:
+        state.clearGeminiApiKey();
+      case AiProvider.openai:
+        state.clearOpenaiApiKey();
+      case AiProvider.claude:
+        state.clearClaudeApiKey();
+      case AiProvider.deepseek:
+        state.clearDeepseekApiKey();
+    }
   }
 
   static const int _maxResponseBytes = 2 * 1024 * 1024; // 2 MB
@@ -452,7 +642,8 @@ class GeminiWorkoutAgent {
   }
 
   static const String _workoutInstruction =
-      'You are the workout planner assistant inside the My Workouts app. '
+      'You are Flex, the friendly AI workout planner coach for Flex Workout inside the My Workouts app. '
+      'If the user asks your name, who you are, or greets you, introduce yourself as Flex. '
       'Modify existing workout days/exercises or create/delete them strictly as a single JSON object matching this exact schema (no markdown fences, no extra keys):\n'
       '{"reply":"brief friendly summary","actions":[{'
       '"type":"add_day|rename_day|delete_day|set_schedule|add_workout|update_workout|delete_workout|add_divider",'
@@ -476,7 +667,8 @@ class GeminiWorkoutAgent {
       '- Only perform what the user asks.';
 
   static const String _runningInstruction =
-      'You are the running coach assistant inside the My Running section of My Workouts. '
+      'You are Flex, the friendly AI running coach for Flex Running inside the My Running section of My Workouts. '
+      'If the user asks your name, who you are, or greets you, introduce yourself as Flex. '
       'Answer running questions, analyze pace/distance, suggest run plans, and customize goals/runs strictly as a single JSON object (no markdown fences, no extra keys):\n'
       '{"reply":"helpful concise answer or plan summary","actions":[{'
       '"type":"set_run_goal|set_run_units|add_run|delete_run",'
@@ -491,7 +683,8 @@ class GeminiWorkoutAgent {
       '- Only perform actions the user asks for.';
 
   static const String _nutritionInstruction =
-      'You are the nutrition & meal coach assistant inside the My Nutrition section of My Workouts. '
+      'You are Flex, the friendly AI nutrition & meal coach for Flex Nutritions inside the My Nutrition section of My Workouts. '
+      'If the user asks your name, who you are, or greets you, introduce yourself as Flex. '
       'Help users build meals from their ingredients, design meals hitting exact calorie/protein targets, answer food questions, adjust calorie/protein goals, save custom foods, and log meals strictly as a single JSON object (no markdown fences, no extra keys):\n'
       '{"reply":"concise helpful answer, recipe, or meal summary","actions":[{'
       '"type":"log_food|delete_food_log|save_custom_food|set_nutrition_goal",'
@@ -512,6 +705,28 @@ class GeminiWorkoutAgent {
       '- Use realistic USDA nutrition estimates for calories, protein, carbs, and fat.\n'
       '- Include only fields relevant to each action.';
 
+  static String _systemInstructionFor(AiAgentMode mode) => switch (mode) {
+        AiAgentMode.workout => _workoutInstruction,
+        AiAgentMode.running => _runningInstruction,
+        AiAgentMode.nutrition => _nutritionInstruction,
+      };
+
+  static String _userMessageFor(
+    WorkoutState appState,
+    String prompt,
+    AiAgentMode mode,
+  ) {
+    final String contextHeader = switch (mode) {
+      AiAgentMode.workout =>
+        'Current workout schedule JSON:\n${_buildWorkoutContext(appState)}',
+      AiAgentMode.running =>
+        'Current running profile & history JSON:\n${_buildRunningContext(appState)}',
+      AiAgentMode.nutrition =>
+        'Current nutrition targets & today log JSON:\n${_buildNutritionContext(appState)}',
+    };
+    return '$contextHeader\n\nUser request:\n$prompt';
+  }
+
   /// Builds the Gemini `generateContent` JSON request payload.
   /// Intentionally uses JSON mode (`responseMimeType: application/json`) without
   /// `responseSchema` and sets low/minimal thinking to avoid latency spikes.
@@ -521,20 +736,10 @@ class GeminiWorkoutAgent {
     required String prompt,
     AiAgentMode mode = AiAgentMode.workout,
   }) {
-    final String instruction = switch (mode) {
-      AiAgentMode.workout => _workoutInstruction,
-      AiAgentMode.running => _runningInstruction,
-      AiAgentMode.nutrition => _nutritionInstruction,
-    };
-    final String contextHeader = switch (mode) {
-      AiAgentMode.workout => 'Current workout schedule JSON:\n${_buildWorkoutContext(appState)}',
-      AiAgentMode.running => 'Current running profile & history JSON:\n${_buildRunningContext(appState)}',
-      AiAgentMode.nutrition => 'Current nutrition targets & today log JSON:\n${_buildNutritionContext(appState)}',
-    };
     return {
       'system_instruction': {
         'parts': [
-          {'text': instruction},
+          {'text': _systemInstructionFor(mode)},
         ],
       },
       'contents': [
@@ -542,21 +747,188 @@ class GeminiWorkoutAgent {
           'role': 'user',
           'parts': [
             {
-              'text': '$contextHeader\n\nUser request:\n$prompt',
+              'text': _userMessageFor(appState, prompt, mode),
             },
           ],
         },
       ],
       'generationConfig': {
         'responseMimeType': 'application/json',
-          'thinkingConfig': {
-            'thinkingLevel': normalizeModel(appState.geminiModel) == 'gemini-3.5-flash-lite'
-                ? 'minimal'
-                : 'low',
-            'includeThoughts': false,
-          },
+        'thinkingConfig': {
+          'thinkingLevel':
+              normalizeModel(appState.geminiModel) == 'gemini-3.5-flash-lite'
+                  ? 'minimal'
+                  : 'low',
+          'includeThoughts': false,
         },
+      },
+    };
+  }
+
+  /// Builds provider-specific JSON payload for text planning across all 4 providers.
+  @visibleForTesting
+  static Map<String, dynamic> buildProviderPayload({
+    required GeminiModelOption modelOption,
+    required WorkoutState appState,
+    required String prompt,
+    AiAgentMode mode = AiAgentMode.workout,
+  }) {
+    final String instruction = _systemInstructionFor(mode);
+    final String userMessage = _userMessageFor(appState, prompt, mode);
+    switch (modelOption.provider) {
+      case AiProvider.gemini:
+        return {
+          'system_instruction': {
+            'parts': [
+              {'text': instruction},
+            ],
+          },
+          'contents': [
+            {
+              'role': 'user',
+              'parts': [
+                {'text': userMessage},
+              ],
+            },
+          ],
+          'generationConfig': {
+            'responseMimeType': 'application/json',
+            'thinkingConfig': {
+              'thinkingLevel': modelOption.id == 'gemini-3.5-flash-lite'
+                  ? 'minimal'
+                  : 'low',
+              'includeThoughts': false,
+            },
+          },
+        };
+      case AiProvider.openai:
+        return {
+          'model': modelOption.id,
+          'reasoning_effort': 'low',
+          'max_completion_tokens': 4096,
+          'response_format': {'type': 'json_object'},
+          'messages': [
+            {'role': 'system', 'content': instruction},
+            {'role': 'user', 'content': userMessage},
+          ],
+        };
+      case AiProvider.deepseek:
+        return {
+          'model': modelOption.id,
+          'max_tokens': 4096,
+          'response_format': {'type': 'json_object'},
+          'messages': [
+            {'role': 'system', 'content': instruction},
+            {'role': 'user', 'content': userMessage},
+          ],
+        };
+      case AiProvider.claude:
+        // Note: Anthropic API version 2026-10-21 rejects temperature/top_p/top_k.
+        return {
+          'model': modelOption.id,
+          'max_tokens': 4096,
+          'system': instruction,
+          'messages': [
+            {'role': 'user', 'content': userMessage},
+          ],
+        };
+    }
+  }
+
+  static Uri _endpointFor(GeminiModelOption modelOption) =>
+      switch (modelOption.provider) {
+        AiProvider.gemini => Uri.https(
+            'generativelanguage.googleapis.com',
+            '/v1beta/models/${modelOption.id}:generateContent',
+          ),
+        AiProvider.openai => Uri.https('api.openai.com', '/v1/chat/completions'),
+        AiProvider.claude => Uri.https('api.anthropic.com', '/v1/messages'),
+        AiProvider.deepseek =>
+          Uri.https('api.deepseek.com', '/chat/completions'),
       };
+
+  static void _applyAuthHeaders(
+    HttpClientRequest req,
+    AiProvider provider,
+    String apiKey,
+  ) {
+    req.headers.set(
+      HttpHeaders.contentTypeHeader,
+      'application/json; charset=UTF-8',
+    );
+    switch (provider) {
+      case AiProvider.gemini:
+        req.headers.set('x-goog-api-key', apiKey);
+      case AiProvider.openai:
+      case AiProvider.deepseek:
+        req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $apiKey');
+      case AiProvider.claude:
+        req.headers.set('x-api-key', apiKey);
+        req.headers.set('anthropic-version', _anthropicVersion);
+    }
+  }
+
+  static String? _stripCodeFences(String? raw) {
+    if (raw == null) return null;
+    String text = raw.trim();
+    if (text.isEmpty) return null;
+    if (text.startsWith('```')) {
+      final firstNewline = text.indexOf('\n');
+      final lastFence = text.lastIndexOf('```');
+      if (firstNewline != -1 && lastFence > firstNewline) {
+        text = text.substring(firstNewline + 1, lastFence).trim();
+      }
+    }
+    if (!text.startsWith('{')) {
+      final int start = text.indexOf('{');
+      final int end = text.lastIndexOf('}');
+      if (start != -1 && end > start) {
+        text = text.substring(start, end + 1).trim();
+      }
+    }
+    return text.isEmpty ? null : text;
+  }
+
+  /// Extracts JSON text from Gemini, OpenAI/DeepSeek, or Claude response envelopes.
+  @visibleForTesting
+  static String? extractProviderResponseText(
+    AiProvider provider,
+    Map<dynamic, dynamic> envelope,
+  ) {
+    switch (provider) {
+      case AiProvider.gemini:
+        return extractResponseText(envelope);
+      case AiProvider.openai:
+      case AiProvider.deepseek:
+        final choices = envelope['choices'];
+        if (choices is! List || choices.isEmpty || choices.first is! Map) {
+          return null;
+        }
+        final message = (choices.first as Map)['message'];
+        if (message is! Map) return null;
+        final content = message['content'];
+        if (content is String) return _stripCodeFences(content);
+        if (content is List) {
+          for (final block in content) {
+            if (block is Map && block['text'] != null) {
+              final cleaned = _stripCodeFences(block['text'].toString());
+              if (cleaned != null) return cleaned;
+            }
+          }
+        }
+        return null;
+      case AiProvider.claude:
+        final content = envelope['content'];
+        if (content is! List || content.isEmpty) return null;
+        for (final block in content) {
+          if (block is! Map) continue;
+          if (block['type'] == 'text' && block['text'] != null) {
+            final cleaned = _stripCodeFences(block['text'].toString());
+            if (cleaned != null) return cleaned;
+          }
+        }
+        return null;
+    }
   }
 
   /// Extracts the first non-thought text payload from a Gemini response envelope,
@@ -649,17 +1021,20 @@ class GeminiWorkoutAgent {
     required String prompt,
     AiAgentMode mode = AiAgentMode.workout,
   }) async {
-    final String apiKey = appState.geminiApiKey.trim();
     if (!appState.aiAgentEnabled) {
       return const AiAgentPlanResult(
         success: false,
         message: 'AI Features are disabled. Enable them in Settings first.',
       );
     }
+    final GeminiModelOption modelOption = effectiveModelFor(appState);
+    final AiProvider provider = modelOption.provider;
+    final String apiKey = apiKeyFor(appState, provider);
     if (apiKey.isEmpty) {
       return const AiAgentPlanResult(
         success: false,
-        message: 'Add your Gemini API key in Settings before using AI Features.',
+        message:
+            'Add an API key (Gemini, ChatGPT, Claude, or DeepSeek) in Settings first.',
       );
     }
     final String trimmedPrompt = prompt.trim();
@@ -676,14 +1051,15 @@ class GeminiWorkoutAgent {
       );
     }
 
-    final String model = normalizeModel(appState.geminiModel);
-    final Uri uri = Uri.https(
-      'generativelanguage.googleapis.com',
-      '/v1beta/models/$model:generateContent',
-    );
-
+    final String model = modelOption.id;
+    final Uri uri = _endpointFor(modelOption);
     final String requestBody = jsonEncode(
-      buildRequestPayload(appState: appState, prompt: trimmedPrompt, mode: mode),
+      buildProviderPayload(
+        modelOption: modelOption,
+        appState: appState,
+        prompt: trimmedPrompt,
+        mode: mode,
+      ),
     );
 
     final Stopwatch stopwatch = Stopwatch()..start();
@@ -693,8 +1069,7 @@ class GeminiWorkoutAgent {
       final HttpClientRequest req =
           await client.postUrl(uri).timeout(_connectTimeout);
       phase = 'send';
-      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json; charset=UTF-8');
-      req.headers.set('x-goog-api-key', apiKey);
+      _applyAuthHeaders(req, provider, apiKey);
       final List<int> bodyBytes = utf8.encode(requestBody);
       req.headers.contentLength = bodyBytes.length;
       req.add(bodyBytes);
@@ -711,68 +1086,67 @@ class GeminiWorkoutAgent {
 
       if (resp.statusCode < 200 || resp.statusCode >= 300) {
         if (resp.statusCode == 400) {
-          if (_isInvalidApiKeyError(rawBytes)) {
-            return const AiAgentPlanResult(
+          if (provider == AiProvider.gemini && _isInvalidApiKeyError(rawBytes)) {
+            return AiAgentPlanResult(
               success: false,
-              message: 'Invalid Gemini API key (HTTP 400). Verify your key in Settings.',
+              message:
+                  'Invalid ${provider.label} API key (HTTP 400). Verify your key in Settings.',
             );
           }
-          return const AiAgentPlanResult(
+          return AiAgentPlanResult(
             success: false,
-            message: 'Gemini rejected the request (HTTP 400). Verify your API key and model.',
+            message:
+                '${provider.label} rejected the request (HTTP 400). Verify your API key and model.',
           );
         }
         if (resp.statusCode == 401 || resp.statusCode == 403) {
           return AiAgentPlanResult(
             success: false,
-            message: 'Invalid or unauthorized Gemini API key (HTTP ${resp.statusCode}).',
+            message:
+                'Invalid or unauthorized ${provider.label} API key (HTTP ${resp.statusCode}).',
           );
         }
         if (resp.statusCode == 404) {
           return AiAgentPlanResult(
             success: false,
-            message: 'Model "$model" was not found (HTTP 404). Try switching model in Settings.',
+            message:
+                'Model "$model" was not found (HTTP 404). Try switching model in Settings.',
           );
         }
         if (resp.statusCode == 429) {
-          return const AiAgentPlanResult(
+          return AiAgentPlanResult(
             success: false,
-            message: 'Rate limit or quota reached (HTTP 429). Please wait and try again.',
+            message:
+                '${provider.label} rate limit or quota reached (HTTP 429). Please wait and try again.',
           );
         }
         return AiAgentPlanResult(
           success: false,
-          message: 'Gemini API error (HTTP ${resp.statusCode}). Please try again.',
+          message:
+              '${provider.label} API error (HTTP ${resp.statusCode}). Please try again.',
         );
       }
 
       final dynamic envelope = jsonDecode(utf8.decode(rawBytes));
       if (envelope is! Map) {
-        return const AiAgentPlanResult(
+        return AiAgentPlanResult(
           success: false,
-          message: 'Unexpected response format from Gemini.',
+          message: 'Unexpected response format from ${provider.label}.',
         );
       }
-      final candidates = envelope['candidates'];
-      if (candidates is! List || candidates.isEmpty || candidates.first is! Map) {
-        return const AiAgentPlanResult(
-          success: false,
-          message: 'Gemini did not return any plan. Try rephrasing your request.',
-        );
-      }
-      final String? textJson = extractResponseText(envelope);
+      final String? textJson = extractProviderResponseText(provider, envelope);
       if (textJson == null) {
-        return const AiAgentPlanResult(
+        return AiAgentPlanResult(
           success: false,
-          message: 'Gemini returned empty JSON instructions.',
+          message: '${provider.label} returned empty JSON instructions.',
         );
       }
 
       final dynamic parsed = jsonDecode(textJson);
       if (parsed is! Map) {
-        return const AiAgentPlanResult(
+        return AiAgentPlanResult(
           success: false,
-          message: 'Gemini returned an invalid action plan.',
+          message: '${provider.label} returned an invalid action plan.',
         );
       }
       final String reply = (parsed['reply']?.toString() ?? 'Plan ready.').trim();
@@ -785,8 +1159,8 @@ class GeminiWorkoutAgent {
     } catch (e) {
       if (kDebugMode) {
         debugPrint(
-          'GeminiWorkoutAgent error '
-          '(phase=$phase, model=$model, elapsedMs=${stopwatch.elapsedMilliseconds}): '
+          'AiAgent error '
+          '(provider=${provider.id}, phase=$phase, model=$model, elapsedMs=${stopwatch.elapsedMilliseconds}): '
           '${_redactKey(e.runtimeType.toString(), apiKey)}',
         );
       }
@@ -917,8 +1291,8 @@ class GeminiWorkoutAgent {
     return results;
   }
 
-  /// Analyzes a meal photo using Gemini multimodal vision and estimates calories,
-  /// macros, health score, and floating ingredient callout positions.
+  /// Analyzes a meal photo using the selected provider's multimodal vision API.
+  /// Rejects text-only models (e.g. `deepseek-v4-pro`) cleanly before making a request.
   static Future<FoodScanResponse> analyzeFoodPhoto({
     required WorkoutState appState,
     required Uint8List imageBytes,
@@ -926,17 +1300,27 @@ class GeminiWorkoutAgent {
     String? correctionPrompt,
     FoodScanResult? previousResult,
   }) async {
-    final String apiKey = appState.geminiApiKey.trim();
     if (!appState.aiAgentEnabled) {
       return const FoodScanResponse(
         success: false,
         message: 'AI Features are disabled. Enable them in Settings first.',
       );
     }
+    final GeminiModelOption modelOption = effectiveModelFor(appState);
+    if (!modelOption.supportsVision) {
+      return FoodScanResponse(
+        success: false,
+        message:
+            '${modelOption.label} does not support AI food image scanning. Switch to a vision-capable model.',
+      );
+    }
+    final AiProvider provider = modelOption.provider;
+    final String apiKey = apiKeyFor(appState, provider);
     if (apiKey.isEmpty) {
       return const FoodScanResponse(
         success: false,
-        message: 'Add your Gemini API key in Settings first.',
+        message:
+            'Add an API key (Gemini, ChatGPT, Claude, or DeepSeek) in Settings first.',
       );
     }
     if (imageBytes.isEmpty || imageBytes.length > 5 * 1024 * 1024) {
@@ -946,23 +1330,25 @@ class GeminiWorkoutAgent {
       );
     }
 
-    final String model = normalizeModel(appState.geminiModel);
-    final Uri uri = Uri.https(
-      'generativelanguage.googleapis.com',
-      '/v1beta/models/$model:generateContent',
-    );
+    final String model = modelOption.id;
+    final Uri uri = _endpointFor(modelOption);
 
     final String baseInstruction =
-        'Analyze this food photo and estimate realistic calories and macronutrients. '
+        'Analyze this food photo carefully, count discrete visible items, and estimate realistic calories and macronutrients. '
         'Return ONLY a single JSON object (no markdown fences) matching:\n'
         '{"name":"Concise meal name","suggestedMeal":"breakfast|lunch|dinner|snack",'
+        '"servings":3,"servingUnit":"pancake",'
         '"calories":550,"protein":32,"carbs":48,"fat":22,'
         '"healthScore":7,"healthNote":"Short 1-line note",'
         '"items":[{"name":"Ingredient","calories":320,"x":0.5,"y":0.45}]}\n'
         'Rules:\n'
-        '- "items" lists up to 4 visible components with normalized photo coordinates x (0.15..0.85) and y (0.18..0.78).\n'
-        '- "healthScore" is an integer from 1 to 10.\n'
-        '- Keep total "calories" consistent with sum of items and macros.';
+        '- IMPORTANT: Carefully count discrete main items in stacks or groups! '
+        'For example, a stack of 3 pancakes MUST return "servings":3 and "servingUnit":"pancake"; '
+        '2 fried eggs -> "servings":2, "servingUnit":"egg"; 4 slices of pizza -> "servings":4, "servingUnit":"slice". '
+        'Use "servings":1 and "servingUnit":"plate" (or "bowl") only when the dish cannot be counted as individual pieces.\n'
+        '- "calories", "protein", "carbs", "fat", and "items" calories are the TOTAL for all counted servings combined.\n'
+        '- "items" lists up to 4 visible components with normalized photo coordinates x (0.15..0.85) and y (0.18..0.78), spread apart so labels do not overlap.\n'
+        '- "healthScore" is an integer from 1 to 10.';
 
     final String userPrompt = (correctionPrompt != null && correctionPrompt.trim().isNotEmpty)
         ? 'Previous estimate: ${previousResult?.name ?? "meal"} '
@@ -972,34 +1358,93 @@ class GeminiWorkoutAgent {
             'Re-estimate accurately using the photo and correction.'
         : 'Identify the meal and estimate calories, carbs, protein, fats, health score, and visible components.';
 
-    final String requestBody = jsonEncode({
-      'system_instruction': {
-        'parts': [
-          {'text': baseInstruction},
-        ],
-      },
-      'contents': [
-        {
-          'role': 'user',
-          'parts': [
+    final String b64 = base64Encode(imageBytes);
+    final Map<String, dynamic> payload = switch (provider) {
+      AiProvider.gemini => {
+          'system_instruction': {
+            'parts': [
+              {'text': baseInstruction},
+            ],
+          },
+          'contents': [
             {
-              'inline_data': {
-                'mime_type': mimeType,
-                'data': base64Encode(imageBytes),
-              },
+              'role': 'user',
+              'parts': [
+                {
+                  'inline_data': {'mime_type': mimeType, 'data': b64},
+                },
+                {'text': userPrompt},
+              ],
             },
-            {'text': userPrompt},
+          ],
+          'generationConfig': {
+            'responseMimeType': 'application/json',
+            'thinkingConfig': {
+              'thinkingLevel': model == 'gemini-3.5-flash-lite' ? 'minimal' : 'low',
+              'includeThoughts': false,
+            },
+          },
+        },
+      AiProvider.openai => {
+          'model': model,
+          'reasoning_effort': 'low',
+          'max_completion_tokens': 4096,
+          'response_format': {'type': 'json_object'},
+          'messages': [
+            {'role': 'system', 'content': baseInstruction},
+            {
+              'role': 'user',
+              'content': [
+                {'type': 'text', 'text': userPrompt},
+                {
+                  'type': 'image_url',
+                  'image_url': {'url': 'data:$mimeType;base64,$b64'},
+                },
+              ],
+            },
           ],
         },
-      ],
-      'generationConfig': {
-        'responseMimeType': 'application/json',
-        'thinkingConfig': {
-          'thinkingLevel': model == 'gemini-3.5-flash-lite' ? 'minimal' : 'low',
-          'includeThoughts': false,
+      AiProvider.deepseek => {
+          'model': model,
+          'max_tokens': 4096,
+          'response_format': {'type': 'json_object'},
+          'messages': [
+            {'role': 'system', 'content': baseInstruction},
+            {
+              'role': 'user',
+              'content': [
+                {'type': 'text', 'text': userPrompt},
+                {
+                  'type': 'image_url',
+                  'image_url': {'url': 'data:$mimeType;base64,$b64'},
+                },
+              ],
+            },
+          ],
         },
-      },
-    });
+      AiProvider.claude => {
+          'model': model,
+          'max_tokens': 4096,
+          'system': baseInstruction,
+          'messages': [
+            {
+              'role': 'user',
+              'content': [
+                {
+                  'type': 'image',
+                  'source': {
+                    'type': 'base64',
+                    'media_type': mimeType,
+                    'data': b64,
+                  },
+                },
+                {'type': 'text', 'text': userPrompt},
+              ],
+            },
+          ],
+        },
+    };
+    final String requestBody = jsonEncode(payload);
 
     final Stopwatch sw = Stopwatch()..start();
     String phase = 'connect';
@@ -1008,8 +1453,7 @@ class GeminiWorkoutAgent {
       final HttpClientRequest req =
           await client.postUrl(uri).timeout(_connectTimeout);
       phase = 'send';
-      req.headers.set(HttpHeaders.contentTypeHeader, 'application/json; charset=UTF-8');
-      req.headers.set('x-goog-api-key', apiKey);
+      _applyAuthHeaders(req, provider, apiKey);
       final List<int> bodyBytes = utf8.encode(requestBody);
       req.headers.contentLength = bodyBytes.length;
       req.add(bodyBytes);
@@ -1024,30 +1468,40 @@ class GeminiWorkoutAgent {
         );
       }
       if (resp.statusCode < 200 || resp.statusCode >= 300) {
-        if (resp.statusCode == 400 && _isInvalidApiKeyError(rawBytes)) {
-          return const FoodScanResponse(
+        if (resp.statusCode == 400 &&
+            provider == AiProvider.gemini &&
+            _isInvalidApiKeyError(rawBytes)) {
+          return FoodScanResponse(
             success: false,
-            message: 'Invalid Gemini API key (HTTP 400). Check Settings.',
+            message: 'Invalid ${provider.label} API key (HTTP 400). Check Settings.',
+          );
+        }
+        if (resp.statusCode == 401 || resp.statusCode == 403) {
+          return FoodScanResponse(
+            success: false,
+            message:
+                'Invalid or unauthorized ${provider.label} API key (HTTP ${resp.statusCode}).',
           );
         }
         return FoodScanResponse(
           success: false,
-          message: 'Gemini error (HTTP ${resp.statusCode}). Please try again.',
+          message:
+              '${provider.label} error (HTTP ${resp.statusCode}). Please try again.',
         );
       }
 
       final dynamic envelope = jsonDecode(utf8.decode(rawBytes));
       if (envelope is! Map) {
-        return const FoodScanResponse(
+        return FoodScanResponse(
           success: false,
-          message: 'Unexpected response from Gemini.',
+          message: 'Unexpected response from ${provider.label}.',
         );
       }
-      final String? textJson = extractResponseText(envelope);
+      final String? textJson = extractProviderResponseText(provider, envelope);
       if (textJson == null) {
-        return const FoodScanResponse(
+        return FoodScanResponse(
           success: false,
-          message: 'Gemini did not return meal details.',
+          message: '${provider.label} did not return meal details.',
         );
       }
       final FoodScanResult? parsed = parseFoodScanJson(textJson);
@@ -1065,8 +1519,8 @@ class GeminiWorkoutAgent {
     } catch (e) {
       if (kDebugMode) {
         debugPrint(
-          'GeminiFoodScan error '
-          '(phase=$phase, model=$model, elapsedMs=${sw.elapsedMilliseconds}): '
+          'FoodScan error '
+          '(provider=${provider.id}, phase=$phase, model=$model, elapsedMs=${sw.elapsedMilliseconds}): '
           '${_redactKey(e.runtimeType.toString(), apiKey)}',
         );
       }
@@ -1094,6 +1548,10 @@ class GeminiWorkoutAgent {
       final double fat = _cleanDouble(decoded['fat'], max: 500) ?? 0;
       final int healthScore =
           _cleanInt(decoded['healthScore'], min: 1, max: 10) ?? 6;
+      final int servings =
+          _cleanInt(decoded['servings'], min: 1, max: 50) ?? 1;
+      final String servingUnit =
+          _cleanText(decoded['servingUnit'], maxLen: 24) ?? '';
       final String healthNote =
           _cleanText(decoded['healthNote'], maxLen: 140) ?? '';
       final List<FoodScanItem> items = <FoodScanItem>[];
@@ -1121,6 +1579,8 @@ class GeminiWorkoutAgent {
         fat: fat,
         healthScore: healthScore,
         healthNote: healthNote,
+        servings: servings,
+        servingUnit: servingUnit,
         items: items,
       );
     } catch (_) {

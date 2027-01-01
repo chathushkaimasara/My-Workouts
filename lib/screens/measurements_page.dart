@@ -36,12 +36,14 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
   String _selectedMuscleId = 'chest';
   String _quickUnit = 'cm';
   String _lastStateFingerprint = '';
+  String _lastProfileSex = '';
   int _logPlusSpinSteps = 0;
 
   @override
   void initState() {
     super.initState();
-    _selectedSex = widget.appState.profileSex == 'female'
+    _lastProfileSex = widget.appState.profileSex;
+    _selectedSex = _lastProfileSex == 'female'
         ? BodySex.female
         : BodySex.male;
     _quickUnit = _inferPreferredLinearUnit();
@@ -88,9 +90,17 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
   void _handleAppStateChanged() {
     final String nextFp = _computeFingerprint();
     if (nextFp != _lastStateFingerprint) {
+      final String nextSex = widget.appState.profileSex;
+      final bool sexChanged = nextSex != _lastProfileSex;
+      _lastProfileSex = nextSex;
       _lastStateFingerprint = nextFp;
       if (mounted) {
-        setState(() {});
+        setState(() {
+          if (sexChanged && (nextSex == 'male' || nextSex == 'female')) {
+            _selectedSex =
+                nextSex == 'female' ? BodySex.female : BodySex.male;
+          }
+        });
       }
     }
   }
@@ -735,69 +745,78 @@ class _MeasurementsPageState extends State<MeasurementsPage> {
                           ),
                         );
                       }),
-                      const Spacer(),
-                      Builder(
-                        builder: (recCtx) {
-                          return BouncingWidget(
-                            pressedScale: 0.84,
-                            releaseOvershoot: 1.13,
-                            onTap: () {
-                              setState(() => _logPlusSpinSteps++);
-                              _recordForSelectedMuscle(
-                                recCtx,
-                                activeZone,
-                                matchedCat,
-                                isDark,
-                                useMaterialYou,
-                                scheme,
-                                dialogBg,
-                                textColor,
-                                primaryColor,
-                                invertedColor,
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: Builder(
+                            builder: (recCtx) {
+                              return BouncingWidget(
+                                pressedScale: 0.84,
+                                releaseOvershoot: 1.13,
+                                onTap: () {
+                                  setState(() => _logPlusSpinSteps++);
+                                  _recordForSelectedMuscle(
+                                    recCtx,
+                                    activeZone,
+                                    matchedCat,
+                                    isDark,
+                                    useMaterialYou,
+                                    scheme,
+                                    dialogBg,
+                                    textColor,
+                                    primaryColor,
+                                    invertedColor,
+                                  );
+                                },
+                                child: AnimatedSize(
+                                  duration: const Duration(milliseconds: 200),
+                                  curve: Curves.easeOutCubic,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: primaryColor,
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        AnimatedRotation(
+                                          turns: _logPlusSpinSteps * 0.25,
+                                          duration: const Duration(milliseconds: 280),
+                                          curve: Curves.easeOutBack,
+                                          child: Icon(
+                                            Icons.add_rounded,
+                                            color: invertedColor,
+                                            size: 16,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Flexible(
+                                          child: Text(
+                                            records.isEmpty
+                                                ? 'Log ${matchedCat?.name ?? activeZone.defaultCategory}'
+                                                : 'Update',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: invertedColor,
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               );
                             },
-                            child: AnimatedSize(
-                              duration: const Duration(milliseconds: 200),
-                              curve: Curves.easeOutCubic,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: primaryColor,
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    AnimatedRotation(
-                                      turns: _logPlusSpinSteps * 0.25,
-                                      duration: const Duration(milliseconds: 280),
-                                      curve: Curves.easeOutBack,
-                                      child: Icon(
-                                        Icons.add_rounded,
-                                        color: invertedColor,
-                                        size: 16,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      records.isEmpty
-                                          ? 'Log ${matchedCat?.name ?? activeZone.defaultCategory}'
-                                          : 'Update',
-                                      style: TextStyle(
-                                        color: invertedColor,
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        },
+                          ),
+                        ),
                       ),
                     ],
                   ),

@@ -36,6 +36,11 @@ class MainActivity : FlutterFragmentActivity() {
     private val iconAliasMap = mapOf(
         "dark" to "com.chathushka.workouts.MainActivityDark",
         "light" to "com.chathushka.workouts.MainActivityLight",
+        "wireframe" to "com.chathushka.workouts.MainActivityWireframe",
+        "neon" to "com.chathushka.workouts.MainActivityNeon",
+        "volt" to "com.chathushka.workouts.MainActivityVolt",
+        "midnight" to "com.chathushka.workouts.MainActivityMidnight",
+        "ember" to "com.chathushka.workouts.MainActivityEmber",
         "legacy" to "com.chathushka.workouts.MainActivityLegacy"
     )
 

@@ -230,18 +230,21 @@ void main() {
 
       expect(state.exerciseProgress['Bench press']?.length, 1);
 
-      // 3. SettingsPage organizes sections & opens Reorder Widgets dialog
+      // 3. SettingsPage organizes sections & opens Reorder Widgets dialog inside Homescreen subpage
       await tester.pumpWidget(MaterialApp(home: SettingsPage(appState: state)));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('APPEARANCE'), findsOneWidget);
 
       await tester.scrollUntilVisible(
-        find.text('Reorder Widgets'),
+        find.byKey(const Key('settings_homescreen_row')),
         220,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, 140));
-      await tester.pump(const Duration(milliseconds: 250));
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 220));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings_homescreen_row')));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.text('Reorder Widgets'));
       for (int i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 50));
@@ -254,6 +257,77 @@ void main() {
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 400));
+    });
+
+    testWidgets('WorkoutPage hold keeps row visible, clears popup bounds, and reorders on drag', (tester) async {
+      final state = WorkoutState();
+      await state.loadData();
+      state.days.add(
+        WorkoutDay(
+          id: 'day_legs_test',
+          name: 'Legs',
+          workouts: [
+            WorkoutItem(id: 'ex_1', name: 'Machine Leg Press', sets: 3, reps: 12),
+            WorkoutItem(id: 'ex_2', name: 'Romanian Deadlift', sets: 3, reps: 10),
+            WorkoutItem(id: 'ex_3', name: 'Barbell Back Squat', sets: 3, reps: 8),
+            WorkoutItem(id: 'ex_4', name: 'Leg Curl', sets: 3, reps: 12),
+            WorkoutItem(id: 'ex_5', name: 'Calf Raise', sets: 4, reps: 15),
+          ],
+        ),
+      );
+      const dayId = 'day_legs_test';
+
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(home: WorkoutPage(appState: state, dayId: dayId)),
+      );
+      await tester.pumpAndSettle();
+
+      final rowCenter = tester.getCenter(find.text('Machine Leg Press'));
+      final TestGesture gesture = await tester.startGesture(rowCenter);
+      await tester.pump(const Duration(milliseconds: 650));
+
+      // Row stays visible (no Opacity 0 blanking) while menu is open strictly below it
+      expect(find.text('Machine Leg Press'), findsOneWidget);
+      final opacityAncestors = find.ancestor(
+        of: find.text('Machine Leg Press'),
+        matching: find.byType(Opacity),
+      );
+      for (final op in tester.widgetList<Opacity>(opacityAncestors)) {
+        expect(op.opacity, greaterThan(0.9));
+      }
+      expect(find.text('Weight record'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Weight record')).dy,
+        greaterThan(tester.getBottomLeft(find.text('Machine Leg Press')).dy),
+      );
+
+      // Drag down past row 2 -> menu dismisses and list reorders cleanly
+      await gesture.moveBy(const Offset(0, 140));
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(find.text('Weight record'), findsNothing);
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      // Lower row with room above opens the popup ABOVE the row
+      final lowerCenter = tester.getCenter(find.text('Calf Raise'));
+      final TestGesture lowerGesture = await tester.startGesture(lowerCenter);
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(find.text('Weight record'), findsOneWidget);
+      expect(
+        tester.getBottomLeft(find.text('Remove')).dy,
+        lessThan(tester.getTopLeft(find.text('Calf Raise')).dy),
+      );
+      await lowerGesture.up();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 200));
+      state.dispose();
     });
   });
 }

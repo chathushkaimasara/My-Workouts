@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -10,6 +11,7 @@ import '../data/exercise_database.dart';
 import '../data/rest_timer_service.dart';
 import '../widgets/anchored_popup.dart';
 import '../widgets/bouncing_widget.dart';
+import '../widgets/exercise_animation_preview.dart';
 import '../widgets/frosted_surface.dart';
 import '../widgets/high_craft_transitions.dart';
 import '../widgets/live_pulse_dot.dart';
@@ -27,6 +29,9 @@ class WorkoutPage extends StatefulWidget {
 class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
   String? _selectedWorkoutId;
   Offset _menuPosition = Offset.zero;
+  double _menuAnchorTop = 0.0;
+  double _menuAnchorBottom = 0.0;
+  DateTime? _menuOpenedAt;
   final GlobalKey _plusButtonKey = GlobalKey();
   OverlayEntry? _addMenuOverlayEntry;
 
@@ -207,17 +212,28 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
     }
   }
 
-  void _closeMenu() {
-    if (_selectedWorkoutId != null) {
-      setState(() => _selectedWorkoutId = null);
+  void _closeMenu({bool fromTap = false}) {
+    if (fromTap &&
+        _menuOpenedAt != null &&
+        DateTime.now().difference(_menuOpenedAt!).inMilliseconds < 450) {
+      return;
     }
-    _closeAddMenu(); 
+    if (_selectedWorkoutId != null) {
+      setState(() {
+        _selectedWorkoutId = null;
+        _menuOpenedAt = null;
+      });
+    }
+    _closeAddMenu();
   }
 
-  void _openMenu(String id, Offset position) {
+  void _openMenu(String id, Offset position, double anchorTop, double anchorBottom) {
     setState(() {
       _selectedWorkoutId = id;
       _menuPosition = position;
+      _menuAnchorTop = anchorTop;
+      _menuAnchorBottom = anchorBottom;
+      _menuOpenedAt = DateTime.now();
     });
   }
 
@@ -378,6 +394,7 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
       context: context,
       anchorContext: anchorContext,
       builder: (bottomContext) => _ExerciseDatabasePickerDialog(
+        appState: widget.appState,
         isDark: isDark,
         useMaterialYou: useMaterialYou,
         scheme: scheme,
@@ -433,6 +450,7 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
       context: context,
       anchorContext: _plusButtonKey.currentContext,
       builder: (_) => _WorkoutFormDialog(
+        appState: widget.appState,
         title: 'Add Exercise',
         nameHint: 'e.g., Bench Press',
         confirmLabel: 'Add',
@@ -649,18 +667,19 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
             children: [
               Positioned.fill(
                 child: RepaintBoundary(
-                  child: GestureDetector(
-                    onTap: _closeMenu,
-                    onPanStart: (_) => _closeMenu(),
-                    behavior: HitTestBehavior.translucent,
-                    child: ReorderableListView.builder(
+                  child: ReorderableListView.builder(
                     padding: EdgeInsets.only(top: topPadding, bottom: 100, left: 20, right: 20),
                     physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
                     cacheExtent: 500,
                     buildDefaultDragHandles: false,
                     clipBehavior: Clip.none, 
                     proxyDecorator: (Widget child, int index, Animation<double> animation) {
-                      return Material(type: MaterialType.transparency, elevation: 0, color: Colors.transparent, child: child);
+                      return Material(
+                        type: MaterialType.transparency,
+                        elevation: 0,
+                        color: Colors.transparent,
+                        child: child,
+                      );
                     },
                     itemCount: day.workouts.length,
                     onReorder: (oldIndex, newIndex) {
@@ -708,11 +727,10 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                             }
                           }
                         },
-                        onOpenMenu: (pos) => _openMenu(item.id, pos),
+                        onOpenMenu: (pos, top, bottom) => _openMenu(item.id, pos, top, bottom),
                         onCloseMenu: _closeMenu,
                       );
                     },
-                  ),
                   ),
                 ),
               ),
@@ -1123,6 +1141,13 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
               ),
               
               if (_selectedWorkoutId != null) ...[
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: () => _closeMenu(fromTap: true),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
                 Builder(builder: (context) {
                   final matches = day.workouts.where((w) => w.id == _selectedWorkoutId);
                   if (matches.isEmpty) {
@@ -1131,36 +1156,68 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
                   final w = matches.first;
                   
                   String? highestDisplay;
+                  ExerciseInfo? previewExercise;
                   if (!w.isDivider && w.name.trim().isNotEmpty) {
-                    String cleanName = w.name.trim();
-                    cleanName = cleanName[0].toUpperCase() + cleanName.substring(1).toLowerCase();
-                    
-                    List<WeightRecord> records = widget.appState.exerciseProgress[cleanName] ?? [];
+                    previewExercise = ExercisePreviewSpec.findByName(w.name);
+                    final String targetLower = w.name.trim().toLowerCase();
+                    List<WeightRecord> records = const [];
+                    for (final entry in widget.appState.exerciseProgress.entries) {
+                      if (entry.key.trim().toLowerCase() == targetLower) {
+                        records = entry.value;
+                        break;
+                      }
+                    }
                     if (records.isNotEmpty) {
                       WeightRecord highest = records.first;
                       double highestNorm = highest.unit == 'kg' ? highest.weight * 2.20462 : highest.weight;
                       for (var r in records) {
                         double norm = r.unit == 'kg' ? r.weight * 2.20462 : r.weight;
-                        if (norm >= highestNorm) { 
-                          highest = r; 
-                          highestNorm = norm; 
+                        if (norm >= highestNorm) {
+                          highest = r;
+                          highestNorm = norm;
                         }
                       }
-                      highestDisplay = "${highest.weight} ${highest.unit}";
+                      final String wTxt = highest.weight == highest.weight.roundToDouble()
+                          ? highest.weight.toInt().toString()
+                          : highest.weight.toString();
+                      highestDisplay = '$wTxt ${highest.unit} × ${highest.reps}';
                     }
                   }
 
                   return _CustomFloatingMenu(
+                    appState: widget.appState,
                     position: _menuPosition,
+                    anchorTop: _menuAnchorTop,
+                    anchorBottom: _menuAnchorBottom,
                     isDivider: w.isDivider,
-                    dividerHasText: w.name.isNotEmpty, 
+                    dividerHasText: w.name.isNotEmpty,
                     isDark: isDark,
                     useMaterialYou: useMaterialYou,
                     frostedEnabled: widget.appState.frostedBlurEnabled,
                     blurIntensity: widget.appState.blurIntensity,
                     scheme: scheme,
                     textColor: textColor,
-                    highestWeight: highestDisplay, 
+                    highestWeight: highestDisplay,
+                    previewExercise: previewExercise,
+                    onExpandPreview: previewExercise == null
+                        ? null
+                        : () {
+                            final ex = previewExercise!;
+                            _closeMenu();
+                            showExercisePreviewSheet(
+                              context: context,
+                              appState: widget.appState,
+                              exercise: ex,
+                            );
+                          },
+                    onAddWeightRecord: w.isDivider
+                        ? null
+                        : () {
+                            final String exName = w.name.trim();
+                            final Offset origin = _menuPosition;
+                            _closeMenu();
+                            _showQuickWeightDialog(context, exName, origin: origin);
+                          },
                     onEdit: () {
                       _closeMenu();
                       _showEditDialog(context, w, isDark, useMaterialYou, scheme, dialogBg, textColor);
@@ -1176,6 +1233,29 @@ class _WorkoutPageState extends State<WorkoutPage> with WidgetsBindingObserver {
           ),
         );
       },
+    );
+  }
+
+  void _showQuickWeightDialog(
+    BuildContext context,
+    String exerciseName, {
+    Offset? origin,
+  }) {
+    if (exerciseName.isEmpty) return;
+    final Size screen = MediaQuery.sizeOf(context);
+    final Alignment? originAlign = (origin != null && screen.width > 0 && screen.height > 0)
+        ? Alignment(
+            ((origin.dx / screen.width) * 2.0 - 1.0).clamp(-1.0, 1.0),
+            ((origin.dy / screen.height) * 2.0 - 1.0).clamp(-1.0, 1.0),
+          )
+        : null;
+    showAnchoredGeneralDialog<void>(
+      context: context,
+      alignment: originAlign,
+      builder: (_) => _SingleExerciseWeightDialog(
+        appState: widget.appState,
+        exerciseName: exerciseName,
+      ),
     );
   }
 
@@ -1197,7 +1277,7 @@ class _WorkoutRow extends StatefulWidget {
   final ColorScheme scheme;
   final Color textColor;
   final VoidCallback onToggleComplete;
-  final Function(Offset) onOpenMenu;
+  final void Function(Offset position, double rowTop, double rowBottom) onOpenMenu;
   final VoidCallback onCloseMenu;
 
   const _WorkoutRow({
@@ -1220,6 +1300,7 @@ class _WorkoutRow extends StatefulWidget {
 
 class _WorkoutRowState extends State<_WorkoutRow> {
   bool _isPressed = false;
+  bool _menuOpenedForPointer = false;
   Timer? _menuTimer;
   Offset _tapPosition = Offset.zero;
   DateTime _downTime = DateTime.now();
@@ -1231,34 +1312,63 @@ class _WorkoutRowState extends State<_WorkoutRow> {
   }
 
   void _handlePointerDown(PointerDownEvent event) {
-    widget.onCloseMenu(); 
-    _tapPosition = event.position; 
+    widget.onCloseMenu();
+    _tapPosition = event.position;
     _downTime = DateTime.now();
+    _menuOpenedForPointer = false;
     setState(() => _isPressed = true);
-    
+
+    // Register native delayed reorder recognizer synced with our 300ms hold timer
+    // so dragging at any time after holding smoothly reorders while keeping the
+    // popup visible if the user holds still (proxy hidden until movement > 12px).
+    final DeviceGestureSettings? gestureSettings =
+        MediaQuery.maybeGestureSettingsOf(context);
+    SliverReorderableList.maybeOf(context)?.startItemDragReorder(
+      index: widget.index,
+      event: event,
+      recognizer: DelayedMultiDragGestureRecognizer(
+        delay: const Duration(milliseconds: 300),
+        debugOwner: this,
+      )..gestureSettings = gestureSettings,
+    );
+
     _menuTimer?.cancel();
     _menuTimer = Timer(const Duration(milliseconds: 300), () {
-      if (_isPressed) {
+      if (mounted && _isPressed) {
+        _menuOpenedForPointer = true;
+        final RenderBox? box = context.findRenderObject() as RenderBox?;
+        final double rowTop = box != null && box.attached
+            ? box.localToGlobal(Offset.zero).dy
+            : _tapPosition.dy - 28.0;
+        final double rowBottom = box != null && box.attached
+            ? box.localToGlobal(Offset(0, box.size.height)).dy
+            : _tapPosition.dy + 28.0;
         setState(() => _isPressed = false);
-        widget.onOpenMenu(_tapPosition);
+        widget.onOpenMenu(_tapPosition, rowTop, rowBottom);
       }
     });
   }
 
   void _handlePointerMove(PointerMoveEvent event) {
-    if ((event.position - _tapPosition).distance > 10) {
-      _menuTimer?.cancel();
-      if (_isPressed) setState(() => _isPressed = false);
-      if (widget.isSelected) widget.onCloseMenu();
+    final double dist = (event.position - _tapPosition).distance;
+    if (dist <= 12) return;
+    _menuTimer?.cancel();
+    if (_isPressed) setState(() => _isPressed = false);
+    if (_menuOpenedForPointer) {
+      // User moved after holding -> hide popup so the lifted drag row appears cleanly.
+      _menuOpenedForPointer = false;
+      widget.onCloseMenu();
     }
   }
 
   void _handlePointerUp(PointerUpEvent event) {
     _menuTimer?.cancel();
     if (_isPressed) setState(() => _isPressed = false);
-    
+
     final duration = DateTime.now().difference(_downTime).inMilliseconds;
-    if (duration < 300 && (event.position - _tapPosition).distance < 10) {
+    if (!_menuOpenedForPointer &&
+        duration < 300 &&
+        (event.position - _tapPosition).distance < 10) {
       widget.onToggleComplete();
     }
   }
@@ -1266,7 +1376,6 @@ class _WorkoutRowState extends State<_WorkoutRow> {
   void _handlePointerCancel(PointerCancelEvent event) {
     _menuTimer?.cancel();
     if (_isPressed) setState(() => _isPressed = false);
-    widget.onCloseMenu(); 
   }
 
   @override
@@ -1277,34 +1386,31 @@ class _WorkoutRowState extends State<_WorkoutRow> {
         : (widget.isDark ? Colors.white : Colors.black);
 
     return RepaintBoundary(
-      child: ReorderableDelayedDragStartListener(
-        index: widget.index,
-        child: Listener(
-          onPointerDown: _handlePointerDown,
-          onPointerMove: _handlePointerMove,
-          onPointerUp: _handlePointerUp,
-          onPointerCancel: _handlePointerCancel,
-          behavior: HitTestBehavior.opaque,
-          child: AnimatedScale(
-            scale: baseScale,
-            duration: Duration(milliseconds: _isPressed ? 90 : 190),
-            curve: _isPressed ? Curves.easeOutCubic : Curves.easeOutBack,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              curve: Curves.easeOutCubic,
-              padding: const EdgeInsets.symmetric(vertical: 18.0, horizontal: 8.0),
-              decoration: BoxDecoration(
-                color: _isPressed
-                    ? rowHighlightBase.withValues(alpha: 0.08)
-                    : (widget.item.isCompleted && !widget.item.isDivider
-                        ? rowHighlightBase.withValues(alpha: 0.04)
-                        : Colors.transparent),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: widget.item.isDivider
-                  ? _buildDividerUI()
-                  : _buildWorkoutUI(),
+      child: Listener(
+        onPointerDown: _handlePointerDown,
+        onPointerMove: _handlePointerMove,
+        onPointerUp: _handlePointerUp,
+        onPointerCancel: _handlePointerCancel,
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedScale(
+          scale: baseScale,
+          duration: Duration(milliseconds: _isPressed ? 90 : 190),
+          curve: _isPressed ? Curves.easeOutCubic : Curves.easeOutBack,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(vertical: 18.0, horizontal: 8.0),
+            decoration: BoxDecoration(
+              color: _isPressed
+                  ? rowHighlightBase.withValues(alpha: 0.08)
+                  : (widget.item.isCompleted && !widget.item.isDivider
+                      ? rowHighlightBase.withValues(alpha: 0.04)
+                      : Colors.transparent),
+              borderRadius: BorderRadius.circular(14),
             ),
+            child: widget.item.isDivider
+                ? _buildDividerUI()
+                : _buildWorkoutUI(),
           ),
         ),
       ),
@@ -1401,7 +1507,10 @@ class _WorkoutRowState extends State<_WorkoutRow> {
 }
 
 class _CustomFloatingMenu extends StatelessWidget {
+  final WorkoutState appState;
   final Offset position;
+  final double anchorTop;
+  final double anchorBottom;
   final bool isDivider;
   final bool dividerHasText;
   final bool isDark;
@@ -1410,12 +1519,18 @@ class _CustomFloatingMenu extends StatelessWidget {
   final double blurIntensity;
   final ColorScheme scheme;
   final Color textColor;
-  final String? highestWeight; 
+  final String? highestWeight;
+  final ExerciseInfo? previewExercise;
+  final VoidCallback? onExpandPreview;
+  final VoidCallback? onAddWeightRecord;
   final VoidCallback onEdit;
   final VoidCallback onRemove;
 
   const _CustomFloatingMenu({
+    required this.appState,
     required this.position,
+    required this.anchorTop,
+    required this.anchorBottom,
     required this.isDivider,
     required this.dividerHasText,
     required this.isDark,
@@ -1425,21 +1540,36 @@ class _CustomFloatingMenu extends StatelessWidget {
     required this.scheme,
     required this.textColor,
     this.highestWeight,
+    this.previewExercise,
+    this.onExpandPreview,
+    this.onAddWeightRecord,
     required this.onEdit,
     required this.onRemove,
   });
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    
-    double menuHeight = highestWeight != null ? 180.0 : 115.0;
-    
-    double topPos = (position.dy - menuHeight - 15).clamp(50.0, MediaQuery.of(context).size.height - menuHeight);
-    double leftPos = (position.dx - 100).clamp(15.0, screenWidth - 215.0);
+    final Size screenSize = MediaQuery.sizeOf(context);
+    final double safeTop = MediaQuery.paddingOf(context).top;
+    final double safeBottom = MediaQuery.paddingOf(context).bottom;
+    final double screenWidth = screenSize.width;
+    final double menuWidth = previewExercise != null ? 236.0 : 210.0;
+
+    double menuHeight = 98.0;
+    if (previewExercise != null) menuHeight += 126.0;
+    if (highestWeight != null) menuHeight += 58.0;
+    if (onAddWeightRecord != null) menuHeight += 48.0;
+
+    // Prefer opening above the workout row; only flip below when there isn't room above.
+    final bool showBelow = (anchorTop - menuHeight - 6.0) < (safeTop + 8.0);
+    final double rawTop = showBelow ? (anchorBottom + 6.0) : (anchorTop - menuHeight - 6.0);
+    final double maxTop = (screenSize.height - menuHeight - safeBottom - 16.0).clamp(safeTop + 8.0, screenSize.height);
+    final double maxLeft = (screenWidth - menuWidth - 15.0).clamp(15.0, screenWidth);
+    final double topPos = rawTop.clamp(safeTop + 8.0, maxTop);
+    final double leftPos = (position.dx - menuWidth / 2).clamp(15.0, maxLeft);
 
     final String renameText = isDivider ? (dividerHasText ? 'Rename' : 'Add text') : 'Rename';
-    
+
     final Color menuBg = useMaterialYou ? scheme.surfaceContainer : (isDark ? const Color(0xFF1C1C1E) : Colors.white);
     final Color dividerColor = useMaterialYou ? scheme.outlineVariant : (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.1));
 
@@ -1454,45 +1584,55 @@ class _CustomFloatingMenu extends StatelessWidget {
           if (value >= 0.995) return child!;
           return Transform.scale(
             scale: 0.78 + (0.22 * value),
-            alignment: Alignment.bottomCenter,
+            alignment: showBelow ? Alignment.topCenter : Alignment.bottomCenter,
             child: child,
           );
         },
-        child: AppFrostedSurface(
-          enabled: frostedEnabled,
-          intensity: blurIntensity,
-          baseColor: menuBg,
-          isDark: isDark,
-          width: 200,
-          borderRadius: BorderRadius.circular(18),
-          border: frostedEnabled
-              ? Border.all(
-                  color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
-                  width: 0.7,
-                )
-              : null,
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.6 : 0.15), blurRadius: 20, offset: const Offset(0, 10))],
-          child: Column(
+        child: RepaintBoundary(
+          child: Container(
+            width: menuWidth,
+            decoration: BoxDecoration(
+              color: menuBg,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: (isDark ? Colors.white : Colors.black)
+                    .withValues(alpha: isDark ? 0.12 : 0.08),
+                width: 0.7,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.6 : 0.15),
+                  blurRadius: 20,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(22),
+              child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              
+              if (previewExercise != null) ...[
+                InlineExercisePreview(
+                  appState: appState,
+                  exercise: previewExercise!,
+                  onTapExpand: onExpandPreview,
+                ),
+                Divider(height: 1, color: dividerColor),
+              ],
               if (highestWeight != null) ...[
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                  decoration: const BoxDecoration(
-                    color: Colors.transparent, 
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
                   child: Row(
                     children: [
-                      Icon(Icons.emoji_events, color: textColor.withValues(alpha: 0.6), size: 20),
-                      const SizedBox(width: 14),
+                      Icon(Icons.emoji_events_rounded, color: textColor.withValues(alpha: 0.7), size: 19),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('All-Time High', style: TextStyle(color: textColor.withValues(alpha: 0.5), fontSize: 12, fontWeight: FontWeight.w600)),
-                            Text(highestWeight!, style: TextStyle(color: textColor.withValues(alpha: 0.8), fontSize: 16, fontWeight: FontWeight.bold)),
+                            Text('All-Time High', style: TextStyle(color: textColor.withValues(alpha: 0.5), fontSize: 11.5, fontWeight: FontWeight.w600)),
+                            Text(highestWeight!, style: TextStyle(color: textColor.withValues(alpha: 0.9), fontSize: 15, fontWeight: FontWeight.bold)),
                           ],
                         ),
                       ),
@@ -1501,27 +1641,42 @@ class _CustomFloatingMenu extends StatelessWidget {
                 ),
                 Divider(height: 1, color: dividerColor),
               ],
-              
+              if (onAddWeightRecord != null) ...[
+                _buildMenuItem(
+                  Icons.fitness_center_rounded,
+                  highestWeight != null ? 'Add weight record' : 'Weight record',
+                  textColor,
+                  onAddWeightRecord!,
+                ),
+                Divider(height: 1, color: dividerColor),
+              ],
               _buildMenuItem(Icons.edit_outlined, renameText, textColor, onEdit),
               Divider(height: 1, color: dividerColor),
               _buildMenuItem(Icons.delete_outline, 'Remove', Colors.redAccent, onRemove),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 
   Widget _buildMenuItem(IconData icon, String title, Color color, VoidCallback onTap) {
     return BouncingWidget(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
         child: Row(
           children: [
-            Icon(icon, color: color, size: 20),
-            const SizedBox(width: 14),
-            Text(title, style: TextStyle(color: color, fontSize: 16, fontWeight: FontWeight.w500)),
+            Icon(icon, color: color, size: 19),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(color: color, fontSize: 15.5, fontWeight: FontWeight.w500),
+              ),
+            ),
           ],
         ),
       ),
@@ -1529,7 +1684,228 @@ class _CustomFloatingMenu extends StatelessWidget {
   }
 }
 
+class _SingleExerciseWeightDialog extends StatefulWidget {
+  final WorkoutState appState;
+  final String exerciseName;
+
+  const _SingleExerciseWeightDialog({
+    required this.appState,
+    required this.exerciseName,
+  });
+
+  @override
+  State<_SingleExerciseWeightDialog> createState() =>
+      _SingleExerciseWeightDialogState();
+}
+
+class _SingleExerciseWeightDialogState
+    extends State<_SingleExerciseWeightDialog> {
+  final TextEditingController _weightCtrl = TextEditingController();
+  final TextEditingController _repsCtrl = TextEditingController(text: '1');
+  final CraftErrorShakeController _shakeCtrl = CraftErrorShakeController();
+
+  @override
+  void dispose() {
+    _shakeCtrl.dispose();
+    _weightCtrl.dispose();
+    _repsCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.appState,
+      builder: (context, _) {
+        final bool isDark = widget.appState.isDarkMode;
+        final bool useMaterialYou = widget.appState.useMaterialYou;
+        final ColorScheme scheme = Theme.of(context).colorScheme;
+        final bool isPremiumBlack =
+            !useMaterialYou && widget.appState.themePresetId == 'default_black';
+        final Color dialogBg = isPremiumBlack
+            ? (isDark ? const Color(0xFF141416) : Colors.white)
+            : scheme.surfaceContainerHigh;
+        final Color fieldBg = isPremiumBlack
+            ? (isDark ? const Color(0xFF1E1E22) : const Color(0xFFF2F2F7))
+            : scheme.surfaceContainerHighest;
+        final Color textColor = isPremiumBlack
+            ? (isDark ? Colors.white : Colors.black)
+            : scheme.onSurface;
+        final Color subTextColor = isPremiumBlack
+            ? (isDark ? Colors.grey.shade400 : Colors.grey.shade600)
+            : scheme.onSurfaceVariant;
+        final Color accent = isPremiumBlack
+            ? (isDark ? Colors.white : Colors.black)
+            : scheme.primary;
+        final Color onAccent = isPremiumBlack
+            ? (isDark ? Colors.black : Colors.white)
+            : scheme.onPrimary;
+        final String unit = widget.appState.isKg ? 'kg' : 'lbs';
+
+        return AlertDialog(
+          backgroundColor: dialogBg,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+          title: PopupStaggerItem(
+            index: 0,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Weight Record',
+                  style: TextStyle(color: textColor, fontWeight: FontWeight.bold, fontSize: 19),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  widget.exerciseName,
+                  style: TextStyle(color: subTextColor, fontSize: 12.5, fontWeight: FontWeight.w500),
+                ),
+              ],
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CraftErrorShake(
+                controller: _shakeCtrl,
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        key: const Key('workout_pr_weight_field'),
+                        controller: _weightCtrl,
+                        autofocus: true,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        maxLength: 7,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                        ],
+                        onChanged: (_) => _shakeCtrl.clearError(),
+                        style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold),
+                        cursorColor: accent,
+                        decoration: InputDecoration(
+                          counterText: '',
+                          filled: true,
+                          fillColor: fieldBg,
+                          labelText: 'Weight',
+                          labelStyle: TextStyle(color: subTextColor, fontSize: 13),
+                          suffixText: unit,
+                          suffixStyle: TextStyle(color: subTextColor),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        key: const Key('workout_pr_reps_field'),
+                        controller: _repsCtrl,
+                        keyboardType: TextInputType.number,
+                        maxLength: 4,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold),
+                        cursorColor: accent,
+                        decoration: InputDecoration(
+                          counterText: '',
+                          filled: true,
+                          fillColor: fieldBg,
+                          labelText: 'Reps',
+                          labelStyle: TextStyle(color: subTextColor, fontSize: 13),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final useKg in const [false, true]) ...[
+                    BouncingWidget(
+                      onTap: () {
+                        if (widget.appState.isKg != useKg) {
+                          widget.appState.toggleWeightUnit();
+                        }
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: widget.appState.isKg == useKg ? accent : fieldBg,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(
+                          useKg ? 'kg' : 'lbs',
+                          style: TextStyle(
+                            color: widget.appState.isKg == useKg ? onAccent : textColor,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            BouncingWidget(
+              onTap: () => Navigator.pop(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Text('Cancel', style: TextStyle(color: subTextColor, fontWeight: FontWeight.w600)),
+              ),
+            ),
+            BouncingWidget(
+              key: const Key('workout_pr_save_btn'),
+              onTap: () {
+                final double? weight = double.tryParse(_weightCtrl.text.trim());
+                if (weight == null || !weight.isFinite || weight <= 0 || weight > 2000.0) {
+                  _shakeCtrl.shake('Enter weight');
+                  return;
+                }
+                final int reps = (int.tryParse(_repsCtrl.text.trim()) ?? 1).clamp(1, 1000);
+                final bool isPR = widget.appState.addWeightRecord(widget.exerciseName, weight, unit, reps);
+                FocusManager.instance.primaryFocus?.unfocus();
+                Navigator.pop(context);
+                CraftToast.show(
+                  context,
+                  message: isPR
+                      ? 'New PR: ${widget.exerciseName} ${weight == weight.roundToDouble() ? weight.toInt() : weight} $unit × $reps'
+                      : 'Saved: ${widget.exerciseName} ${weight == weight.roundToDouble() ? weight.toInt() : weight} $unit × $reps',
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: accent,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Text('Save', style: TextStyle(color: onAccent, fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _WorkoutFormDialog extends StatefulWidget {
+  final WorkoutState? appState;
   final String title;
   final String nameHint;
   final String confirmLabel;
@@ -1546,6 +1922,7 @@ class _WorkoutFormDialog extends StatefulWidget {
   final void Function(String name, int? sets, int? reps, String? rpe) onSave;
 
   const _WorkoutFormDialog({
+    this.appState,
     required this.title,
     required this.nameHint,
     required this.confirmLabel,
@@ -1572,10 +1949,62 @@ class _WorkoutFormDialogState extends State<_WorkoutFormDialog> {
   late final TextEditingController _repsController;
   late final TextEditingController _rpeController;
   late final CraftErrorShakeController _nameShakeController;
+  String _typedQuery = '';
+
+  List<({String name, String subtitle, bool isHistory})> _buildSuggestions() {
+    final WorkoutState? s = widget.appState;
+    final String q = _typedQuery.trim();
+    // Stay completely empty and uncluttered until the user starts typing.
+    if (widget.isDivider || s == null || q.isEmpty) return const [];
+    final Set<String> seen = {};
+    final List<({String name, String subtitle, bool isHistory, int score})> historyMatches = [];
+
+    void considerHistory(String rawName, String subtitle) {
+      final String name = rawName.trim();
+      final String key = name.toLowerCase();
+      if (name.isEmpty || seen.contains(key)) return;
+      final int sc = scoreExerciseNameMatch(name, q);
+      if (sc > 0) {
+        seen.add(key);
+        historyMatches.add((
+          name: name,
+          subtitle: subtitle,
+          isHistory: true,
+          score: sc,
+        ));
+      }
+    }
+
+    for (final entry in s.exerciseProgress.entries) {
+      final String sub = entry.value.isNotEmpty
+          ? 'History · ${entry.value.length} log${entry.value.length == 1 ? '' : 's'}'
+          : 'History';
+      considerHistory(entry.key, sub);
+    }
+    for (final day in s.days) {
+      for (final w in day.workouts) {
+        if (!w.isDivider) considerHistory(w.name, 'Recent · ${day.name}');
+      }
+    }
+    historyMatches.sort((a, b) => b.score.compareTo(a.score));
+
+    final List<({String name, String subtitle, bool isHistory})> out = [];
+    for (final h in historyMatches.take(3)) {
+      out.add((name: h.name, subtitle: h.subtitle, isHistory: true));
+    }
+    for (final ex in searchExercises(q)) {
+      if (out.length >= 5) break;
+      if (seen.contains(ex.name.toLowerCase())) continue;
+      seen.add(ex.name.toLowerCase());
+      out.add((name: ex.name, subtitle: ex.category, isHistory: false));
+    }
+    return out;
+  }
 
   @override
   void initState() {
     super.initState();
+    _typedQuery = widget.initialName;
     _nameController = TextEditingController(text: widget.initialName)
       ..selection = TextSelection.collapsed(offset: widget.initialName.length);
     _setsController = TextEditingController(text: widget.initialSets)
@@ -1633,7 +2062,10 @@ class _WorkoutFormDialogState extends State<_WorkoutFormDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    final suggestions = _buildSuggestions();
+    final EdgeInsets viewInsets = MediaQuery.viewInsetsOf(context);
+    final Widget dialog = AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
       backgroundColor: widget.dialogBg,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -1645,6 +2077,7 @@ class _WorkoutFormDialogState extends State<_WorkoutFormDialog> {
         index: 1,
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
@@ -1655,7 +2088,12 @@ class _WorkoutFormDialogState extends State<_WorkoutFormDialog> {
                       _nameController,
                       widget.nameHint,
                       showClear: true,
-                      onChanged: (_) => _nameShakeController.clearError(),
+                      onChanged: (v) {
+                        _nameShakeController.clearError();
+                        if (widget.appState != null && !widget.isDivider) {
+                          setState(() => _typedQuery = v);
+                        }
+                      },
                     ),
                   ),
                 ),
@@ -1665,10 +2103,13 @@ class _WorkoutFormDialogState extends State<_WorkoutFormDialog> {
                     builder: (searchBtnCtx) => BouncingWidget(
                       onTap: () => widget.onPickExercise!(
                         searchBtnCtx,
-                        (picked) => _nameController.value = TextEditingValue(
-                          text: picked,
-                          selection: TextSelection.collapsed(offset: picked.length),
-                        ),
+                        (picked) {
+                          _nameController.value = TextEditingValue(
+                            text: picked,
+                            selection: TextSelection.collapsed(offset: picked.length),
+                          );
+                          setState(() => _typedQuery = picked);
+                        },
                       ),
                       child: Container(
                         width: 40,
@@ -1737,12 +2178,130 @@ class _WorkoutFormDialogState extends State<_WorkoutFormDialog> {
         ),
       ],
     );
+
+    if (widget.isDivider || widget.appState == null) return dialog;
+
+    return AnimatedPadding(
+      padding: EdgeInsets.only(bottom: viewInsets.bottom),
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      child: Center(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // History & similar-word suggestions float ABOVE the dialog only while typing.
+              AnimatedSize(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.bottomCenter,
+                clipBehavior: Clip.hardEdge,
+                child: suggestions.isEmpty
+                    ? const SizedBox(width: double.infinity, height: 0)
+                    : Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
+                        child: Material(
+                          color: widget.dialogBg,
+                          borderRadius: BorderRadius.circular(20),
+                          elevation: 8,
+                          shadowColor: Colors.black.withValues(alpha: 0.35),
+                          child: Container(
+                            constraints: const BoxConstraints(maxHeight: 196),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: widget.textColor.withValues(alpha: 0.08),
+                                width: 0.8,
+                              ),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(20),
+                              child: SingleChildScrollView(
+                                physics: const BouncingScrollPhysics(),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    for (int i = 0; i < suggestions.length; i++) ...[
+                                      BouncingWidget(
+                                        pressedScale: 0.985,
+                                        releaseOvershoot: 1.0,
+                                        onTap: () {
+                                          HapticFeedback.selectionClick();
+                                          final picked = suggestions[i].name;
+                                          _nameController.value = TextEditingValue(
+                                            text: picked,
+                                            selection: TextSelection.collapsed(offset: picked.length),
+                                          );
+                                          setState(() => _typedQuery = picked);
+                                        },
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 11,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                suggestions[i].isHistory
+                                                    ? Icons.history_rounded
+                                                    : Icons.fitness_center_rounded,
+                                                size: 16,
+                                                color: widget.hintColor,
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Text(
+                                                  suggestions[i].name,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    color: widget.textColor,
+                                                    fontSize: 13.5,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Text(
+                                                suggestions[i].subtitle,
+                                                style: TextStyle(
+                                                  color: widget.hintColor,
+                                                  fontSize: 11,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      if (i < suggestions.length - 1)
+                                        Divider(
+                                          height: 1,
+                                          color: widget.textColor.withValues(alpha: 0.06),
+                                          indent: 42,
+                                        ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+              dialog,
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
 /// Owns its [TextEditingController] so disposal runs in [State.dispose] after the
 /// dialog exit animation completes instead of prematurely when Navigator.pop resolves.
 class _ExerciseDatabasePickerDialog extends StatefulWidget {
+  final WorkoutState appState;
   final bool isDark;
   final bool useMaterialYou;
   final ColorScheme scheme;
@@ -1751,6 +2310,7 @@ class _ExerciseDatabasePickerDialog extends StatefulWidget {
   final IconData Function(String category) categoryIconBuilder;
 
   const _ExerciseDatabasePickerDialog({
+    required this.appState,
     required this.isDark,
     required this.useMaterialYou,
     required this.scheme,
@@ -1994,6 +2554,31 @@ class _ExerciseDatabasePickerDialogState
                                           widget.textColor.withValues(alpha: 0.7),
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                BouncingWidget(
+                                  key: Key('preview_ex_${exercise.name}'),
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    showExercisePreviewSheet(
+                                      context: context,
+                                      appState: widget.appState,
+                                      exercise: exercise,
+                                      onSelectExercise: () {
+                                        Navigator.pop(context);
+                                        widget.onPicked(exercise.name);
+                                      },
+                                    );
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4),
+                                    child: Icon(
+                                      Icons.play_circle_outline_rounded,
+                                      color: widget.textColor
+                                          .withValues(alpha: 0.8),
+                                      size: 23,
                                     ),
                                   ),
                                 ),

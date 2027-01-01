@@ -14,16 +14,18 @@ import '../data/app_legal_notices.dart';
 import '../data/gemini_workout_agent.dart';
 import '../state/workout_state.dart';
 import '../widgets/anchored_popup.dart';
-import '../widgets/body_profile_dialog.dart';
 import '../widgets/bouncing_widget.dart';
 import '../widgets/health_heart_icon.dart';
 import '../widgets/live_pulse_dot.dart';
+import '../widgets/service_connected_sheet.dart';
 import 'theme_selection_page.dart';
-import 'measurements_page.dart';
+import 'app_icon_picker_page.dart';
 import 'google_health_page.dart';
 import 'ai_workout_agent_sheet.dart';
+import 'settings_subpages.dart';
 import '../widgets/animated_entrance.dart';
 import '../widgets/frosted_surface.dart';
+import '../widgets/high_craft_transitions.dart';
 
 class SettingsPage extends StatefulWidget {
   final WorkoutState appState;
@@ -242,181 +244,6 @@ class _SettingsPageState extends State<SettingsPage> {
         primaryColor: primaryColor,
         invertedColor: invertedColor,
       ),
-    );
-  }
-
-  void _showAppIconDialog(
-    BuildContext context,
-    bool isDark,
-    bool isPremiumBlack,
-    ColorScheme scheme,
-    Color dialogBg,
-    Color cardColor,
-    Color textColor,
-    Color subTextColor, {
-    BuildContext? anchorContext,
-  }) {
-    String selectedId = widget.appState.appIconId;
-    final Color accent =
-        isPremiumBlack ? (isDark ? Colors.white : Colors.black) : scheme.primary;
-    final Color onAccent =
-        isPremiumBlack ? (isDark ? Colors.black : Colors.white) : scheme.onPrimary;
-
-    showAnchoredGeneralDialog(
-      context: context,
-      anchorContext: anchorContext,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (ctx, setDialogState) {
-            return AlertDialog(
-              backgroundColor: dialogBg,
-              surfaceTintColor: Colors.transparent,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-              title: PopupStaggerItem(
-                index: 0,
-                child: Text(
-                  'App Icon',
-                  style: TextStyle(color: textColor, fontSize: 19, fontWeight: FontWeight.bold),
-                ),
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  PopupStaggerItem(
-                    index: 1,
-                    child: Text(
-                      'Choose how My Workouts appears on your home screen:',
-                      style: TextStyle(color: subTextColor, fontSize: 13),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  ...appIconOptions.asMap().entries.map((entry) {
-                    final idx = entry.key;
-                    final option = entry.value;
-                    final bool isSelected = selectedId == option.id;
-                    return PopupStaggerItem(
-                      index: idx + 2,
-                      child: Padding(
-                        padding: EdgeInsets.only(bottom: idx == appIconOptions.length - 1 ? 0 : 10),
-                        child: BouncingWidget(
-                          onTap: () {
-                            if (selectedId == option.id) return;
-                            HapticFeedback.lightImpact();
-                            setDialogState(() => selectedId = option.id);
-                            widget.appState.setAppIcon(option.id);
-                          },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? accent.withValues(alpha: isDark ? 0.14 : 0.08)
-                                  : cardColor,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: isSelected
-                                    ? accent
-                                    : (isDark
-                                        ? Colors.white.withValues(alpha: 0.08)
-                                        : Colors.black.withValues(alpha: 0.08)),
-                                width: isSelected ? 1.8 : 1.0,
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: isDark
-                                          ? Colors.white.withValues(alpha: 0.12)
-                                          : Colors.black.withValues(alpha: 0.12),
-                                      width: 0.8,
-                                    ),
-                                  ),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(11),
-                                    child: Image.asset(
-                                      option.assetPath,
-                                      width: 44,
-                                      height: 44,
-                                      fit: BoxFit.cover,
-                                      cacheWidth: 132,
-                                      gaplessPlayback: true,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        option.name,
-                                        style: TextStyle(
-                                          color: textColor,
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        option.subtitle,
-                                        style: TextStyle(
-                                          color: subTextColor,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                AnimatedContainer(
-                                  duration: const Duration(milliseconds: 180),
-                                  width: 24,
-                                  height: 24,
-                                  decoration: BoxDecoration(
-                                    color: isSelected ? accent : Colors.transparent,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: isSelected
-                                          ? accent
-                                          : subTextColor.withValues(alpha: 0.45),
-                                      width: 1.6,
-                                    ),
-                                  ),
-                                  child: isSelected
-                                      ? Icon(Icons.check_rounded, color: onAccent, size: 15)
-                                      : null,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Launcher icons may take a few seconds to refresh.',
-                    style: TextStyle(color: subTextColor, fontSize: 11.5),
-                  ),
-                ],
-              ),
-              actions: [
-                BouncingWidget(
-                  onTap: () => Navigator.pop(dialogContext),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Text('Done', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-      },
     );
   }
 
@@ -898,7 +725,7 @@ class _SettingsPageState extends State<SettingsPage> {
       same "printed page" as the copyright notice for easier
       identification within third-party archives.
 
-   Copyright [2026] [Font Diner]
+   Copyright 2011 The Permanent Marker Project Authors (Font Diner)
 
    Licensed under the Apache License, Version 2.0 (the "License");
    you may not use this file except in compliance with the License.
@@ -958,107 +785,91 @@ class _SettingsPageState extends State<SettingsPage> {
                     const SizedBox(height: 16),
 
                     RepaintBoundary(
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: cardColor,
-                          borderRadius: BorderRadius.circular(22),
-                          boxShadow: !isDark && isPremiumBlack
-                              ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]
-                              : const [],
-                        ),
-                        child: Row(
-                          children: [
-                            BouncingWidget(
-                              onTap: () => _pickAndCropProfileImage(isDark),
-                              child: Stack(
-                                alignment: Alignment.bottomRight,
-                                children: [
-                                  CircleAvatar(
-                                    radius: 34,
-                                    backgroundColor: isDark
-                                        ? Colors.white.withValues(alpha: 0.08)
-                                        : Colors.black.withValues(alpha: 0.06),
-                                    backgroundImage: hasLocalAvatar
-                                        ? ResizeImage(FileImage(File(avatarPath)), width: 180)
-                                        : (hasRemoteAvatar
-                                            ? ResizeImage(NetworkImage(remotePhoto), width: 180)
-                                            : null),
-                                    child: (!hasLocalAvatar && !hasRemoteAvatar)
-                                        ? Icon(Icons.person_rounded, color: subTextColor, size: 34)
-                                        : null,
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.all(5),
-                                    decoration: BoxDecoration(
-                                      color: isPremiumBlack
-                                          ? (isDark ? Colors.white : Colors.black)
-                                          : scheme.primaryContainer,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: cardColor, width: 2.5),
-                                    ),
-                                    child: Icon(
-                                      Icons.camera_alt_rounded,
-                                      color: isPremiumBlack
-                                          ? (isDark ? Colors.black : Colors.white)
-                                          : scheme.onPrimaryContainer,
-                                      size: 12,
-                                    ),
-                                  ),
-                                ],
+                      child: CraftGlowBorderCard(
+                        key: const Key('settings_profile_glow'),
+                        accentColor: (useMaterialYou || !isPremiumBlack)
+                            ? scheme.primary
+                            : (isDark ? Colors.white : Colors.black),
+                        borderRadius: BorderRadius.circular(24),
+                        child: BouncingWidget(
+                          key: const Key('settings_profile_card'),
+                          pressedScale: 0.985,
+                          releaseOvershoot: 1.0,
+                          onTap: () => Navigator.push(
+                            context,
+                            buildSlidePageRoute(
+                              builder: (_) => ProfileAndBodySettingsPage(
+                                appState: widget.appState,
+                                onPickAvatar: () => _pickAndCropProfileImage(isDark),
+                                onEditName: () => _showEditNameDialog(
+                                  context,
+                                  isDark,
+                                  dialogBg,
+                                  textColor,
+                                  subTextColor,
+                                  dividerColor,
+                                ),
                               ),
                             ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Builder(
-                                builder: (nameBtnCtx) {
-                                  return BouncingWidget(
-                                    onTap: () => _showEditNameDialog(
-                                      context,
-                                      isDark,
-                                      dialogBg,
-                                      textColor,
-                                      subTextColor,
-                                      dividerColor,
-                                      anchorContext: nameBtnCtx,
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            Flexible(
-                                              child: Text(
-                                                displayName,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  color: textColor,
-                                                  fontSize: 20,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Icon(Icons.edit_rounded, color: subTextColor, size: 15),
-                                          ],
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: cardColor,
+                              borderRadius: BorderRadius.circular(24),
+                              boxShadow: !isDark && isPremiumBlack
+                                  ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)]
+                                  : const [],
+                            ),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 32,
+                                  backgroundColor: isDark
+                                      ? Colors.white.withValues(alpha: 0.08)
+                                      : Colors.black.withValues(alpha: 0.06),
+                                  backgroundImage: hasLocalAvatar
+                                      ? ResizeImage(FileImage(File(avatarPath)), width: 180)
+                                      : (hasRemoteAvatar
+                                          ? ResizeImage(NetworkImage(remotePhoto), width: 180)
+                                          : null),
+                                  child: (!hasLocalAvatar && !hasRemoteAvatar)
+                                      ? Icon(Icons.person_rounded, color: subTextColor, size: 32)
+                                      : null,
+                                ),
+                                const SizedBox(width: 15),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        displayName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: textColor,
+                                          fontSize: 19,
+                                          fontWeight: FontWeight.bold,
                                         ),
+                                      ),
+                                      if (gmailEmail != null && gmailEmail.trim().isNotEmpty) ...[
                                         const SizedBox(height: 3),
                                         Text(
-                                          (gmailEmail != null && gmailEmail.isNotEmpty)
-                                              ? gmailEmail
-                                              : 'Tap avatar or name to personalize',
+                                          gmailEmail.trim(),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(color: subTextColor, fontSize: 13),
+                                          style: TextStyle(color: subTextColor, fontSize: 12.5),
                                         ),
                                       ],
-                                    ),
-                                  );
-                                },
-                              ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Icon(Icons.arrow_forward_ios, color: subTextColor, size: 15),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
@@ -1278,19 +1089,16 @@ class _SettingsPageState extends State<SettingsPage> {
                           ),
                           Divider(height: 1, color: dividerColor, indent: 54),
                           Builder(
-                            builder: (iconRowCtx) {
+                            builder: (_) {
                               final currentIcon = AppIconService.optionForId(widget.appState.appIconId);
                               return BouncingWidget(
-                                onTap: () => _showAppIconDialog(
+                                onTap: () => Navigator.push(
                                   context,
-                                  isDark,
-                                  isPremiumBlack,
-                                  scheme,
-                                  dialogBg,
-                                  cardColor,
-                                  textColor,
-                                  subTextColor,
-                                  anchorContext: iconRowCtx,
+                                  buildSlidePageRoute(
+                                    builder: (_) => AppIconPickerPage(
+                                      appState: widget.appState,
+                                    ),
+                                  ),
                                 ),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -1461,119 +1269,8 @@ class _SettingsPageState extends State<SettingsPage> {
 
                     const SizedBox(height: 22),
 
-                    // HOMESCREEN WIDGET SETTINGS
-                    _buildSectionLabel('Homescreen', subTextColor),
-                    RepaintBoundary(
-                      child: Container(
-                      decoration: BoxDecoration(
-                        color: cardColor,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: !isDark && isPremiumBlack ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10)] : [],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildHomescreenToggleRow(
-                            key: const Key('settings_toggle_calendar_sort'),
-                            icon: Icons.event_available_rounded,
-                            title: 'Sort Schedule by Calendar Day',
-                            value: widget.appState.calendarSortEnabled,
-                            onToggle: widget.appState.toggleCalendarSort,
-                            textColor: textColor,
-                            activeToggleColor: activeToggleColor,
-                            activeThumbColor: activeThumbColor,
-                            inactiveTrackColor: inactiveTrackColor,
-                          ),
-                          Divider(height: 1, color: dividerColor, indent: 54),
-
-                          _buildHomescreenToggleRow(
-                            icon: Icons.format_quote,
-                            title: 'Motivational Quote',
-                            value: widget.appState.showQuote,
-                            onToggle: widget.appState.toggleQuote,
-                            textColor: textColor,
-                            activeToggleColor: activeToggleColor,
-                            activeThumbColor: activeThumbColor,
-                            inactiveTrackColor: inactiveTrackColor,
-                          ),
-                          Divider(height: 1, color: dividerColor, indent: 54),
-
-                          _buildHomescreenToggleRow(
-                            icon: Icons.calendar_month,
-                            title: 'Calendar',
-                            value: widget.appState.showCalendar,
-                            onToggle: widget.appState.toggleCalendar,
-                            textColor: textColor,
-                            activeToggleColor: activeToggleColor,
-                            activeThumbColor: activeThumbColor,
-                            inactiveTrackColor: inactiveTrackColor,
-                          ),
-                          Divider(height: 1, color: dividerColor, indent: 54),
-
-                          _buildHomescreenToggleRow(
-                            icon: Icons.timer_outlined,
-                            title: 'Rest Timer',
-                            value: widget.appState.showTimer,
-                            onToggle: widget.appState.toggleTimer,
-                            textColor: textColor,
-                            activeToggleColor: activeToggleColor,
-                            activeThumbColor: activeThumbColor,
-                            inactiveTrackColor: inactiveTrackColor,
-                          ),
-                          Divider(height: 1, color: dividerColor, indent: 54),
-
-                          Builder(
-                            builder: (orderRowCtx) {
-                              final String orderSummary = widget.appState.homeWidgetOrder
-                                  .map((item) => item == 'quote'
-                                      ? 'Quote'
-                                      : (item == 'calendar' ? 'Calendar' : 'Timer'))
-                                  .join(' · ');
-                              return BouncingWidget(
-                                onTap: () => _showReorderWidgetsDialog(
-                                  context: context,
-                                  dialogBg: dialogBg,
-                                  textColor: textColor,
-                                  subTextColor: subTextColor,
-                                  anchorContext: orderRowCtx,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.reorder_rounded, color: textColor, size: 22),
-                                      const SizedBox(width: 14),
-                                      Expanded(
-                                        child: Text(
-                                          'Reorder Widgets',
-                                          style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600),
-                                        ),
-                                      ),
-                                      Flexible(
-                                        child: Text(
-                                          orderSummary,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(color: subTextColor, fontSize: 13),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 15),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 22),
-
-                    // NAVIGATION PAGES VISIBILITY
-                    _buildSectionLabel('Navigation Pages', subTextColor),
+                    // LAYOUT (CONSOLIDATED HOMESCREEN & NAVIGATION PAGES)
+                    _buildSectionLabel('Layout', subTextColor),
                     RepaintBoundary(
                       child: Container(
                         decoration: BoxDecoration(
@@ -1584,142 +1281,110 @@ class _SettingsPageState extends State<SettingsPage> {
                               : [],
                         ),
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.fitness_center_rounded, color: subTextColor, size: 22),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                    child: Text(
-                                      'Home',
-                                      style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600),
+                            BouncingWidget(
+                              key: const Key('settings_homescreen_row'),
+                              onTap: () => Navigator.push(
+                                context,
+                                buildSlidePageRoute(
+                                  builder: (_) => HomescreenSettingsPage(
+                                    appState: widget.appState,
+                                    onReorderWidgets: (orderCtx) =>
+                                        _showReorderWidgetsDialog(
+                                      context: orderCtx,
+                                      dialogBg: dialogBg,
+                                      textColor: textColor,
+                                      subTextColor: subTextColor,
+                                      anchorContext: orderCtx,
                                     ),
                                   ),
-                                  Text(
-                                    'Always on',
-                                    style: TextStyle(color: subTextColor, fontSize: 12.5),
-                                  ),
-                                ],
+                                ),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 18, vertical: 14),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.dashboard_customize_outlined,
+                                        color: textColor, size: 22),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: Text(
+                                        'Homescreen',
+                                        style: TextStyle(
+                                          color: textColor,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      'Widgets & order',
+                                      style: TextStyle(
+                                          color: subTextColor, fontSize: 13),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Icon(Icons.arrow_forward_ios,
+                                        color: subTextColor, size: 15),
+                                  ],
+                                ),
                               ),
                             ),
                             Divider(height: 1, color: dividerColor, indent: 54),
-                            _buildHomescreenToggleRow(
-                              key: const Key('settings_toggle_nav_running'),
-                              icon: Icons.directions_run_rounded,
-                              title: 'Running',
-                              value: widget.appState.showRunningTab,
-                              onToggle: widget.appState.toggleRunningTab,
-                              textColor: textColor,
-                              activeToggleColor: activeToggleColor,
-                              activeThumbColor: activeThumbColor,
-                              inactiveTrackColor: inactiveTrackColor,
-                            ),
-                            Divider(height: 1, color: dividerColor, indent: 54),
-                            _buildHomescreenToggleRow(
-                              key: const Key('settings_toggle_nav_nutrition'),
-                              icon: Icons.restaurant_rounded,
-                              title: 'Nutrition',
-                              value: widget.appState.showNutritionTab,
-                              onToggle: widget.appState.toggleNutritionTab,
-                              textColor: textColor,
-                              activeToggleColor: activeToggleColor,
-                              activeThumbColor: activeThumbColor,
-                              inactiveTrackColor: inactiveTrackColor,
-                            ),
-                            Divider(height: 1, color: dividerColor, indent: 54),
-                            _buildHomescreenToggleRow(
-                              key: const Key('settings_toggle_nav_measurements'),
-                              icon: Icons.straighten,
-                              title: 'Measurements',
-                              value: widget.appState.showMeasurementsTab,
-                              onToggle: widget.appState.toggleMeasurementsTab,
-                              textColor: textColor,
-                              activeToggleColor: activeToggleColor,
-                              activeThumbColor: activeThumbColor,
-                              inactiveTrackColor: inactiveTrackColor,
-                            ),
-                            Divider(height: 1, color: dividerColor, indent: 54),
-                            _buildHomescreenToggleRow(
-                              key: const Key('settings_toggle_nav_progress'),
-                              icon: Icons.show_chart_rounded,
-                              title: 'Progress',
-                              value: widget.appState.showProgressTab,
-                              onToggle: widget.appState.toggleProgressTab,
-                              textColor: textColor,
-                              activeToggleColor: activeToggleColor,
-                              activeThumbColor: activeThumbColor,
-                              inactiveTrackColor: inactiveTrackColor,
-                            ),
-                            Divider(height: 1, color: dividerColor, indent: 54),
-                            Builder(
-                              builder: (tabOrderCtx) {
-                                String tabLabel(String id) => switch (id) {
-                                      'running' => 'Run',
-                                      'nutrition' => 'Food',
-                                      'measurements' => 'Body',
-                                      'progress' => 'Progress',
-                                      _ => 'Home',
-                                    };
-                                final summary = widget.appState.navTabOrder
-                                    .map(tabLabel)
-                                    .join(' · ');
-                                return BouncingWidget(
-                                  key: const Key('settings_reorder_nav_tabs'),
-                                  onTap: () => _showReorderNavTabsDialog(
-                                    context: context,
-                                    dialogBg: dialogBg,
-                                    textColor: textColor,
-                                    subTextColor: subTextColor,
-                                    anchorContext: tabOrderCtx,
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 18,
-                                      vertical: 14,
+                            BouncingWidget(
+                              key: const Key('settings_navigation_row'),
+                              onTap: () => Navigator.push(
+                                context,
+                                buildSlidePageRoute(
+                                  builder: (_) => NavigationSettingsPage(
+                                    appState: widget.appState,
+                                    onReorderTabs: (orderCtx) =>
+                                        _showReorderNavTabsDialog(
+                                      context: orderCtx,
+                                      dialogBg: dialogBg,
+                                      textColor: textColor,
+                                      subTextColor: subTextColor,
+                                      anchorContext: orderCtx,
                                     ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.reorder_rounded,
+                                  ),
+                                ),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 18, vertical: 14),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.view_carousel_outlined,
+                                        color: textColor, size: 22),
+                                    const SizedBox(width: 14),
+                                    Expanded(
+                                      child: Text(
+                                        'Navigation Pages',
+                                        style: TextStyle(
                                           color: textColor,
-                                          size: 22,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
                                         ),
-                                        const SizedBox(width: 14),
-                                        Expanded(
-                                          child: Text(
-                                            'Reorder Tabs',
-                                            style: TextStyle(
-                                              color: textColor,
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                        Flexible(
-                                          child: Text(
-                                            summary,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: subTextColor,
-                                              fontSize: 12.5,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Icon(
-                                          Icons.arrow_forward_ios,
-                                          color: subTextColor,
-                                          size: 15,
-                                        ),
-                                      ],
+                                      ),
                                     ),
-                                  ),
-                                );
-                              },
+                                    Text(
+                                      () {
+                                        int count = 1;
+                                        if (widget.appState.showRunningTab) count++;
+                                        if (widget.appState.showNutritionTab) count++;
+                                        if (widget.appState.showMeasurementsTab) count++;
+                                        if (widget.appState.showProgressTab) count++;
+                                        return '$count tabs active';
+                                      }(),
+                                      style: TextStyle(
+                                          color: subTextColor, fontSize: 13),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Icon(Icons.arrow_forward_ios,
+                                        color: subTextColor, size: 15),
+                                  ],
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -1774,55 +1439,55 @@ class _SettingsPageState extends State<SettingsPage> {
                             if (widget.appState.aiAgentEnabled) ...[
                               Divider(height: 1, color: dividerColor, indent: 54),
                               Builder(
-                                builder: (keyRowCtx) {
-                                  final bool hasKey =
-                                      widget.appState.geminiApiKey.trim().isNotEmpty;
+                                builder: (_) {
+                                  final int keyCount = AiProvider.values
+                                      .where((p) => GeminiWorkoutAgent
+                                          .apiKeyFor(widget.appState, p)
+                                          .isNotEmpty)
+                                      .length;
+                                  final String summary = keyCount > 0
+                                      ? '$keyCount ${keyCount == 1 ? "key" : "keys"} · ${GeminiWorkoutAgent.effectiveModelFor(widget.appState).label}'
+                                      : 'Add API key';
                                   return BouncingWidget(
-                                    onTap: () => showGeminiApiKeyDialog(
-                                      context: context,
-                                      appState: widget.appState,
-                                      anchorContext: keyRowCtx,
+                                    key: const Key('settings_manage_ai_btn'),
+                                    onTap: () => Navigator.push(
+                                      context,
+                                      buildSlidePageRoute(
+                                        builder: (_) => AiSettingsPage(
+                                          appState: widget.appState,
+                                        ),
+                                      ),
                                     ),
                                     child: Padding(
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 18, vertical: 14),
                                       child: Row(
                                         children: [
-                                          Icon(Icons.key_rounded,
+                                          Icon(Icons.tune_rounded,
                                               color: textColor, size: 22),
                                           const SizedBox(width: 14),
                                           Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  'Gemini API Key',
-                                                  style: TextStyle(
-                                                    color: textColor,
-                                                    fontSize: 16,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 2),
-                                                Text(
-                                                  'Device only • Excluded from backups',
-                                                  style: TextStyle(
-                                                    color: subTextColor,
-                                                    fontSize: 12,
-                                                  ),
-                                                ),
-                                              ],
+                                            child: Text(
+                                              'API Keys & Model',
+                                              style: TextStyle(
+                                                color: textColor,
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w600,
+                                              ),
                                             ),
                                           ),
-                                          Text(
-                                            hasKey ? 'Configured' : 'Add Key',
-                                            style: TextStyle(
-                                              color: hasKey
-                                                  ? const Color(0xFF22C55E)
-                                                  : subTextColor,
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w600,
+                                          Flexible(
+                                            child: Text(
+                                              summary,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: keyCount > 0
+                                                    ? subTextColor
+                                                    : const Color(0xFFF59E0B),
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w500,
+                                              ),
                                             ),
                                           ),
                                           const SizedBox(width: 8),
@@ -1834,83 +1499,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                   );
                                 },
                               ),
-                              Divider(height: 1, color: dividerColor, indent: 54),
-                              BouncingWidget(
-                                onTap: () => showGeminiModelPicker(
-                                  context: context,
-                                  appState: widget.appState,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 18, vertical: 14),
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.memory_rounded,
-                                          color: textColor, size: 22),
-                                      const SizedBox(width: 14),
-                                      Expanded(
-                                        child: Text(
-                                          'Model',
-                                          style: TextStyle(
-                                            color: textColor,
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                      Text(
-                                        GeminiWorkoutAgent.optionFor(
-                                          widget.appState.geminiModel,
-                                        ).label,
-                                        style: TextStyle(
-                                          color: subTextColor,
-                                          fontSize: 13,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Icon(
-                                        Icons.unfold_more_rounded,
-                                        color: subTextColor,
-                                        size: 16,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
                             ],
-                            Divider(height: 1, color: dividerColor, indent: 54),
-                            BouncingWidget(
-                              onTap: () => Navigator.push(
-                                context,
-                                buildSlidePageRoute(
-                                  builder: (_) => AiApiKeyGuidePage(
-                                      appState: widget.appState),
-                                ),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 18, vertical: 14),
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.menu_book_outlined,
-                                        color: textColor, size: 22),
-                                    const SizedBox(width: 14),
-                                    Expanded(
-                                      child: Text(
-                                        'How to Get a Gemini API Key',
-                                        style: TextStyle(
-                                          color: textColor,
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                    Icon(Icons.arrow_forward_ios,
-                                        color: subTextColor, size: 15),
-                                  ],
-                                ),
-                              ),
-                            ),
                           ],
                         ),
                       ),
@@ -1918,8 +1507,8 @@ class _SettingsPageState extends State<SettingsPage> {
 
                     const SizedBox(height: 22),
 
-                    // TRACKING & MEASUREMENTS
-                    _buildSectionLabel('Health & Tracking', subTextColor),
+                    // HEALTH SYNC (Body Measurements, Calorie Profile & Gender live under Profile & Body)
+                    _buildSectionLabel('Health', subTextColor),
                     RepaintBoundary(
                       child: Container(
                       decoration: BoxDecoration(
@@ -1929,86 +1518,6 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                       child: Column(
                         children: [
-                          Builder(
-                            builder: (measCtx) {
-                              return BouncingWidget(
-                                onTap: () => Navigator.push(
-                                  context,
-                                  buildSlidePageRoute(
-                                    builder: (context) => MeasurementsPage(appState: widget.appState),
-                                  ),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.straighten, color: textColor, size: 22),
-                                      const SizedBox(width: 14),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text('Body Measurements', style: TextStyle(color: textColor, fontSize: 16, fontWeight: FontWeight.w600)),
-                                            const SizedBox(height: 2),
-                                            Text('Chest, arms, waist & custom metrics', style: TextStyle(color: subTextColor, fontSize: 12.5)),
-                                          ],
-                                        ),
-                                      ),
-                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 15),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                          Divider(height: 1, color: dividerColor, indent: 54),
-                          Builder(
-                            builder: (bodyProfCtx) {
-                              final String profileSummary = widget.appState.hasCalorieProfile
-                                  ? '${widget.appState.effectiveWeightKg.round()} kg · ${widget.appState.effectiveHeightCm.round()} cm'
-                                  : 'Set up';
-                              return BouncingWidget(
-                                onTap: () => showBodyProfileDialog(
-                                  context: context,
-                                  appState: widget.appState,
-                                  anchorContext: bodyProfCtx,
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        Icons.monitor_weight_outlined,
-                                        color: textColor,
-                                        size: 22,
-                                      ),
-                                      const SizedBox(width: 14),
-                                      Expanded(
-                                        child: Text(
-                                          'Calorie Profile',
-                                          style: TextStyle(
-                                            color: textColor,
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        profileSummary,
-                                        style: TextStyle(color: subTextColor, fontSize: 13.5),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Icon(Icons.arrow_forward_ios, color: subTextColor, size: 15),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                          Divider(height: 1, color: dividerColor, indent: 54),
                           Builder(
                             builder: (healthCtx) {
                               final bool hcOn = widget.appState.healthConnectEnabled;
@@ -2873,39 +2382,36 @@ class GuidePage extends StatelessWidget {
     final List<Widget> guideItems = [
       // 1. WORKOUTS & SCHEDULE
       _buildSectionTitle('Workouts & Schedule', textColor),
-      _buildGuideItem(Icons.add_box_rounded, 'Adding a Workout Day', 'Tap the "+" button on the home screen to create a routine day (Push, Pull, Legs, Cardio, etc.).', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-      _buildGuideItem(Icons.swipe_rounded, 'Day Card Actions & Weekly Schedule', 'Press and hold any workout day card to rename it, set & crop a custom background photo, pin it to the top, assign weekly Mon-Sun days, or delete it.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-      _buildGuideItem(Icons.drag_handle_rounded, 'Reordering & Live Sessions', 'Hold and drag workout day cards to reorder them. Inside any day, tap "Start Session" to time your full workout and calculate calories burned.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.add_box_rounded, 'Adding a Workout Day', 'Tap the "+" button on the home screen to create a routine day (Push, Pull, Legs, Cardio, etc.) and mark attendance in one tap with Gym Today.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.swipe_rounded, 'Day Card Actions & Weekly Schedule', 'Press and hold any workout day card to rename it, log a quick weight record, set & crop a background photo, pin it to the top, assign Mon-Sun days, or delete it.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.calendar_today_rounded, 'Calendar Day Sorting & Sessions', 'Tap any date in the home calendar to smoothly move workouts scheduled for that day to the top (toggleable in Settings > Homescreen). Inside any day, tap "Start Session" to time your workout and estimate calories burned.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
 
-      // 2. HOMESCREEN & THEMES
-      _buildSectionTitle('Homescreen & Themes', textColor),
-      _buildGuideItem(Icons.dashboard_customize_rounded, 'Homescreen Widgets & Calendar', 'Toggle Calendar Schedule Sorting, Calendar, Rest Timer, and Motivational Quote in Settings > Homescreen, and tap Reorder Widgets to arrange them. Tap any calendar day to bring workouts scheduled for that day to the top.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-      _buildGuideItem(Icons.palette_outlined, 'Themes, Material You, Blur & App Icon', 'Switch Dark/Light mode, enable Material You wallpaper colors, enable GPU-light Frosted Glass blur and fine-tune Blur Intensity, pick custom accent colors, and choose Dark, Light, or Legacy app icons.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-
-      // 3. INSIDE THE GYM
+      // 2. INSIDE THE GYM
       _buildSectionTitle('Inside the Gym', textColor),
-      _buildGuideItem(Icons.fitness_center_rounded, 'Exercises, RPE & Dividers', 'Inside a workout day, tap "+" to search built-in lifts or add custom exercises with sets, reps, optional RPE, and section dividers for warmups or compounds.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-      _buildGuideItem(Icons.timer_outlined, 'Active Rest Pill & Live Notification', 'Checking off a set automatically pops up the Active Rest pill with "+15s" and Skip controls and syncs to your live notification. Press and hold any exercise row to inspect your all-time Personal Record.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.fitness_center_rounded, '122-Exercise Database, Animations & Smart Search', 'Tap "+" to browse 122 built-in exercises with Male/Female animated previews. When adding an exercise, typing automatically floats History and typo-tolerant similar-word suggestions above the dialog—staying uncluttered while empty.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.touch_app_rounded, 'Long-Press Menu & Drag Reordering', 'Hold an exercise row to keep open its quick menu with animation preview (for matched database lifts), All-Time High, Weight record, Rename, and Remove. Hold and drag past a short distance to reorder rows cleanly.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.timer_outlined, 'Active Rest Pill & Live Notification', 'Checking off a set launches the floating Active Rest pill with "+15s" and Skip controls, synchronized with Android\'s ongoing Live Notification.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
 
-      // 4. RUNNING TRACKER & MAPS
-      _buildSectionTitle('Running Tracker & Maps', textColor),
-      _buildGuideItem(Icons.directions_run_rounded, 'GPS Route Mode vs Indoor Timer Mode', 'Toggle GPS and Map at the top of the Running tab for live outdoor route tracking, distance & pace, or leave location off for distraction-free Indoor Timer sessions with accurate calorie estimates.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-      _buildGuideItem(Icons.flag_outlined, 'Target Distance, Units & Map Styles', 'Tap the Flag icon at the top to set custom km or mile distance goals. Tap the Map icon to switch between OpenStreetMap, OSM Humanitarian, OpenTopoMap, or CARTO with custom map tints and safe provider zoom bounds.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      // 3. MY NUTRITION & AI FOOD SCANNER
+      _buildSectionTitle('My Nutrition & Hydration', textColor),
+      _buildGuideItem(Icons.restaurant_rounded, 'Calories, Macros & Quick Date Jump', 'Track Breakfast, Lunch, Dinner, and Snacks with automatic protein/carb/fat goals for cut, maintain, or bulk. Tap the day pill at the top to jump straight to any date on the calendar.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.water_drop_outlined, 'Protein & Water Trackers', 'Log quick protein boosts (+10g/+25g/+40g/custom) with a weekly goal streak, and track daily hydration with quick buttons plus a customizable Daily Water Target.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.center_focus_strong_rounded, 'Bottom-Right AI Food Scanner', 'With AI Features enabled, tap the square scanner button at the bottom right of My Nutrition to snap or pick a meal photo. Supported vision models auto-count items and estimate calories & macros; text-only models are flagged clearly.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
 
-      // 5. BODY MEASUREMENTS & MUSCLE ATLAS
-      _buildSectionTitle('Body Measurements & Atlas', textColor),
-      _buildGuideItem(Icons.accessibility_new_rounded, 'Interactive Male & Female Atlas', 'Open the Body tab and switch between Front/Back and Male/Female anatomical views. Tap any highlighted muscle zone to inspect measurements and trend graphs.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-      _buildGuideItem(Icons.straighten_rounded, 'Progress Graphs, Units & Reminders', 'Track history graphs per measurement, switch between cm/in or kg/lbs anytime, and configure measurement reminders.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      // 4. OPTIONAL AI FEATURES (OFFLINE BY DEFAULT)
+      _buildSectionTitle('AI Features (Optional)', textColor),
+      _buildGuideItem(Icons.auto_awesome_rounded, 'Adaptive Assistant & Privacy', 'Disabled by default to keep the app offline-first. Enable AI Features in Settings after reading the data-use notice and add your own Gemini, ChatGPT, Claude, or DeepSeek API key. Keys stay strictly on-device and are excluded from all backups.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.tune_rounded, 'Context-Aware Modes & Model Picker', 'The AI assistant adapts to Workouts (build/edit/delete routines), My Running (training advice & pace), and My Nutrition (meal ideas matching macro targets), with a live model picker showing models for every provider key you configure.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
 
-      // 6. HEALTH CONNECT & CALORIE PROFILE
-      _buildSectionTitle('Health Connect & Calories', textColor),
-      _buildGuideItem(Icons.monitor_weight_outlined, 'Calorie Profile Accuracy', 'Set your Weight, Height, Age, and Sex under Settings > Tracking > Calorie Profile so both workout sessions and runs calculate realistic kcal burn.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-      _buildGuideItem(Icons.favorite_border_rounded, 'Overview Panel & Watch Sync', 'Connect Android Health Connect to pull heart rate curves, active calories, active minutes, and daily steps from wearables. Enable 2-way Running sync, import standalone watch runs/workouts, or sign out to switch Google accounts.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      // 5. MY RUNNING & MY BODY
+      _buildSectionTitle('My Running & My Body', textColor),
+      _buildGuideItem(Icons.directions_run_rounded, 'Minimalist Running Header & Multi-Provider Maps', 'Open Run Controls from the top pill to toggle GPS/Map vs Indoor Timer mode, distance goals (km/mi), and map providers (OpenStreetMap, HOT OSM, OpenTopoMap, CARTO).', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.accessibility_new_rounded, 'Global Gender & Interactive Body Atlas', 'Choose Male or Female in Settings > Profile & Body to automatically default My Body, exercise animations, and calorie formulas across the app—while keeping manual Male/Female switchers available anywhere.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
 
-      // 7. PROGRESS ANALYTICS & CLOUD BACKUPS
-      _buildSectionTitle('Progress, Drive & Backups', textColor),
-      _buildGuideItem(Icons.bar_chart_rounded, 'Exercises, Sessions & Runs Analytics', 'View 1RM strength charts under Exercises, workout history & Health Connect Burned Calories under Sessions (plus the bottom-right Heart hub button), and route maps under Runs.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
-      _buildGuideItem(Icons.cloud_upload_outlined, 'Google Drive & Full JSON Backups', 'Under Settings > Data, sign in with Gmail to back up & restore via Google Drive (and auto-sync your name/avatar if unset), or use Export/Import .json to back up all workouts, custom photos, avatars, GPS routes, and wearable data.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      // 6. SETTINGS, LAYOUT & BACKUPS
+      _buildSectionTitle('Layout, Health & Backups', textColor),
+      _buildGuideItem(Icons.dashboard_customize_rounded, 'Profile & Body, Homescreen & Navigation Pages', 'Tap the top Settings profile card to edit your photo, name, gender, Body Measurements, and Calorie Profile. Use Settings > Layout to toggle/reorder Homescreen widgets and hide or reorder bottom Navigation Pages.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.favorite_border_rounded, 'Google Health, Drive & Local Backups', 'Sync workouts, runs, nutrition, hydration, calories, heart rate, steps, weight, and height via Google Health Connect. Back up everything—including protein, water logs, and gym attendance—via Google Drive or local .json export (AI API keys are always excluded).', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
     ];
 
     return Scaffold(
@@ -3369,7 +2875,7 @@ class _GoogleDriveBackupDialogState extends State<_GoogleDriveBackupDialog> {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: widget.appState,
-      builder: (context, _) {
+      builder: (dlgContext, _) {
         final bool signedIn = widget.appState.isGoogleSignedIn;
         final bool busy = widget.appState.isBackingUpToDrive;
         final String? avatarPath = widget.appState.effectiveProfileImagePath;
@@ -3586,8 +3092,22 @@ class _GoogleDriveBackupDialogState extends State<_GoogleDriveBackupDialog> {
                                     HapticFeedback.mediumImpact();
                                     final auth = await widget.appState
                                         .signInWithGoogle();
-                                    if (auth.needsOAuthConfig && mounted) {
+                                    if (!mounted || !context.mounted) return;
+                                    if (auth.needsOAuthConfig) {
                                       setState(() => _showOAuthSetup = true);
+                                    } else if (auth.success) {
+                                      await showServiceConnectedSheet(
+                                        context: context,
+                                        service: ConnectedServiceType.googleDrive,
+                                        isDark: widget.appState.isDarkMode,
+                                        isPremiumBlack:
+                                            !widget.appState.useMaterialYou &&
+                                                widget.appState.themePresetId ==
+                                                    'default_black',
+                                        accentColor: widget.primaryColor,
+                                        accountEmail:
+                                            widget.appState.googleAccountEmail,
+                                      );
                                     }
                                   },
                             child: Container(
@@ -3619,9 +3139,27 @@ class _GoogleDriveBackupDialogState extends State<_GoogleDriveBackupDialog> {
                             pressedScale: 0.95,
                             onTap: busy
                                 ? null
-                                : () => widget.appState.signInWithGoogle(
+                                : () async {
+                                    final auth = await widget.appState
+                                        .signInWithGoogle(
                                       forceAccountChooser: true,
-                                    ),
+                                    );
+                                    if (!mounted || !context.mounted) return;
+                                    if (auth.success) {
+                                      await showServiceConnectedSheet(
+                                        context: context,
+                                        service: ConnectedServiceType.googleDrive,
+                                        isDark: widget.appState.isDarkMode,
+                                        isPremiumBlack:
+                                            !widget.appState.useMaterialYou &&
+                                                widget.appState.themePresetId ==
+                                                    'default_black',
+                                        accentColor: widget.primaryColor,
+                                        accountEmail:
+                                            widget.appState.googleAccountEmail,
+                                      );
+                                    }
+                                  },
                             child: Center(
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(vertical: 6),

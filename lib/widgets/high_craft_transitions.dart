@@ -1104,3 +1104,165 @@ class _CraftToastBannerState extends State<_CraftToastBanner>
     );
   }
 }
+
+/// Shared smooth bottom sheet animation style so modal sheets across the app
+/// share a cohesive eased entrance and brisk exit instead of abrupt defaults.
+const AnimationStyle craftSheetAnimationStyle = AnimationStyle(
+  duration: Duration(milliseconds: 320),
+  reverseDuration: Duration(milliseconds: 220),
+  curve: Curves.easeOutCubic,
+  reverseCurve: Curves.easeInCubic,
+);
+
+/// Finite entrance glow sweep around a rounded-rectangle card (inspired by
+/// luminous Google Account cards). Animates once in the app's accent color when
+/// the page enters, then settles cleanly to 0% idle GPU/CPU cost.
+class CraftGlowBorderCard extends StatefulWidget {
+  final Widget child;
+  final Color accentColor;
+  final BorderRadius borderRadius;
+  final Duration duration;
+  final double strokeWidth;
+
+  const CraftGlowBorderCard({
+    super.key,
+    required this.child,
+    required this.accentColor,
+    this.borderRadius = const BorderRadius.all(Radius.circular(24)),
+    this.duration = const Duration(milliseconds: 1850),
+    this.strokeWidth = 1.25,
+  });
+
+  @override
+  State<CraftGlowBorderCard> createState() => _CraftGlowBorderCardState();
+}
+
+class _CraftGlowBorderCardState extends State<CraftGlowBorderCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: widget.duration,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _controller.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _controller,
+        child: widget.child,
+        builder: (context, child) {
+          final double t = _controller.value;
+          double opacity = 0.0;
+          if (t > 0.0 && t < 1.0) {
+            if (t < 0.18) {
+              opacity = Curves.easeOutCubic.transform(t / 0.18);
+            } else if (t > 0.65) {
+              opacity = 1.0 - Curves.easeInCubic.transform((t - 0.65) / 0.35);
+            } else {
+              opacity = 1.0;
+            }
+          }
+          return CustomPaint(
+            foregroundPainter: opacity <= 0.004
+                ? null
+                : _GlowBorderSweepPainter(
+                    progress: t,
+                    opacity: opacity,
+                    accentColor: widget.accentColor,
+                    borderRadius: widget.borderRadius,
+                    strokeWidth: widget.strokeWidth,
+                  ),
+            child: child,
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _GlowBorderSweepPainter extends CustomPainter {
+  final double progress;
+  final double opacity;
+  final Color accentColor;
+  final BorderRadius borderRadius;
+  final double strokeWidth;
+
+  const _GlowBorderSweepPainter({
+    required this.progress,
+    required this.opacity,
+    required this.accentColor,
+    required this.borderRadius,
+    required this.strokeWidth,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty || opacity <= 0.004) return;
+    final Rect rect = Offset.zero & size;
+    final RRect rrect = borderRadius.toRRect(rect.deflate(strokeWidth * 0.5));
+    final double angle = progress * math.pi * 2.2 - math.pi * 0.65;
+
+    final SweepGradient gradient = SweepGradient(
+      transform: GradientRotation(angle),
+      colors: [
+        accentColor.withValues(alpha: 0.0),
+        accentColor.withValues(alpha: 0.0),
+        accentColor.withValues(alpha: 0.18 * opacity),
+        accentColor.withValues(alpha: 0.42 * opacity),
+        accentColor.withValues(alpha: 0.16 * opacity),
+        accentColor.withValues(alpha: 0.0),
+      ],
+      stops: const [0.0, 0.42, 0.64, 0.78, 0.90, 1.0],
+    );
+
+    // Pure double-pass SweepGradient strokes: zero MaskFilter.blur & zero saveLayer GPU cost.
+    final SweepGradient softGradient = SweepGradient(
+      transform: GradientRotation(angle),
+      colors: [
+        accentColor.withValues(alpha: 0.0),
+        accentColor.withValues(alpha: 0.0),
+        accentColor.withValues(alpha: 0.06 * opacity),
+        accentColor.withValues(alpha: 0.14 * opacity),
+        accentColor.withValues(alpha: 0.06 * opacity),
+        accentColor.withValues(alpha: 0.0),
+      ],
+      stops: const [0.0, 0.40, 0.63, 0.78, 0.90, 1.0],
+    );
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..shader = softGradient.createShader(rect)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth + 3.0,
+    );
+
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..shader = gradient.createShader(rect)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _GlowBorderSweepPainter oldDelegate) =>
+      oldDelegate.progress != progress ||
+      oldDelegate.opacity != opacity ||
+      oldDelegate.accentColor != accentColor;
+}

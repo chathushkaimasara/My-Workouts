@@ -118,13 +118,19 @@ class WorkoutState extends ChangeNotifier {
   NutritionSettings nutritionSettings = const NutritionSettings();
   List<FoodLogEntry> foodLogs = [];
   List<FoodItem> customFoods = [];
+  Map<String, int> waterLogs = {};
   static const int _maxFoodLogs = 20000;
   static const int _maxCustomFoods = 2000;
+  static const int _maxWaterLogDays = 3650;
 
-  // ─── GEMINI AI WORKOUT AGENT (OFFLINE BY DEFAULT, API KEY NEVER BACKED UP) ───
+  // ─── MULTI-PROVIDER AI ASSISTANT (OFFLINE BY DEFAULT, API KEYS NEVER BACKED UP) ───
   bool aiAgentEnabled = false;
   bool aiConsentAccepted = false;
+  bool hasSeenFlexIntro = false;
   String geminiApiKey = '';
+  String openaiApiKey = '';
+  String claudeApiKey = '';
+  String deepseekApiKey = '';
   String geminiModel = 'gemini-3.8-flash';
 
   // ─── SESSION TRACKING ───
@@ -607,6 +613,31 @@ class WorkoutState extends ChangeNotifier {
     );
   }
 
+  int waterMlForDate(DateTime date) {
+    final String key = CalorieCalculator.dateKey(date);
+    return waterLogs[key] ?? 0;
+  }
+
+  void addWater(DateTime date, int deltaMl) {
+    final int next = (waterMlForDate(date) + deltaMl).clamp(0, 20000);
+    setWaterForDate(date, next);
+  }
+
+  void setWaterForDate(DateTime date, int ml) {
+    final String key = CalorieCalculator.dateKey(date);
+    final int clamped = ml.clamp(0, 20000);
+    if (clamped == 0) {
+      waterLogs.remove(key);
+    } else {
+      if (!waterLogs.containsKey(key) && waterLogs.length >= _maxWaterLogDays) {
+        final oldestKey = (waterLogs.keys.toList()..sort()).first;
+        waterLogs.remove(oldestKey);
+      }
+      waterLogs[key] = clamped;
+    }
+    _saveNutrition();
+  }
+
   void updateNutritionSettings(NutritionSettings next) {
     nutritionSettings = next;
     _saveNutrition();
@@ -738,6 +769,12 @@ class WorkoutState extends ChangeNotifier {
     _savePrefsOnly();
   }
 
+  void markFlexIntroSeen() {
+    if (hasSeenFlexIntro) return;
+    hasSeenFlexIntro = true;
+    _savePrefsOnly();
+  }
+
   void setGeminiApiKey(String key) {
     geminiApiKey = key.trim();
     _savePrefsOnly();
@@ -747,6 +784,49 @@ class WorkoutState extends ChangeNotifier {
     geminiApiKey = '';
     _savePrefsOnly();
   }
+
+  void setOpenaiApiKey(String key) {
+    openaiApiKey = key.trim();
+    _savePrefsOnly();
+  }
+
+  void clearOpenaiApiKey() {
+    openaiApiKey = '';
+    _savePrefsOnly();
+  }
+
+  void setClaudeApiKey(String key) {
+    claudeApiKey = key.trim();
+    _savePrefsOnly();
+  }
+
+  void clearClaudeApiKey() {
+    claudeApiKey = '';
+    _savePrefsOnly();
+  }
+
+  void setDeepseekApiKey(String key) {
+    deepseekApiKey = key.trim();
+    _savePrefsOnly();
+  }
+
+  void clearDeepseekApiKey() {
+    deepseekApiKey = '';
+    _savePrefsOnly();
+  }
+
+  String apiKeyForProviderId(String providerId) => switch (providerId) {
+        'openai' => openaiApiKey,
+        'claude' => claudeApiKey,
+        'deepseek' => deepseekApiKey,
+        _ => geminiApiKey,
+      };
+
+  bool get hasAnyAiApiKey =>
+      geminiApiKey.trim().isNotEmpty ||
+      openaiApiKey.trim().isNotEmpty ||
+      claudeApiKey.trim().isNotEmpty ||
+      deepseekApiKey.trim().isNotEmpty;
 
   void setGeminiModel(String model) {
     geminiModel = model.trim().isNotEmpty ? model.trim() : 'gemini-3.8-flash';
@@ -1224,6 +1304,13 @@ class WorkoutState extends ChangeNotifier {
     if (sex != null) {
       profileSex = sex;
     }
+    _saveData();
+  }
+
+  void setProfileSex(String sex) {
+    final normalized = (sex == 'male' || sex == 'female') ? sex : 'unspecified';
+    if (profileSex == normalized) return;
+    profileSex = normalized;
     _saveData();
   }
 
@@ -1915,6 +2002,7 @@ class WorkoutState extends ChangeNotifier {
       'nutritionSettings': nutritionSettings.toJson(),
       'foodLogs': foodLogs.map((e) => e.toJson()).toList(),
       'customFoods': customFoods.map((f) => f.toJson()).toList(),
+      'waterLogs': waterLogs,
       'sessionHistory': sessionHistory.map((s) => s.toJson()).toList(),
       if (activeSession != null) 'activeSession': activeSession!.toJson(),
       'gymDays': (gymDays.toList()..sort()),
@@ -2066,6 +2154,19 @@ class WorkoutState extends ChangeNotifier {
             .map((f) => FoodItem.fromJson(Map<String, dynamic>.from(f)))
             .toList()
         : null;
+    Map<String, int>? nextWaterLogs;
+    if (backup['waterLogs'] is Map) {
+      final rawWater = Map<String, dynamic>.from(backup['waterLogs'] as Map);
+      nextWaterLogs = {};
+      for (final entry in rawWater.entries.take(_maxWaterLogDays)) {
+        if (parseGymDateKey(entry.key) == null) continue;
+        final val = entry.value;
+        if (val is num && val.isFinite) {
+          final int ml = val.toInt().clamp(0, 20000);
+          if (ml > 0) nextWaterLogs[entry.key] = ml;
+        }
+      }
+    }
 
     final String nextThemePresetId =
         backup['themePresetId'] is String ? backup['themePresetId'] as String : 'default_black';
@@ -2305,6 +2406,9 @@ class WorkoutState extends ChangeNotifier {
     }
     if (nextCustomFoods != null) {
       customFoods = nextCustomFoods;
+    }
+    if (nextWaterLogs != null) {
+      waterLogs = nextWaterLogs;
     }
     _themePresetId = nextThemePresetId;
     if (nextAppIconId != null) {
@@ -2698,10 +2802,18 @@ class WorkoutState extends ChangeNotifier {
         'custom_foods',
         jsonEncode(customFoods.map((f) => f.toJson()).toList()),
       );
+      await prefs.setString(
+        'water_logs',
+        jsonEncode(waterLogs),
+      );
     }
     await prefs.setBool('ai_agent_enabled', aiAgentEnabled);
     await prefs.setBool('ai_consent_accepted', aiConsentAccepted);
+    await prefs.setBool('has_seen_flex_intro', hasSeenFlexIntro);
     await prefs.setString('gemini_api_key', geminiApiKey);
+    await prefs.setString('openai_api_key', openaiApiKey);
+    await prefs.setString('claude_api_key', claudeApiKey);
+    await prefs.setString('deepseek_api_key', deepseekApiKey);
     await prefs.setString('gemini_model', geminiModel);
 
     if (profileImagePath != null) {
@@ -2899,9 +3011,30 @@ class WorkoutState extends ChangeNotifier {
             .toList();
       } catch (_) {}
     }
+    final String? waterLogsJson = prefs.getString('water_logs');
+    if (waterLogsJson != null) {
+      try {
+        final Map<String, dynamic> decoded =
+            Map<String, dynamic>.from(jsonDecode(waterLogsJson) as Map);
+        final Map<String, int> parsed = {};
+        for (final entry in decoded.entries.take(_maxWaterLogDays)) {
+          if (parseGymDateKey(entry.key) == null) continue;
+          final val = entry.value;
+          if (val is num && val.isFinite) {
+            final int ml = val.toInt().clamp(0, 20000);
+            if (ml > 0) parsed[entry.key] = ml;
+          }
+        }
+        waterLogs = parsed;
+      } catch (_) {}
+    }
     aiAgentEnabled = prefs.getBool('ai_agent_enabled') ?? false;
     aiConsentAccepted = prefs.getBool('ai_consent_accepted') ?? false;
+    hasSeenFlexIntro = prefs.getBool('has_seen_flex_intro') ?? false;
     geminiApiKey = prefs.getString('gemini_api_key') ?? '';
+    openaiApiKey = prefs.getString('openai_api_key') ?? '';
+    claudeApiKey = prefs.getString('claude_api_key') ?? '';
+    deepseekApiKey = prefs.getString('deepseek_api_key') ?? '';
     geminiModel = prefs.getString('gemini_model') ?? 'gemini-3.8-flash';
 
     int? customColorVal = prefs.getInt('custom_theme_color');

@@ -58,7 +58,6 @@ class _RunningPageState extends State<RunningPage>
   final ValueNotifier<bool> _fallbackActiveNotifier = ValueNotifier(true);
 
   final GlobalKey _mapToggleKey = GlobalKey();
-  final GlobalKey _distanceButtonKey = GlobalKey();
   final BackdropKey _hudBackdropKey = BackdropKey();
 
   bool _hasHandledStop = false;
@@ -637,6 +636,12 @@ class _RunningPageState extends State<RunningPage>
         onRequestConsentDialog: () => _showMapDataWarningDialog(
           anchorContext: _mapToggleKey.currentContext,
         ),
+        onToggleMap: _toggleMap,
+        onToggleGps: _toggleLocationService,
+        onOpenDistanceGoal: () => _showDistanceAndUnitsDialog(
+          anchorContext: _mapToggleKey.currentContext,
+        ),
+        formatGoalAmount: _formatGoalAmount,
       ),
     );
   }
@@ -1089,6 +1094,7 @@ class _RunningPageState extends State<RunningPage>
                             const SizedBox(width: 8),
                             if (widget.appState.aiAgentEnabled) ...[
                               BouncingWidget(
+                                key: const Key('running_ai_btn'),
                                 onTap: () {
                                   FocusManager.instance.primaryFocus?.unfocus();
                                   Navigator.push(
@@ -1102,7 +1108,7 @@ class _RunningPageState extends State<RunningPage>
                                   );
                                 },
                                 child: SizedBox(
-                                  width: 34,
+                                  width: 40,
                                   height: 40,
                                   child: Icon(
                                     Icons.auto_awesome_rounded,
@@ -1111,157 +1117,8 @@ class _RunningPageState extends State<RunningPage>
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 4),
+                              const SizedBox(width: 8),
                             ],
-                            // Distance goal & units button (40x40, replaces extra map edit button)
-                            BouncingWidget(
-                              key: _distanceButtonKey,
-                              pressedScale: 0.80,
-                              releaseOvershoot: 1.14,
-                              onTap: () => _showDistanceAndUnitsDialog(
-                                anchorContext: _distanceButtonKey.currentContext,
-                              ),
-                              child: AnimatedScale(
-                                scale: targetKm > 0 ? 1.06 : 1.0,
-                                duration: const Duration(milliseconds: 220),
-                                curve: Curves.easeOutBack,
-                                child: AppFrostedSurface(
-                                  enabled: frostedEnabled && targetKm <= 0,
-                                  intensity: blurIntensity,
-                                  baseColor: targetKm > 0 ? runAccent : topBtnBg,
-                                  isDark: isDark,
-                                  width: 38,
-                                  height: 38,
-                                  shape: BoxShape.circle,
-                                  backdropKey: _hudBackdropKey,
-                                  border: frostedEnabled && targetKm <= 0
-                                      ? Border.all(
-                                          color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
-                                          width: 0.7,
-                                        )
-                                      : null,
-                                  boxShadow: targetKm > 0
-                                      ? [
-                                          BoxShadow(
-                                            color: runAccent.withValues(alpha: 0.28),
-                                            blurRadius: 10,
-                                          ),
-                                        ]
-                                      : [],
-                                  child: AnimatedSwitcher(
-                                    duration: const Duration(milliseconds: 200),
-                                    transitionBuilder: (child, anim) =>
-                                        ScaleTransition(scale: anim, child: child),
-                                    child: Icon(
-                                      targetKm > 0
-                                          ? Icons.flag_rounded
-                                          : Icons.flag_outlined,
-                                      key: ValueKey('dist_goal_${targetKm > 0}'),
-                                      color: targetKm > 0 ? onRunAccent : textColor,
-                                      size: 19,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            // Icon-only Map toggle (38x38, borderless, micro scale+fade icon switch)
-                            BouncingWidget(
-                              key: _mapToggleKey,
-                              pressedScale: 0.80,
-                              releaseOvershoot: 1.14,
-                              onTap: _toggleMap,
-                              child: AnimatedScale(
-                                scale: mapEnabled ? 1.06 : 1.0,
-                                duration: const Duration(milliseconds: 220),
-                                curve: Curves.easeOutBack,
-                                child: AppFrostedSurface(
-                                  enabled: frostedEnabled && !mapEnabled,
-                                  intensity: blurIntensity,
-                                  baseColor: mapEnabled ? runAccent : topBtnBg,
-                                  isDark: isDark,
-                                  width: 38,
-                                  height: 38,
-                                  shape: BoxShape.circle,
-                                  backdropKey: _hudBackdropKey,
-                                  border: frostedEnabled && !mapEnabled
-                                      ? Border.all(
-                                          color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
-                                          width: 0.7,
-                                        )
-                                      : null,
-                                  boxShadow: mapEnabled
-                                      ? [
-                                          BoxShadow(
-                                            color: runAccent.withValues(alpha: 0.28),
-                                            blurRadius: 10,
-                                          ),
-                                        ]
-                                      : [],
-                                  child: AnimatedSwitcher(
-                                    duration: const Duration(milliseconds: 200),
-                                    transitionBuilder: (child, anim) =>
-                                        ScaleTransition(scale: anim, child: child),
-                                    child: Icon(
-                                      mapEnabled ? Icons.map_rounded : Icons.map_outlined,
-                                      key: ValueKey('map_ico_$mapEnabled'),
-                                      size: 19,
-                                      color: mapEnabled ? onRunAccent : textColor,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            // Icon-only optional GPS toggle (38x38, borderless)
-                            BouncingWidget(
-                              pressedScale: 0.80,
-                              releaseOvershoot: 1.14,
-                              onTap: _toggleLocationService,
-                              child: AnimatedScale(
-                                scale: gpsEnabled ? 1.06 : 1.0,
-                                duration: const Duration(milliseconds: 220),
-                                curve: Curves.easeOutBack,
-                                child: AppFrostedSurface(
-                                  enabled: frostedEnabled && !gpsEnabled,
-                                  intensity: blurIntensity,
-                                  baseColor: gpsEnabled ? runAccent : topBtnBg,
-                                  isDark: isDark,
-                                  width: 38,
-                                  height: 38,
-                                  shape: BoxShape.circle,
-                                  backdropKey: _hudBackdropKey,
-                                  border: frostedEnabled && !gpsEnabled
-                                      ? Border.all(
-                                          color: (isDark ? Colors.white : Colors.black).withValues(alpha: isDark ? 0.12 : 0.08),
-                                          width: 0.7,
-                                        )
-                                      : null,
-                                  boxShadow: gpsEnabled
-                                      ? [
-                                          BoxShadow(
-                                            color: runAccent.withValues(alpha: 0.28),
-                                            blurRadius: 10,
-                                          ),
-                                        ]
-                                      : [],
-                                  child: AnimatedSwitcher(
-                                    duration: const Duration(milliseconds: 200),
-                                    transitionBuilder: (child, anim) =>
-                                        ScaleTransition(scale: anim, child: child),
-                                    child: Icon(
-                                      gpsEnabled
-                                          ? Icons.gps_fixed_rounded
-                                          : Icons.gps_off_rounded,
-                                      key: ValueKey('gps_ico_$gpsEnabled'),
-                                      size: 19,
-                                      color: gpsEnabled ? onRunAccent : textColor,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
                             ProfileAvatarButton(
                               appState: widget.appState,
                               textColor: textColor,
@@ -1300,6 +1157,7 @@ class _RunningPageState extends State<RunningPage>
                           return Builder(
                             builder: (pillCtx) {
                               return BouncingWidget(
+                                key: _mapToggleKey,
                                 onTap: () => _showMapSettingsDialog(
                                   anchorContext: pillCtx,
                                 ),
@@ -1396,7 +1254,7 @@ class _RunningPageState extends State<RunningPage>
                                   _safeMoveMap(
                                     pos,
                                     16.5,
-                                    duration: const Duration(milliseconds: 560),
+                                    duration: const Duration(milliseconds: 360),
                                   );
                                 },
                                 child: AppFrostedSurface(
@@ -2153,7 +2011,7 @@ class _RunningPageState extends State<RunningPage>
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Tap Map above for free OpenStreetMap or Carto',
+                        'Tap the pill above for Goal, Map & GPS',
                         style: TextStyle(color: subTextColor, fontSize: 12),
                       ),
                     ],
@@ -2266,6 +2124,10 @@ class _MapSettingsDialog extends StatefulWidget {
   final Color accent;
   final Color onAccent;
   final Future<bool?> Function() onRequestConsentDialog;
+  final VoidCallback onToggleMap;
+  final VoidCallback onToggleGps;
+  final VoidCallback onOpenDistanceGoal;
+  final String Function(double) formatGoalAmount;
 
   const _MapSettingsDialog({
     required this.appState,
@@ -2277,6 +2139,10 @@ class _MapSettingsDialog extends StatefulWidget {
     required this.accent,
     required this.onAccent,
     required this.onRequestConsentDialog,
+    required this.onToggleMap,
+    required this.onToggleGps,
+    required this.onOpenDistanceGoal,
+    required this.formatGoalAmount,
   });
 
   @override
@@ -2325,7 +2191,7 @@ class _MapSettingsDialogState extends State<_MapSettingsDialog> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Map & Style',
+                'Run Controls',
                 style: TextStyle(color: widget.textColor, fontSize: 19, fontWeight: FontWeight.bold),
               ),
             ),
@@ -2337,6 +2203,131 @@ class _MapSettingsDialogState extends State<_MapSettingsDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            PopupStaggerItem(
+              index: 0,
+              child: ListenableBuilder(
+                listenable: widget.appState,
+                builder: (context, _) {
+                  final bool mapOn = widget.appState.runMapEnabled;
+                  final bool gpsOn = widget.appState.runLocationEnabled;
+                  final double goalKm = widget.appState.runTargetDistanceKm;
+                  final bool miles = widget.appState.runUseMiles;
+                  final String goalLabel = goalKm > 0
+                      ? '${widget.formatGoalAmount(miles ? goalKm / 1.609344 : goalKm)} ${miles ? "mi" : "km"}'
+                      : 'Goal';
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: BouncingWidget(
+                            key: const Key('run_ctrl_goal_btn'),
+                            onTap: () {
+                              Navigator.pop(context);
+                              widget.onOpenDistanceGoal();
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              decoration: BoxDecoration(
+                                color: goalKm > 0 ? widget.accent : widget.cardBg,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    goalKm > 0 ? Icons.flag_rounded : Icons.flag_outlined,
+                                    size: 18,
+                                    color: goalKm > 0 ? widget.onAccent : widget.textColor,
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    goalLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: goalKm > 0 ? widget.onAccent : widget.textColor,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: BouncingWidget(
+                            key: const Key('run_ctrl_map_btn'),
+                            onTap: widget.onToggleMap,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              decoration: BoxDecoration(
+                                color: mapOn ? widget.accent : widget.cardBg,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    mapOn ? Icons.map_rounded : Icons.map_outlined,
+                                    size: 18,
+                                    color: mapOn ? widget.onAccent : widget.textColor,
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    mapOn ? 'Map On' : 'Map Off',
+                                    style: TextStyle(
+                                      color: mapOn ? widget.onAccent : widget.textColor,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: BouncingWidget(
+                            key: const Key('run_ctrl_gps_btn'),
+                            onTap: widget.onToggleGps,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              decoration: BoxDecoration(
+                                color: gpsOn ? widget.accent : widget.cardBg,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    gpsOn ? Icons.gps_fixed_rounded : Icons.gps_off_rounded,
+                                    size: 18,
+                                    color: gpsOn ? widget.onAccent : widget.textColor,
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    gpsOn ? 'GPS On' : 'GPS Off',
+                                    style: TextStyle(
+                                      color: gpsOn ? widget.onAccent : widget.textColor,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
             PopupStaggerItem(
               index: 1,
               child: Text(

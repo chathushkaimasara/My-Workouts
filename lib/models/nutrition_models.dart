@@ -227,6 +227,7 @@ class NutritionSettings {
   final double weeklyRateKg; // Magnitude (0.0 for maintain; e.g. 0.5 for cut, 0.25 for bulk)
   final int? customTargetCalories;
   final int? customProteinGrams;
+  final int waterTargetMl;
 
   const NutritionSettings({
     this.goalType = NutritionGoalType.maintain,
@@ -234,6 +235,7 @@ class NutritionSettings {
     this.weeklyRateKg = 0.0,
     this.customTargetCalories,
     this.customProteinGrams,
+    this.waterTargetMl = 2500,
   });
 
   NutritionSettings copyWith({
@@ -244,6 +246,7 @@ class NutritionSettings {
     bool clearCustomTarget = false,
     int? customProteinGrams,
     bool clearCustomProtein = false,
+    int? waterTargetMl,
   }) =>
       NutritionSettings(
         goalType: goalType ?? this.goalType,
@@ -255,6 +258,7 @@ class NutritionSettings {
         customProteinGrams: clearCustomProtein
             ? null
             : (customProteinGrams ?? this.customProteinGrams),
+        waterTargetMl: waterTargetMl ?? this.waterTargetMl,
       );
 
   Map<String, dynamic> toJson() => {
@@ -265,6 +269,7 @@ class NutritionSettings {
           'customTargetCalories': customTargetCalories,
         if (customProteinGrams != null)
           'customProteinGrams': customProteinGrams,
+        'waterTargetMl': waterTargetMl,
       };
 
   factory NutritionSettings.fromJson(Map<String, dynamic> json) {
@@ -286,12 +291,17 @@ class NutritionSettings {
     final int? customProtein = (rawProtein is num && rawProtein.isFinite)
         ? rawProtein.toInt().clamp(20, 500)
         : null;
+    final rawWater = json['waterTargetMl'];
+    final int waterTarget = (rawWater is num && rawWater.isFinite)
+        ? rawWater.toInt().clamp(500, 10000)
+        : 2500;
     return NutritionSettings(
       goalType: goal,
       activityLevel: activity,
       weeklyRateKg: goal == NutritionGoalType.maintain ? 0.0 : rate,
       customTargetCalories: custom,
       customProteinGrams: customProtein,
+      waterTargetMl: waterTarget,
     );
   }
 }

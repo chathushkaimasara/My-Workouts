@@ -170,6 +170,18 @@ class _HomePageState extends State<HomePage> {
                   if (!mounted) return;
                   _showRenameDialog(context, d, isDark, dialogBg, textColor, alignment: align);
                 },
+                onNewWeightRecord: () {
+                  final Size size = MediaQuery.sizeOf(overlayContext);
+                  final Alignment align = size.width > 0 && size.height > 0
+                      ? Alignment(
+                          ((_menuPosition.dx / size.width) * 2.0 - 1.0).clamp(-1.0, 1.0),
+                          ((_menuPosition.dy / size.height) * 2.0 - 1.0).clamp(-1.0, 1.0),
+                        )
+                      : Alignment.center;
+                  _closeMenu();
+                  if (!mounted) return;
+                  _showQuickWeightRecordDialog(context, d, alignment: align);
+                },
                 onAddPicture: () {
                   _closeMenu();
                   _pickAndCropImage(d, isDark);
@@ -239,6 +251,27 @@ class _HomePageState extends State<HomePage> {
     if (day.imagePath != null && day.imagePath!.isNotEmpty) {
       _cropImage(day, day.imagePath!, isDark);
     }
+  }
+
+  void _showQuickWeightRecordDialog(
+    BuildContext context,
+    WorkoutDay day, {
+    Alignment alignment = Alignment.center,
+  }) {
+    final List<String> exercises = day.workouts
+        .where((w) => !w.isDivider && w.name.trim().isNotEmpty)
+        .map((w) => w.name.trim())
+        .toSet()
+        .toList();
+    showAnchoredGeneralDialog<void>(
+      context: context,
+      alignment: alignment,
+      builder: (_) => _QuickWeightRecordDialog(
+        appState: widget.appState,
+        dayName: day.name,
+        exercises: exercises,
+      ),
+    );
   }
 
   void _removeImage(WorkoutDay day) {
@@ -1531,6 +1564,7 @@ class _DayFloatingMenu extends StatelessWidget {
   final double blurIntensity;
   final Color textColor;
   final VoidCallback onRename;
+  final VoidCallback onNewWeightRecord;
   final VoidCallback onAddPicture;
   final VoidCallback onChangePicture;
   final VoidCallback onEditPicture;
@@ -1548,6 +1582,7 @@ class _DayFloatingMenu extends StatelessWidget {
     this.blurIntensity = 0.55,
     required this.textColor,
     required this.onRename,
+    required this.onNewWeightRecord,
     required this.onAddPicture,
     required this.onChangePicture,
     required this.onEditPicture,
@@ -1562,7 +1597,7 @@ class _DayFloatingMenu extends StatelessWidget {
     final screenWidth = screenSize.width;
     final ColorScheme scheme = Theme.of(context).colorScheme;
 
-    double menuHeight = hasImage ? 310.0 : 205.0;
+    double menuHeight = hasImage ? 360.0 : 255.0;
     final double maxTop = math.max(80.0, screenSize.height - menuHeight - 20.0);
     final double maxLeft = math.max(15.0, screenWidth - 235.0);
     double topPos = (position.dy - menuHeight - 15).clamp(80.0, maxTop);
@@ -1605,6 +1640,8 @@ class _DayFloatingMenu extends StatelessWidget {
             children: [
               _buildMenuItem(Icons.edit_outlined, 'Rename', textColor, onRename),
               Divider(height: 1, color: dividerColor),
+              _buildMenuItem(Icons.emoji_events_outlined, 'Weight record', textColor, onNewWeightRecord),
+              Divider(height: 1, color: dividerColor),
               
               if (hasImage) ...[
                 _buildMenuItem(Icons.image_outlined, 'Change picture', textColor, onChangePicture),
@@ -1640,6 +1677,318 @@ class _DayFloatingMenu extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _QuickWeightRecordDialog extends StatefulWidget {
+  final WorkoutState appState;
+  final String dayName;
+  final List<String> exercises;
+
+  const _QuickWeightRecordDialog({
+    required this.appState,
+    required this.dayName,
+    required this.exercises,
+  });
+
+  @override
+  State<_QuickWeightRecordDialog> createState() =>
+      _QuickWeightRecordDialogState();
+}
+
+class _QuickWeightRecordDialogState extends State<_QuickWeightRecordDialog> {
+  final TextEditingController _customExerciseCtrl = TextEditingController();
+  final TextEditingController _weightCtrl = TextEditingController();
+  final TextEditingController _repsCtrl = TextEditingController(text: '1');
+  final CraftErrorShakeController _shakeCtrl = CraftErrorShakeController();
+  String? _selectedExercise;
+  bool _useCustom = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.exercises.isNotEmpty) {
+      _selectedExercise = widget.exercises.first;
+    } else {
+      _useCustom = true;
+    }
+  }
+
+  @override
+  void dispose() {
+    _shakeCtrl.dispose();
+    _customExerciseCtrl.dispose();
+    _weightCtrl.dispose();
+    _repsCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.appState,
+      builder: (context, _) {
+        final bool isDark = widget.appState.isDarkMode;
+        final bool useMaterialYou = widget.appState.useMaterialYou;
+        final ColorScheme scheme = Theme.of(context).colorScheme;
+        final bool isPremiumBlack =
+            !useMaterialYou && widget.appState.themePresetId == 'default_black';
+        final Color dialogBg = isPremiumBlack
+            ? (isDark ? const Color(0xFF141416) : Colors.white)
+            : scheme.surfaceContainerHigh;
+        final Color fieldBg = isPremiumBlack
+            ? (isDark ? const Color(0xFF1E1E22) : const Color(0xFFF2F2F7))
+            : scheme.surfaceContainerHighest;
+        final Color textColor = isPremiumBlack
+            ? (isDark ? Colors.white : Colors.black)
+            : scheme.onSurface;
+        final Color subTextColor = isPremiumBlack
+            ? (isDark ? Colors.grey.shade400 : Colors.grey.shade600)
+            : scheme.onSurfaceVariant;
+        final Color accent = isPremiumBlack
+            ? (isDark ? Colors.white : Colors.black)
+            : scheme.primary;
+        final Color onAccent = isPremiumBlack
+            ? (isDark ? Colors.black : Colors.white)
+            : scheme.onPrimary;
+        final String unit = widget.appState.isKg ? 'kg' : 'lbs';
+
+        return AlertDialog(
+          backgroundColor: dialogBg,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: PopupStaggerItem(
+            index: 0,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'New Weight Record',
+                  style: TextStyle(color: textColor, fontWeight: FontWeight.bold, fontSize: 19),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  widget.dayName,
+                  style: TextStyle(color: subTextColor, fontSize: 12.5, fontWeight: FontWeight.w500),
+                ),
+              ],
+            ),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (widget.exercises.isNotEmpty) ...[
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final ex in widget.exercises)
+                        BouncingWidget(
+                          onTap: () => setState(() {
+                            _useCustom = false;
+                            _selectedExercise = ex;
+                          }),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: (!_useCustom && _selectedExercise == ex) ? accent : fieldBg,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Text(
+                              ex,
+                              style: TextStyle(
+                                color: (!_useCustom && _selectedExercise == ex)
+                                    ? onAccent
+                                    : textColor,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      BouncingWidget(
+                        onTap: () => setState(() => _useCustom = true),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: _useCustom ? accent : fieldBg,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Text(
+                            'Other',
+                            style: TextStyle(
+                              color: _useCustom ? onAccent : textColor,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (_useCustom) ...[
+                  TextField(
+                    key: const Key('quick_pr_custom_exercise'),
+                    controller: _customExerciseCtrl,
+                    style: TextStyle(color: textColor, fontSize: 14.5),
+                    cursorColor: accent,
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: fieldBg,
+                      hintText: 'Exercise name (e.g., Bench Press)',
+                      hintStyle: TextStyle(color: subTextColor, fontSize: 13),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                CraftErrorShake(
+                  controller: _shakeCtrl,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: TextField(
+                          key: const Key('quick_pr_weight_field'),
+                          controller: _weightCtrl,
+                          autofocus: !_useCustom,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          maxLength: 7,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                          ],
+                          onChanged: (_) => _shakeCtrl.clearError(),
+                          style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold),
+                          cursorColor: accent,
+                          decoration: InputDecoration(
+                            counterText: '',
+                            filled: true,
+                            fillColor: fieldBg,
+                            labelText: 'Weight',
+                            labelStyle: TextStyle(color: subTextColor, fontSize: 13),
+                            suffixText: unit,
+                            suffixStyle: TextStyle(color: subTextColor),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          key: const Key('quick_pr_reps_field'),
+                          controller: _repsCtrl,
+                          keyboardType: TextInputType.number,
+                          maxLength: 4,
+                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                          style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.bold),
+                          cursorColor: accent,
+                          decoration: InputDecoration(
+                            counterText: '',
+                            filled: true,
+                            fillColor: fieldBg,
+                            labelText: 'Reps',
+                            labelStyle: TextStyle(color: subTextColor, fontSize: 13),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final useKg in const [false, true]) ...[
+                      BouncingWidget(
+                        onTap: () {
+                          if (widget.appState.isKg != useKg) {
+                            widget.appState.toggleWeightUnit();
+                          }
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: widget.appState.isKg == useKg ? accent : fieldBg,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Text(
+                            useKg ? 'kg' : 'lbs',
+                            style: TextStyle(
+                              color: widget.appState.isKg == useKg ? onAccent : textColor,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            BouncingWidget(
+              onTap: () => Navigator.pop(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Text('Cancel', style: TextStyle(color: subTextColor, fontWeight: FontWeight.w600)),
+              ),
+            ),
+            BouncingWidget(
+              key: const Key('quick_pr_save_btn'),
+              onTap: () {
+                final String name = _useCustom
+                    ? _customExerciseCtrl.text.trim()
+                    : (_selectedExercise ?? '');
+                final double? weight = double.tryParse(_weightCtrl.text.trim());
+                if (name.isEmpty || weight == null || !weight.isFinite || weight <= 0 || weight > 2000.0) {
+                  _shakeCtrl.shake('Enter details');
+                  return;
+                }
+                final int reps = (int.tryParse(_repsCtrl.text.trim()) ?? 1).clamp(1, 1000);
+                final bool isPR = widget.appState.addWeightRecord(name, weight, unit, reps);
+                FocusManager.instance.primaryFocus?.unfocus();
+                Navigator.pop(context);
+                CraftToast.show(
+                  context,
+                  message: isPR
+                      ? 'New PR: $name ${weight == weight.roundToDouble() ? weight.toInt() : weight} $unit × $reps'
+                      : 'Saved: $name ${weight == weight.roundToDouble() ? weight.toInt() : weight} $unit × $reps',
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: accent,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Text('Save', style: TextStyle(color: onAccent, fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

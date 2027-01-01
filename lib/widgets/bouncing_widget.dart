@@ -159,6 +159,9 @@ class BouncyPlusFab extends StatefulWidget {
   final Color iconColor;
   final VoidCallback onTap;
   final double size;
+  final IconData icon;
+  final double iconSize;
+  final bool spinOnTap;
 
   const BouncyPlusFab({
     super.key,
@@ -166,6 +169,9 @@ class BouncyPlusFab extends StatefulWidget {
     required this.iconColor,
     required this.onTap,
     this.size = 60,
+    this.icon = Icons.add,
+    this.iconSize = 30,
+    this.spinOnTap = true,
   });
 
   @override
@@ -234,12 +240,14 @@ class _BouncyPlusFabState extends State<BouncyPlusFab>
         ],
       ),
       child: Center(
-        child: AnimatedRotation(
-          turns: _spinSteps * 0.25,
-          duration: const Duration(milliseconds: 280),
-          curve: Curves.easeOutBack,
-          child: Icon(Icons.add, color: widget.iconColor, size: 30),
-        ),
+        child: widget.spinOnTap
+            ? AnimatedRotation(
+                turns: _spinSteps * 0.25,
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutBack,
+                child: Icon(widget.icon, color: widget.iconColor, size: widget.iconSize),
+              )
+            : Icon(widget.icon, color: widget.iconColor, size: widget.iconSize),
       ),
     );
 

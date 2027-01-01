@@ -11,6 +11,7 @@ import '../widgets/bouncing_widget.dart';
 import '../widgets/frosted_surface.dart';
 import '../widgets/health_heart_icon.dart';
 import '../widgets/live_pulse_dot.dart';
+import '../widgets/service_connected_sheet.dart';
 
 class GoogleHealthPage extends StatefulWidget {
   final WorkoutState appState;
@@ -90,7 +91,17 @@ class _GoogleHealthPageState extends State<GoogleHealthPage> {
       );
       if (!mounted) return;
       await _refreshStatus();
+      if (!mounted) return;
       if (ok) {
+        await showServiceConnectedSheet(
+          context: context,
+          service: ConnectedServiceType.googleHealth,
+          isDark: widget.appState.isDarkMode,
+          isPremiumBlack: !widget.appState.useMaterialYou &&
+              widget.appState.themePresetId == 'default_black',
+          accentColor: Theme.of(context).colorScheme.primary,
+        );
+        if (!mounted) return;
         await widget.appState.syncHealthData(
           importUnmatchedWorkouts: _importWatchWorkouts,
           importWatchRuns: true,

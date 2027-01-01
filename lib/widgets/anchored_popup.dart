@@ -545,3 +545,41 @@ class _PopupStaggerItemState extends State<PopupStaggerItem>
     );
   }
 }
+
+/// Owns a [TextEditingController] inside a dialog route so disposal runs
+/// strictly in [State.dispose] after exit animations complete rather than
+/// prematurely when `Navigator.pop` resolves.
+class CraftDialogTextController extends StatefulWidget {
+  final String initialText;
+  final Widget Function(BuildContext context, TextEditingController controller)
+      builder;
+
+  const CraftDialogTextController({
+    super.key,
+    this.initialText = '',
+    required this.builder,
+  });
+
+  @override
+  State<CraftDialogTextController> createState() =>
+      _CraftDialogTextControllerState();
+}
+
+class _CraftDialogTextControllerState extends State<CraftDialogTextController> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialText);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _controller);
+}

@@ -4,6 +4,8 @@ import 'package:image_picker/image_picker.dart';
 import '../data/gemini_workout_agent.dart';
 import '../models/nutrition_models.dart';
 import '../state/workout_state.dart';
+import '../widgets/ai_thinking_animation.dart';
+import '../widgets/anchored_popup.dart';
 import '../widgets/bouncing_widget.dart';
 import '../widgets/high_craft_transitions.dart';
 import 'ai_workout_agent_sheet.dart';
@@ -38,8 +40,10 @@ class _FoodScannerPageState extends State<FoodScannerPage> {
 
   late MealCategory _meal;
   int _servings = 1;
+  int _detectedServings = 1;
+  String _servingUnit = '';
   String _mealName = '';
-  int _baseCalories = 0;
+  double _baseCalories = 0;
   double _baseProtein = 0;
   double _baseCarbs = 0;
   double _baseFat = 0;
@@ -62,11 +66,13 @@ class _FoodScannerPageState extends State<FoodScannerPage> {
     _result = res;
     _mealName = res.name;
     _meal = widget.initialMeal ?? res.suggestedMeal;
-    _servings = 1;
-    _baseCalories = res.calories;
-    _baseProtein = res.protein;
-    _baseCarbs = res.carbs;
-    _baseFat = res.fat;
+    _detectedServings = res.servings.clamp(1, 50);
+    _servings = _detectedServings;
+    _servingUnit = res.servingUnit.trim();
+    _baseCalories = res.calories / _detectedServings;
+    _baseProtein = res.protein / _detectedServings;
+    _baseCarbs = res.carbs / _detectedServings;
+    _baseFat = res.fat / _detectedServings;
   }
 
   Future<void> _pickAndScan(ImageSource source) async {
@@ -136,11 +142,14 @@ class _FoodScannerPageState extends State<FoodScannerPage> {
     required String initialValue,
     required String suffix,
     required void Function(double val) onSave,
+    BuildContext? anchorContext,
   }) {
-    final controller = TextEditingController(text: initialValue);
-    showDialog<void>(
+    showAnchoredGeneralDialog<void>(
       context: context,
-      builder: (dlgCtx) => AlertDialog(
+      anchorContext: anchorContext,
+      builder: (dlgCtx) => CraftDialogTextController(
+        initialText: initialValue,
+        builder: (ctrlCtx, controller) => AlertDialog(
         title: Text('Edit $title'),
         content: TextField(
           controller: controller,
@@ -149,31 +158,41 @@ class _FoodScannerPageState extends State<FoodScannerPage> {
           decoration: InputDecoration(suffixText: suffix),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dlgCtx),
-            child: const Text('Cancel'),
+          BouncingWidget(
+            pressedScale: 0.94,
+            onTap: () => Navigator.pop(dlgCtx),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Text('Cancel', style: TextStyle(fontWeight: FontWeight.w500)),
+            ),
           ),
-          TextButton(
-            onPressed: () {
+          BouncingWidget(
+            pressedScale: 0.94,
+            onTap: () {
               final v = double.tryParse(controller.text.trim());
               if (v != null && v.isFinite && v >= 0) {
                 setState(() => onSave(v));
               }
               Navigator.pop(dlgCtx);
             },
-            child: const Text('Save'),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Text('Save', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
           ),
         ],
       ),
-    ).whenComplete(controller.dispose);
+      ),
+    );
   }
 
-  void _openFixResultsDialog() {
+  void _openFixResultsDialog({BuildContext? anchorContext}) {
     if (_imageBytes == null) return;
-    final controller = TextEditingController();
-    showDialog<void>(
+    showAnchoredGeneralDialog<void>(
       context: context,
-      builder: (dlgCtx) => AlertDialog(
+      anchorContext: anchorContext,
+      builder: (dlgCtx) => CraftDialogTextController(
+        builder: (ctrlCtx, controller) => AlertDialog(
         title: const Text('Fix Results'),
         content: TextField(
           controller: controller,
@@ -184,12 +203,17 @@ class _FoodScannerPageState extends State<FoodScannerPage> {
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dlgCtx),
-            child: const Text('Cancel'),
+          BouncingWidget(
+            pressedScale: 0.94,
+            onTap: () => Navigator.pop(dlgCtx),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Text('Cancel', style: TextStyle(fontWeight: FontWeight.w500)),
+            ),
           ),
-          TextButton(
-            onPressed: () {
+          BouncingWidget(
+            pressedScale: 0.94,
+            onTap: () {
               final text = controller.text.trim();
               Navigator.pop(dlgCtx);
               if (text.isEmpty || _imageBytes == null) return;
@@ -199,11 +223,15 @@ class _FoodScannerPageState extends State<FoodScannerPage> {
               });
               _runAnalysis(_imageBytes!, correctionPrompt: text);
             },
-            child: const Text('Update'),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Text('Update', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
           ),
         ],
       ),
-    ).whenComplete(controller.dispose);
+      ),
+    );
   }
 
   void _saveMealAndClose() {
@@ -219,7 +247,7 @@ class _FoodScannerPageState extends State<FoodScannerPage> {
         dateKey: CalorieCalculator.dateKey(date),
         meal: _meal,
         name: _mealName.isNotEmpty ? _mealName : 'Scanned Meal',
-        servingLabel: 'scanned plate',
+        servingLabel: _servingUnit.isNotEmpty ? _servingUnit : 'scanned plate',
         servings: _servings.toDouble(),
         calories: totalCalories,
         protein: totalP,
@@ -236,278 +264,405 @@ class _FoodScannerPageState extends State<FoodScannerPage> {
   @override
   Widget build(BuildContext context) {
     final bool hasResult = _result != null && _imageBytes != null;
-    return hasResult ? _buildResultView(context) : _buildScannerView(context);
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 320),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, anim) => FadeTransition(
+        opacity: anim,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.04),
+            end: Offset.zero,
+          ).animate(anim),
+          child: child,
+        ),
+      ),
+      child: KeyedSubtree(
+        key: ValueKey('food_scan_view_$hasResult'),
+        child: hasResult ? _buildResultView(context) : _buildScannerView(context),
+      ),
+    );
   }
 
   Widget _buildScannerView(BuildContext context) {
     final double topPad = MediaQuery.paddingOf(context).top;
     final double bottomPad = MediaQuery.paddingOf(context).bottom;
-    final activeModel =
-        GeminiWorkoutAgent.optionFor(widget.appState.geminiModel);
 
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (_imageBytes != null)
-            Image.memory(_imageBytes!, fit: BoxFit.cover)
-          else
-            Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFF141416), Color(0xFF060608)],
-                ),
-              ),
-            ),
-          if (_imageBytes != null)
-            Container(color: Colors.black.withValues(alpha: 0.35)),
+    return ListenableBuilder(
+      listenable: widget.appState,
+      builder: (context, _) {
+        final activeModel =
+            GeminiWorkoutAgent.effectiveModelFor(widget.appState);
+        final bool visionSupported = activeModel.supportsVision;
 
-          // Top header
-          Positioned(
-            top: topPad + 10,
-            left: 14,
-            right: 14,
-            child: Row(
-              children: [
-                BouncingWidget(
-                  onTap: () => Navigator.pop(context),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.14),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: Colors.white,
-                      size: 18,
+        return Scaffold(
+          backgroundColor: Colors.black,
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (_imageBytes != null)
+                Image.memory(_imageBytes!, fit: BoxFit.cover)
+              else
+                Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFF141416), Color(0xFF060608)],
                     ),
                   ),
                 ),
-                const Expanded(
-                  child: Text(
-                    'Scanner',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                BouncingWidget(
-                  onTap: () => showGeminiModelPicker(
-                    context: context,
-                    appState: widget.appState,
-                  ),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.14),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.more_horiz_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+              if (_imageBytes != null)
+                Container(color: Colors.black.withValues(alpha: 0.35)),
 
-          // Viewfinder brackets
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 70),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: 248,
-                    height: 248,
-                    child: CustomPaint(
-                      painter: _ScannerBracketPainter(),
-                      child: Center(
-                        child: _isAnalyzing
-                            ? const Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  CircularProgressIndicator(
-                                    color: Colors.white,
-                                    strokeWidth: 2.5,
-                                  ),
-                                  SizedBox(height: 14),
-                                  Text(
-                                    'Analyzing meal...',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              )
-                            : (_imageBytes == null
-                                ? Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.restaurant_menu_rounded,
-                                        color:
-                                            Colors.white.withValues(alpha: 0.45),
-                                        size: 38,
-                                      ),
-                                      const SizedBox(height: 10),
-                                      Text(
-                                        'Frame your meal',
-                                        style: TextStyle(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.72),
-                                          fontSize: 14,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        activeModel.label,
-                                        style: TextStyle(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.45),
-                                          fontSize: 11.5,
-                                        ),
-                                      ),
-                                    ],
-                                  )
-                                : const SizedBox.shrink()),
-                      ),
-                    ),
-                  ),
-                  if (_errorMessage != null) ...[
-                    const SizedBox(height: 18),
-                    Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 28),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.redAccent.withValues(alpha: 0.22),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Text(
-                        _errorMessage!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
+              // Top header
+              Positioned(
+                top: topPad + 10,
+                left: 14,
+                right: 14,
+                child: Row(
+                  children: [
+                    BouncingWidget(
+                      onTap: () => Navigator.pop(context),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.14),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.arrow_back_ios_new_rounded,
                           color: Colors.white,
-                          fontSize: 12.5,
+                          size: 18,
+                        ),
+                      ),
+                    ),
+                    const Expanded(
+                      child: Text(
+                        'Scanner',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    BouncingWidget(
+                      onTap: () => showGeminiModelPicker(
+                        context: context,
+                        appState: widget.appState,
+                        visionMode: true,
+                      ),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.14),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.more_horiz_rounded,
+                          color: Colors.white,
+                          size: 20,
                         ),
                       ),
                     ),
                   ],
-                ],
+                ),
               ),
-            ),
-          ),
 
-          // Bottom controls matching reference scanner aesthetic
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: bottomPad + 22,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: Row(
+              // Viewfinder brackets
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 70),
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      BouncingWidget(
-                        onTap: () => _pickAndScan(ImageSource.camera),
-                        child: Container(
+                      SizedBox(
+                        width: 248,
+                        height: 248,
+                        child: CustomPaint(
+                          painter: _ScannerBracketPainter(),
+                          child: Center(
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 220),
+                              child: _isAnalyzing
+                                  ? AiThinkingAnimation(
+                                      key: const ValueKey('scanner_analyzing'),
+                                      size: 236,
+                                      badgeSize: 44,
+                                      gridCount: 15,
+                                      glyphColor: Colors.white,
+                                      maxGlyphOpacity: 0.56,
+                                      badgeColor:
+                                          Colors.black.withValues(alpha: 0.56),
+                                      badgeBorderColor:
+                                          Colors.white.withValues(alpha: 0.24),
+                                      iconColor: Colors.white,
+                                      icon: Icons.center_focus_strong_rounded,
+                                    )
+                                  : (!visionSupported
+                                    ? Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 18),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.visibility_off_outlined,
+                                              color: Colors.amber,
+                                              size: 34,
+                                            ),
+                                            const SizedBox(height: 10),
+                                            const Text(
+                                              'Not supported for scan',
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              '${activeModel.label} is text-only.',
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                color: Colors.white
+                                                    .withValues(alpha: 0.65),
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 12),
+                                            BouncingWidget(
+                                              key: const Key(
+                                                  'scanner_switch_model_btn'),
+                                              onTap: () =>
+                                                  showGeminiModelPicker(
+                                                context: context,
+                                                appState: widget.appState,
+                                                visionMode: true,
+                                              ),
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 14,
+                                                  vertical: 7,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.amber,
+                                                  borderRadius:
+                                                      BorderRadius.circular(16),
+                                                ),
+                                                child: const Text(
+                                                  'Switch Model',
+                                                  style: TextStyle(
+                                                    color: Colors.black,
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      )
+                                    : (_imageBytes == null
+                                        ? Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.restaurant_menu_rounded,
+                                                color: Colors.white
+                                                    .withValues(alpha: 0.45),
+                                                size: 38,
+                                              ),
+                                              const SizedBox(height: 10),
+                                              Text(
+                                                'Frame your meal',
+                                                style: TextStyle(
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.72),
+                                                  fontSize: 14,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                activeModel.label,
+                                                style: TextStyle(
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.45),
+                                                  fontSize: 11.5,
+                                                ),
+                                              ),
+                                            ],
+                                          )
+                                        : const SizedBox.shrink())),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (_isAnalyzing) ...[
+                        const SizedBox(height: 14),
+                        const Text(
+                          'Analyzing meal...',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                      if (_errorMessage != null) ...[
+                        const SizedBox(height: 18),
+                        Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 28),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 9,
+                            horizontal: 14,
+                            vertical: 10,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(20),
+                            color: Colors.redAccent.withValues(alpha: 0.22),
+                            borderRadius: BorderRadius.circular(14),
                           ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.center_focus_strong_rounded,
-                                color: Colors.black,
-                                size: 17,
-                              ),
-                              SizedBox(width: 6),
-                              Text(
-                                'Scan food',
-                                style: TextStyle(
-                                  color: Colors.black,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
+                          child: Text(
+                            _errorMessage!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.5,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      BouncingWidget(
-                        key: const Key('scanner_gallery_btn'),
-                        onTap: () => _pickAndScan(ImageSource.gallery),
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 9,
-                          ),
-                          child: Icon(
-                            Icons.photo_library_outlined,
-                            color: Colors.white,
-                            size: 19,
-                          ),
-                        ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
-                const SizedBox(height: 22),
-                BouncingWidget(
-                  key: const Key('scanner_shutter_btn'),
-                  onTap: () => _pickAndScan(ImageSource.camera),
-                  child: Container(
-                    width: 68,
-                    height: 68,
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 3),
-                    ),
-                    child: Container(
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
+              ),
+
+              // Bottom controls matching reference scanner aesthetic
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: bottomPad + 22,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          BouncingWidget(
+                            onTap: visionSupported
+                                ? () => _pickAndScan(ImageSource.camera)
+                                : () => showGeminiModelPicker(
+                                      context: context,
+                                      appState: widget.appState,
+                                      visionMode: true,
+                                    ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                color: visionSupported
+                                    ? Colors.white
+                                    : Colors.white.withValues(alpha: 0.35),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.center_focus_strong_rounded,
+                                    color: Colors.black,
+                                    size: 17,
+                                  ),
+                                  SizedBox(width: 6),
+                                  Text(
+                                    'Scan food',
+                                    style: TextStyle(
+                                      color: Colors.black,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          BouncingWidget(
+                            key: const Key('scanner_gallery_btn'),
+                            onTap: visionSupported
+                                ? () => _pickAndScan(ImageSource.gallery)
+                                : () => showGeminiModelPicker(
+                                      context: context,
+                                      appState: widget.appState,
+                                      visionMode: true,
+                                    ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 9,
+                              ),
+                              child: Icon(
+                                Icons.photo_library_outlined,
+                                color: visionSupported
+                                    ? Colors.white
+                                    : Colors.white.withValues(alpha: 0.35),
+                                size: 19,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 22),
+                    BouncingWidget(
+                      key: const Key('scanner_shutter_btn'),
+                      onTap: visionSupported
+                          ? () => _pickAndScan(ImageSource.camera)
+                          : () => showGeminiModelPicker(
+                                context: context,
+                                appState: widget.appState,
+                                visionMode: true,
+                              ),
+                      child: Opacity(
+                        opacity: visionSupported ? 1.0 : 0.35,
+                        child: Container(
+                          width: 68,
+                          height: 68,
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 3),
+                          ),
+                          child: Container(
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -583,57 +738,100 @@ class _FoodScannerPageState extends State<FoodScannerPage> {
                         ),
                       ),
                     ),
-                    // Floating ingredient calorie callouts
-                    for (final item in res.items)
-                      Positioned(
-                        left: (item.x * constraints.maxWidth - 46)
-                            .clamp(12.0, constraints.maxWidth - 118.0),
-                        top: (item.y * (photoH - topPad) + topPad)
-                            .clamp(topPad + 54.0, photoH - 52.0),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 11,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.92),
-                            borderRadius: BorderRadius.circular(14),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.16),
-                                blurRadius: 10,
+                    // Floating ingredient calorie callouts (scaled relative to detected count)
+                    for (int i = 0; i < res.items.length; i++)
+                      Builder(
+                        builder: (_) {
+                          final item = res.items[i];
+                          final double scaledItemKcal =
+                              (item.calories / _detectedServings) * _servings;
+                          return Positioned(
+                            left: (item.x * constraints.maxWidth - 46)
+                                .clamp(12.0, constraints.maxWidth - 118.0),
+                            top: (item.y * (photoH - topPad) + topPad)
+                                .clamp(topPad + 54.0, photoH - 58.0),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 6,
                               ),
-                            ],
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                item.name,
-                                style: const TextStyle(
-                                  color: Colors.black,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.94),
+                                borderRadius: BorderRadius.circular(16),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.16),
+                                    blurRadius: 10,
+                                  ),
+                                ],
                               ),
-                              Text(
-                                '${(item.calories * _servings).round()}',
-                                style: const TextStyle(
-                                  color: Colors.black87,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    item.name,
+                                    style: const TextStyle(
+                                      color: Colors.black,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${scaledItemKcal.round()}',
+                                    style: const TextStyle(
+                                      color: Colors.black87,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                        ),
+                            ),
+                          );
+                        },
                       ),
 
                     if (_isAnalyzing)
-                      Container(
-                        color: Colors.black.withValues(alpha: 0.45),
-                        child: const Center(
-                          child: CircularProgressIndicator(color: Colors.white),
+                      Positioned.fill(
+                        child: Container(
+                          color: Colors.black.withValues(alpha: 0.54),
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 16,
+                          ),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final double maxSide = constraints.maxWidth <
+                                      constraints.maxHeight - 40
+                                  ? constraints.maxWidth
+                                  : constraints.maxHeight - 40;
+                              final double matrixSize =
+                                  maxSide.clamp(160.0, 340.0);
+                              return FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: AiThinkingAnimation(
+                                  size: matrixSize,
+                                  badgeSize: 64,
+                                  gridCount: 17,
+                                  glyphColor: Colors.white,
+                                  maxGlyphOpacity: 0.58,
+                                  badgeColor:
+                                      Colors.black.withValues(alpha: 0.58),
+                                  badgeBorderColor:
+                                      Colors.white.withValues(alpha: 0.24),
+                                  iconColor: Colors.white,
+                                  useFlexMascot: true,
+                                  flexStyle: FlexThinkingStyle.eat,
+                                  label: 'Updating results...',
+                                  labelColor: Colors.white,
+                                  labelGap: 8,
+                                  labelFontSize: 13.5,
+                                  labelFontWeight: FontWeight.w600,
+                                ),
+                              );
+                            },
+                          ),
                         ),
                       ),
 
@@ -763,52 +961,85 @@ class _FoodScannerPageState extends State<FoodScannerPage> {
                               ),
                               const SizedBox(width: 12),
                               // Servings stepper
-                              Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: textColor.withValues(alpha: 0.14),
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(24),
+                                      border: Border.all(
+                                        color: textColor.withValues(alpha: 0.14),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        BouncingWidget(
+                                          pressedScale: 0.86,
+                                          onTap: () {
+                                            if (_servings > 1) {
+                                              HapticFeedback.selectionClick();
+                                              setState(() => _servings--);
+                                            }
+                                          },
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(10),
+                                            child: Icon(
+                                              Icons.remove_rounded,
+                                              color: textColor,
+                                              size: 18,
+                                            ),
+                                          ),
+                                        ),
+                                        Text(
+                                          '$_servings',
+                                          key: const Key('scanner_servings_count'),
+                                          style: TextStyle(
+                                            color: textColor,
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        BouncingWidget(
+                                          pressedScale: 0.86,
+                                          onTap: () {
+                                            if (_servings < 50) {
+                                              HapticFeedback.selectionClick();
+                                              setState(() => _servings++);
+                                            }
+                                          },
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(10),
+                                            child: Icon(
+                                              Icons.add_rounded,
+                                              color: textColor,
+                                              size: 18,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    IconButton(
-                                      visualDensity: VisualDensity.compact,
-                                      icon: Icon(
-                                        Icons.remove_rounded,
-                                        color: textColor,
-                                        size: 18,
+                                  if (_servingUnit.isNotEmpty) ...[
+                                    const SizedBox(height: 3),
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 6),
+                                      child: Text(
+                                        _servings == 1
+                                            ? _servingUnit
+                                            : (_servingUnit.endsWith('s')
+                                                ? _servingUnit
+                                                : '${_servingUnit}s'),
+                                        style: TextStyle(
+                                          color: subTextColor,
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w500,
+                                        ),
                                       ),
-                                      onPressed: () {
-                                        if (_servings > 1) {
-                                          setState(() => _servings--);
-                                        }
-                                      },
-                                    ),
-                                    Text(
-                                      '$_servings',
-                                      style: TextStyle(
-                                        color: textColor,
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    IconButton(
-                                      visualDensity: VisualDensity.compact,
-                                      icon: Icon(
-                                        Icons.add_rounded,
-                                        color: textColor,
-                                        size: 18,
-                                      ),
-                                      onPressed: () {
-                                        if (_servings < 20) {
-                                          setState(() => _servings++);
-                                        }
-                                      },
                                     ),
                                   ],
-                                ),
+                                ],
                               ),
                             ],
                           ),
@@ -826,12 +1057,13 @@ class _FoodScannerPageState extends State<FoodScannerPage> {
                                   tileBg: tileBg,
                                   textColor: textColor,
                                   subTextColor: subTextColor,
-                                  onTap: () => _editMacro(
+                                  onTap: (ctx) => _editMacro(
                                     title: 'Calories',
-                                    initialValue: _baseCalories.toString(),
+                                    initialValue: _baseCalories.round().toString(),
                                     suffix: 'kcal',
                                     onSave: (v) =>
-                                        _baseCalories = v.round().clamp(0, 10000),
+                                        _baseCalories = v.clamp(0, 10000),
+                                    anchorContext: ctx,
                                   ),
                                 ),
                               ),
@@ -845,12 +1077,13 @@ class _FoodScannerPageState extends State<FoodScannerPage> {
                                   tileBg: tileBg,
                                   textColor: textColor,
                                   subTextColor: subTextColor,
-                                  onTap: () => _editMacro(
+                                  onTap: (ctx) => _editMacro(
                                     title: 'Carbs',
                                     initialValue:
                                         _baseCarbs.toStringAsFixed(0),
                                     suffix: 'g',
                                     onSave: (v) => _baseCarbs = v.clamp(0, 1000),
+                                    anchorContext: ctx,
                                   ),
                                 ),
                               ),
@@ -868,13 +1101,14 @@ class _FoodScannerPageState extends State<FoodScannerPage> {
                                   tileBg: tileBg,
                                   textColor: textColor,
                                   subTextColor: subTextColor,
-                                  onTap: () => _editMacro(
+                                  onTap: (ctx) => _editMacro(
                                     title: 'Protein',
                                     initialValue:
                                         _baseProtein.toStringAsFixed(0),
                                     suffix: 'g',
                                     onSave: (v) =>
                                         _baseProtein = v.clamp(0, 500),
+                                    anchorContext: ctx,
                                   ),
                                 ),
                               ),
@@ -888,11 +1122,12 @@ class _FoodScannerPageState extends State<FoodScannerPage> {
                                   tileBg: tileBg,
                                   textColor: textColor,
                                   subTextColor: subTextColor,
-                                  onTap: () => _editMacro(
+                                  onTap: (ctx) => _editMacro(
                                     title: 'Fats',
                                     initialValue: _baseFat.toStringAsFixed(0),
                                     suffix: 'g',
                                     onSave: (v) => _baseFat = v.clamp(0, 500),
+                                    anchorContext: ctx,
                                   ),
                                 ),
                               ),
@@ -905,7 +1140,7 @@ class _FoodScannerPageState extends State<FoodScannerPage> {
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
                               color: tileBg,
-                              borderRadius: BorderRadius.circular(18),
+                              borderRadius: BorderRadius.circular(22),
                             ),
                             child: Row(
                               children: [
@@ -982,9 +1217,12 @@ class _FoodScannerPageState extends State<FoodScannerPage> {
                     child: Row(
                       children: [
                         Expanded(
-                          child: BouncingWidget(
-                            onTap: _isAnalyzing ? null : _openFixResultsDialog,
-                            child: Container(
+                          child: Builder(
+                            builder: (fixCtx) => BouncingWidget(
+                              onTap: _isAnalyzing
+                                  ? null
+                                  : () => _openFixResultsDialog(anchorContext: fixCtx),
+                              child: Container(
                               padding: const EdgeInsets.symmetric(vertical: 14),
                               decoration: BoxDecoration(
                                 color: Colors.transparent,
@@ -1013,6 +1251,7 @@ class _FoodScannerPageState extends State<FoodScannerPage> {
                                 ],
                               ),
                             ),
+                          ),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -1060,7 +1299,7 @@ class _MacroResultTile extends StatelessWidget {
   final Color tileBg;
   final Color textColor;
   final Color subTextColor;
-  final VoidCallback onTap;
+  final ValueChanged<BuildContext> onTap;
 
   const _MacroResultTile({
     required this.icon,
@@ -1078,12 +1317,12 @@ class _MacroResultTile extends StatelessWidget {
     return BouncingWidget(
       pressedScale: 0.97,
       releaseOvershoot: 1.0,
-      onTap: onTap,
+      onTap: () => onTap(context),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         decoration: BoxDecoration(
           color: tileBg,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(22),
         ),
         child: Row(
           children: [

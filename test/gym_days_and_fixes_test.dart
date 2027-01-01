@@ -255,25 +255,34 @@ void main() {
       final double legDayY = tester.getTopLeft(find.text('Leg Day')).dy;
       expect(fullBodyY, lessThan(legDayY));
 
-      // Open Settings and toggle Calendar Schedule Sorting OFF
+      // Open Settings -> Homescreen and toggle Calendar Schedule Sorting OFF
       await tester.pumpWidget(MaterialApp(home: SettingsPage(appState: state)));
       await tester.pump(const Duration(milliseconds: 300));
 
       await tester.scrollUntilVisible(
-        find.byKey(const Key('settings_toggle_calendar_sort')),
+        find.byKey(const Key('settings_homescreen_row')),
         220,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, 180));
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 220));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings_homescreen_row')));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('settings_toggle_calendar_sort')));
       await tester.pump(const Duration(milliseconds: 300));
       expect(state.calendarSortEnabled, isFalse);
 
+      // Pop subpage so the next MaterialApp replacement shows HomePage cleanly
+      Navigator.of(
+        tester.element(find.byKey(const Key('settings_toggle_calendar_sort'))),
+      ).pop();
+      await tester.pumpAndSettle();
+
       // Return to HomePage: original order (Leg Day before Full Body #4) is restored
       await tester.pumpWidget(
         MaterialApp(
+          key: UniqueKey(),
           theme: ThemeData.dark().copyWith(
             colorScheme: const ColorScheme.dark(primary: oceanPrimary),
           ),

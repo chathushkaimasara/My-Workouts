@@ -6,6 +6,7 @@ import '../data/gemini_workout_agent.dart';
 import '../models/nutrition_models.dart';
 import '../state/workout_state.dart';
 import '../widgets/anchored_popup.dart';
+import '../widgets/animated_entrance.dart';
 import '../widgets/body_profile_dialog.dart';
 import '../widgets/bouncing_widget.dart';
 import '../widgets/high_craft_transitions.dart';
@@ -32,6 +33,7 @@ class _NutritionPageState extends State<NutritionPage> {
   static const Color _proteinColor = Color(0xFF3B82F6);
   static const Color _carbsColor = Color(0xFF22C55E);
   static const Color _fatColor = Color(0xFFF59E0B);
+  static const Color _waterColor = Color(0xFF38BDF8);
 
   @override
   void initState() {
@@ -71,6 +73,7 @@ class _NutritionPageState extends State<NutritionPage> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      sheetAnimationStyle: craftSheetAnimationStyle,
       builder: (_) => _CalorieCalculatorSheet(appState: widget.appState),
     );
   }
@@ -81,10 +84,301 @@ class _NutritionPageState extends State<NutritionPage> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      sheetAnimationStyle: craftSheetAnimationStyle,
       builder: (_) => _AddFoodSheet(
         appState: widget.appState,
         date: _selectedDate,
         initialMeal: meal,
+      ),
+    );
+  }
+
+  Future<void> _openDatePicker() async {
+    HapticFeedback.selectionClick();
+    final bool isDark = widget.appState.isDarkMode;
+    final bool useMaterialYou = widget.appState.useMaterialYou;
+    final bool isPremiumBlack =
+        !useMaterialYou && widget.appState.themePresetId == 'default_black';
+    final DateTime now = DateTime.now();
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(2020, 1, 1),
+      lastDate: DateTime(now.year, now.month, now.day).add(const Duration(days: 30)),
+      builder: (ctx, child) {
+        final Widget themed = !isPremiumBlack
+            ? child!
+            : Theme(
+                data: Theme.of(ctx).copyWith(
+                  colorScheme: isDark
+                      ? const ColorScheme.dark(
+                          primary: Colors.white,
+                          onPrimary: Colors.black,
+                          surface: Color(0xFF141416),
+                          onSurface: Colors.white,
+                        )
+                      : const ColorScheme.light(
+                          primary: Colors.black,
+                          onPrimary: Colors.white,
+                          surface: Colors.white,
+                          onSurface: Colors.black,
+                        ),
+                ),
+                child: child!,
+              );
+        return TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0.92, end: 1.0),
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutBack,
+          builder: (_, scale, c) => Transform.scale(scale: scale, child: c),
+          child: themed,
+        );
+      },
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _selectedDate = DateTime(picked.year, picked.month, picked.day);
+      });
+    }
+  }
+
+  void _openWaterTargetDialog({BuildContext? anchorContext}) {
+    HapticFeedback.selectionClick();
+    final int currentTarget = widget.appState.nutritionSettings.waterTargetMl;
+    final bool isDark = widget.appState.isDarkMode;
+    final bool useMaterialYou = widget.appState.useMaterialYou;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final bool isPremiumBlack =
+        !useMaterialYou && widget.appState.themePresetId == 'default_black';
+    final Color dialogBg = isPremiumBlack
+        ? (isDark ? const Color(0xFF141416) : Colors.white)
+        : scheme.surfaceContainerHigh;
+    final Color textColor = isPremiumBlack
+        ? (isDark ? Colors.white : Colors.black)
+        : scheme.onSurface;
+    final Color subTextColor = isPremiumBlack
+        ? (isDark ? const Color(0xFF8E8E93) : const Color(0xFF6E6E73))
+        : scheme.onSurfaceVariant;
+    final Color fieldBg = isPremiumBlack
+        ? (isDark ? const Color(0xFF1E1E22) : const Color(0xFFF2F2F7))
+        : scheme.surfaceContainerHighest;
+
+    showAnchoredGeneralDialog<void>(
+      context: context,
+      anchorContext: anchorContext,
+      builder: (dlgCtx) => CraftDialogTextController(
+        initialText: currentTarget.toString(),
+        builder: (ctrlCtx, controller) => StatefulBuilder(
+          builder: (ctx, setDlgState) => AlertDialog(
+          backgroundColor: dialogBg,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+          title: Text(
+            'Daily Water Target',
+            style: TextStyle(color: textColor, fontWeight: FontWeight.bold),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final preset in const [1500, 2000, 2500, 3000, 3500, 4000])
+                    BouncingWidget(
+                      onTap: () {
+                        setDlgState(() => controller.text = preset.toString());
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: controller.text.trim() == preset.toString()
+                              ? _waterColor
+                              : fieldBg,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Text(
+                          '${preset % 1000 == 0 ? (preset ~/ 1000) : (preset / 1000).toStringAsFixed(1)}L',
+                          style: TextStyle(
+                            color: controller.text.trim() == preset.toString()
+                                ? Colors.black
+                                : textColor,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                key: const Key('water_target_dialog_field'),
+                controller: controller,
+                keyboardType: TextInputType.number,
+                maxLength: 5,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                onChanged: (_) => setDlgState(() {}),
+                style: TextStyle(color: textColor, fontSize: 16),
+                cursorColor: _waterColor,
+                decoration: InputDecoration(
+                  counterText: '',
+                  filled: true,
+                  fillColor: fieldBg,
+                  hintText: 'e.g., 2800',
+                  hintStyle: TextStyle(color: subTextColor, fontSize: 13),
+                  suffixText: 'ml',
+                  suffixStyle: TextStyle(color: subTextColor),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            BouncingWidget(
+              pressedScale: 0.94,
+              onTap: () => Navigator.pop(dlgCtx),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text('Cancel', style: TextStyle(color: subTextColor, fontWeight: FontWeight.w500)),
+              ),
+            ),
+            BouncingWidget(
+              key: const Key('water_target_save_btn'),
+              pressedScale: 0.94,
+              onTap: () {
+                final int? ml = int.tryParse(controller.text.trim());
+                if (ml != null && ml >= 500 && ml <= 10000) {
+                  widget.appState.updateNutritionSettings(
+                    widget.appState.nutritionSettings.copyWith(waterTargetMl: ml),
+                  );
+                  CraftToast.show(context, message: 'Water target updated');
+                  Navigator.pop(dlgCtx);
+                }
+              },
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Text(
+                  'Save',
+                  style: TextStyle(
+                    color: _waterColor,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        ),
+      ),
+    );
+  }
+
+  void _openCustomWaterSheet(int currentMl, {BuildContext? anchorContext}) {
+    HapticFeedback.selectionClick();
+    final bool isDark = widget.appState.isDarkMode;
+    final bool useMaterialYou = widget.appState.useMaterialYou;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final bool isPremiumBlack =
+        !useMaterialYou && widget.appState.themePresetId == 'default_black';
+    final Color dialogBg = isPremiumBlack
+        ? (isDark ? const Color(0xFF141416) : Colors.white)
+        : scheme.surfaceContainerHigh;
+    final Color textColor = isPremiumBlack
+        ? (isDark ? Colors.white : Colors.black)
+        : scheme.onSurface;
+    final Color subTextColor = isPremiumBlack
+        ? (isDark ? const Color(0xFF8E8E93) : const Color(0xFF6E6E73))
+        : scheme.onSurfaceVariant;
+    final Color fieldBg = isPremiumBlack
+        ? (isDark ? const Color(0xFF1E1E22) : const Color(0xFFF2F2F7))
+        : scheme.surfaceContainerHighest;
+
+    showAnchoredGeneralDialog<void>(
+      context: context,
+      anchorContext: anchorContext,
+      builder: (dlgCtx) => CraftDialogTextController(
+        builder: (ctrlCtx, controller) => AlertDialog(
+        backgroundColor: dialogBg,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Text(
+          'Add Water',
+          style: TextStyle(color: textColor, fontWeight: FontWeight.bold),
+        ),
+        content: TextField(
+          key: const Key('custom_water_ml_field'),
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          maxLength: 5,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          style: TextStyle(color: textColor, fontSize: 16),
+          cursorColor: _waterColor,
+          decoration: InputDecoration(
+            counterText: '',
+            filled: true,
+            fillColor: fieldBg,
+            hintText: 'Amount to add (e.g., 350)',
+            hintStyle: TextStyle(color: subTextColor, fontSize: 13),
+            suffixText: 'ml',
+            suffixStyle: TextStyle(color: subTextColor),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(18),
+              borderSide: BorderSide.none,
+            ),
+          ),
+        ),
+        actions: [
+          if (currentMl > 0)
+            BouncingWidget(
+              pressedScale: 0.94,
+              onTap: () {
+                widget.appState.setWaterForDate(_selectedDate, 0);
+                Navigator.pop(dlgCtx);
+              },
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Text(
+                  'Reset',
+                  style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w500),
+                ),
+              ),
+            ),
+          BouncingWidget(
+            pressedScale: 0.94,
+            onTap: () => Navigator.pop(dlgCtx),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Text('Cancel', style: TextStyle(color: subTextColor, fontWeight: FontWeight.w500)),
+            ),
+          ),
+          BouncingWidget(
+            pressedScale: 0.94,
+            onTap: () {
+              final int? ml = int.tryParse(controller.text.trim());
+              if (ml != null && ml > 0) {
+                widget.appState.addWater(_selectedDate, ml);
+              }
+              Navigator.pop(dlgCtx);
+            },
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Text(
+                'Add',
+                style: TextStyle(
+                  color: _waterColor,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
       ),
     );
   }
@@ -95,6 +389,7 @@ class _NutritionPageState extends State<NutritionPage> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      sheetAnimationStyle: craftSheetAnimationStyle,
       builder: (_) => _EditEntrySheet(
         appState: widget.appState,
         entry: entry,
@@ -132,6 +427,7 @@ class _NutritionPageState extends State<NutritionPage> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      sheetAnimationStyle: craftSheetAnimationStyle,
       builder: (_) => _CustomProteinSheet(
         appState: widget.appState,
         onLog: (grams, calories, label) =>
@@ -210,8 +506,46 @@ class _NutritionPageState extends State<NutritionPage> {
         final double topPad = MediaQuery.paddingOf(context).top;
         final double bottomPad = MediaQuery.paddingOf(context).bottom;
 
+        final Color invertedAccent = isPremiumBlack
+            ? (isDark ? Colors.black : Colors.white)
+            : scheme.onPrimary;
+
         return Scaffold(
           backgroundColor: bgColor,
+          floatingActionButton: IgnorePointer(
+            ignoring: !widget.appState.aiAgentEnabled,
+            child: AnimatedScale(
+              scale: widget.appState.aiAgentEnabled ? 1.0 : 0.0,
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutBack,
+              child: AnimatedOpacity(
+                opacity: widget.appState.aiAgentEnabled ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 180),
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    bottom: widget.showBackButton ? 16 : 74,
+                  ),
+                  child: BouncyPlusFab(
+                    key: const Key('nutrition_scan_btn'),
+                    backgroundColor: accent,
+                    iconColor: invertedAccent,
+                    icon: Icons.center_focus_strong_rounded,
+                    iconSize: 27,
+                    spinOnTap: false,
+                    onTap: () => Navigator.push(
+                      context,
+                      buildSlidePageRoute(
+                        builder: (_) => FoodScannerPage(
+                          appState: widget.appState,
+                          targetDate: _selectedDate,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
           body: CustomScrollView(
             physics: const BouncingScrollPhysics(
               parent: AlwaysScrollableScrollPhysics(),
@@ -250,62 +584,54 @@ class _NutritionPageState extends State<NutritionPage> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if (widget.appState.aiAgentEnabled) ...[
-                        BouncingWidget(
-                          key: const Key('nutrition_scan_btn'),
-                          onTap: () => Navigator.push(
-                            context,
-                            buildSlidePageRoute(
-                              builder: (_) => FoodScannerPage(
-                                appState: widget.appState,
-                                targetDate: _selectedDate,
-                              ),
-                            ),
-                          ),
-                          child: SizedBox(
-                            width: 40,
-                            height: 40,
-                            child: Icon(
-                              Icons.center_focus_strong_rounded,
-                              color: textColor,
-                              size: 21,
-                            ),
-                          ),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        switchInCurve: Curves.easeOutBack,
+                        transitionBuilder: (child, anim) => ScaleTransition(
+                          scale: anim,
+                          child: FadeTransition(opacity: anim, child: child),
                         ),
-                        BouncingWidget(
-                          key: const Key('nutrition_ai_btn'),
-                          onTap: () => Navigator.push(
-                            context,
-                            buildSlidePageRoute(
-                              builder: (_) => AiWorkoutAgentPage(
-                                appState: widget.appState,
-                                mode: AiAgentMode.nutrition,
+                        child: widget.appState.aiAgentEnabled
+                            ? Padding(
+                                key: const ValueKey('nutrition_ai_btn_on'),
+                                padding: const EdgeInsets.only(right: 4),
+                                child: BouncingWidget(
+                                  key: const Key('nutrition_ai_btn'),
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    buildSlidePageRoute(
+                                      builder: (_) => AiWorkoutAgentPage(
+                                        appState: widget.appState,
+                                        mode: AiAgentMode.nutrition,
+                                      ),
+                                    ),
+                                  ),
+                                  child: SizedBox(
+                                    width: 40,
+                                    height: 40,
+                                    child: Icon(
+                                      Icons.auto_awesome_rounded,
+                                      color: textColor,
+                                      size: 21,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : const SizedBox.shrink(
+                                key: ValueKey('nutrition_ai_btn_off'),
                               ),
-                            ),
-                          ),
-                          child: SizedBox(
-                            width: 40,
-                            height: 40,
-                            child: Icon(
-                              Icons.auto_awesome_rounded,
-                              color: textColor,
-                              size: 21,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                      ],
+                      ),
                       BouncingWidget(
                         key: const Key('nutrition_goal_btn'),
                         onTap: _openCalculatorSheet,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 11,
-                            vertical: 7,
+                            horizontal: 13,
+                            vertical: 8,
                           ),
                           decoration: BoxDecoration(
                             color: cardColor,
-                            borderRadius: BorderRadius.circular(18),
+                            borderRadius: BorderRadius.circular(22),
                             border:
                                 Border.all(color: hairlineColor, width: 0.8),
                           ),
@@ -355,12 +681,42 @@ class _NutritionPageState extends State<NutritionPage> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        _formatDateLabel(_selectedDate),
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
+                      BouncingWidget(
+                        key: const Key('nutrition_date_picker_btn'),
+                        onTap: _openDatePicker,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 13,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: cardColor,
+                            borderRadius: BorderRadius.circular(20),
+                            border:
+                                Border.all(color: hairlineColor, width: 0.8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.calendar_today_rounded,
+                                color: subTextColor,
+                                size: 13.5,
+                              ),
+                              const SizedBox(width: 7),
+                              CraftStateSwap(
+                                child: Text(
+                                  _formatDateLabel(_selectedDate),
+                                  key: ValueKey(_formatDateLabel(_selectedDate)),
+                                  style: TextStyle(
+                                    color: textColor,
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -385,11 +741,16 @@ class _NutritionPageState extends State<NutritionPage> {
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Container(
+                  child: AnimatedEntrance(
+                    index: 0,
+                    delay: const Duration(milliseconds: 40),
+                    slideOffset: 14,
+                    child: RepaintBoundary(
+                    child: Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
                       color: cardColor,
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(28),
                       border: Border.all(color: hairlineColor, width: 0.8),
                     ),
                     child: Column(
@@ -417,27 +778,31 @@ class _NutritionPageState extends State<NutritionPage> {
                                       child: Column(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Text(
-                                            _formatNum(remaining.abs()),
-                                            key: const Key(
-                                              'nutrition_remaining_kcal',
-                                            ),
-                                            style: TextStyle(
-                                              color: isOver
-                                                  ? const Color(0xFFEF4444)
-                                                  : textColor,
-                                              fontSize: 22,
-                                              fontWeight: FontWeight.bold,
-                                              fontFeatures: const [
-                                                FontFeature.tabularFigures(),
-                                              ],
+                                          MicroValueSwitcher(
+                                            key: const Key('nutrition_remaining_kcal'),
+                                            child: Text(
+                                              _formatNum(remaining.abs()),
+                                              key: ValueKey('rem_${remaining.abs()}_$isOver'),
+                                              style: TextStyle(
+                                                color: isOver
+                                                    ? const Color(0xFFEF4444)
+                                                    : textColor,
+                                                fontSize: 22,
+                                                fontWeight: FontWeight.bold,
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures(),
+                                                ],
+                                              ),
                                             ),
                                           ),
-                                          Text(
-                                            isOver ? 'over' : 'left',
-                                            style: TextStyle(
-                                              color: subTextColor,
-                                              fontSize: 11.5,
+                                          CraftStateSwap(
+                                            child: Text(
+                                              isOver ? 'over' : 'left',
+                                              key: ValueKey('nutrition_rem_lbl_$isOver'),
+                                              style: TextStyle(
+                                                color: subTextColor,
+                                                fontSize: 11.5,
+                                              ),
                                             ),
                                           ),
                                         ],
@@ -465,14 +830,17 @@ class _NutritionPageState extends State<NutritionPage> {
                                       decoration: BoxDecoration(
                                         color:
                                             textColor.withValues(alpha: 0.07),
-                                        borderRadius: BorderRadius.circular(12),
+                                        borderRadius: BorderRadius.circular(16),
                                       ),
-                                      child: Text(
-                                        _goalBadgeLabel(plan),
-                                        style: TextStyle(
-                                          color: textColor,
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w600,
+                                      child: CraftStateSwap(
+                                        child: Text(
+                                          _goalBadgeLabel(plan),
+                                          key: ValueKey(_goalBadgeLabel(plan)),
+                                          style: TextStyle(
+                                            color: textColor,
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -546,34 +914,39 @@ class _NutritionPageState extends State<NutritionPage> {
                         ),
                         if (plan.usingEstimatedProfile) ...[
                           const SizedBox(height: 14),
-                          BouncingWidget(
-                            onTap: () => showBodyProfileDialog(
-                              context: context,
-                              appState: widget.appState,
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.person_outline_rounded,
-                                  size: 14,
-                                  color: subTextColor,
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  'Add weight, height & age for exact targets',
-                                  style: TextStyle(
+                          Builder(
+                            builder: (profCtx) => BouncingWidget(
+                              onTap: () => showBodyProfileDialog(
+                                context: context,
+                                appState: widget.appState,
+                                anchorContext: profCtx,
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.person_outline_rounded,
+                                    size: 14,
                                     color: subTextColor,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    'Add weight, height & age for exact targets',
+                                    style: TextStyle(
+                                      color: subTextColor,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],
                       ],
                     ),
+                  ),
+                  ),
                   ),
                 ),
               ),
@@ -584,7 +957,12 @@ class _NutritionPageState extends State<NutritionPage> {
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: _ProteinTrackerCard(
+                  child: AnimatedEntrance(
+                    index: 1,
+                    delay: const Duration(milliseconds: 40),
+                    slideOffset: 14,
+                    child: RepaintBoundary(
+                    child: _ProteinTrackerCard(
                     appState: widget.appState,
                     selectedDate: _selectedDate,
                     currentGrams: totals.protein,
@@ -597,6 +975,42 @@ class _NutritionPageState extends State<NutritionPage> {
                     onQuickAdd: (g) => _quickLogProtein(g),
                     onCustomAdd: _openCustomProteinSheet,
                     onEditGoal: _openCalculatorSheet,
+                  ),
+                  ),
+                  ),
+                ),
+              ),
+
+              const SliverToBoxAdapter(child: SizedBox(height: 12)),
+
+              // Compact minimalist Water Tracker strip
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: AnimatedEntrance(
+                    index: 2,
+                    delay: const Duration(milliseconds: 40),
+                    slideOffset: 14,
+                    child: RepaintBoundary(
+                    child: _WaterTrackerCard(
+                    currentMl: widget.appState.waterMlForDate(_selectedDate),
+                    targetMl: widget.appState.nutritionSettings.waterTargetMl,
+                    cardColor: cardColor,
+                    textColor: textColor,
+                    subTextColor: subTextColor,
+                    hairlineColor: hairlineColor,
+                    accentColor: _waterColor,
+                    onDelta: (delta) {
+                      HapticFeedback.selectionClick();
+                      widget.appState.addWater(_selectedDate, delta);
+                    },
+                    onCustom: (ctx) => _openCustomWaterSheet(
+                      widget.appState.waterMlForDate(_selectedDate),
+                      anchorContext: ctx,
+                    ),
+                    onEditGoal: (ctx) => _openWaterTargetDialog(anchorContext: ctx),
+                  ),
+                  ),
                   ),
                 ),
               ),
@@ -616,13 +1030,22 @@ class _NutritionPageState extends State<NutritionPage> {
                     final int mealKcal =
                         entries.fold<int>(0, (sum, e) => sum + e.calories);
 
-                    return Container(
+                    return AnimatedEntrance(
+                      index: 3 + index,
+                      delay: const Duration(milliseconds: 40),
+                      slideOffset: 14,
+                      child: Container(
                       decoration: BoxDecoration(
                         color: cardColor,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(26),
                         border: Border.all(color: hairlineColor, width: 0.8),
                       ),
-                      child: Column(
+                      child: AnimatedSize(
+                        duration: const Duration(milliseconds: 240),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.topCenter,
+                        clipBehavior: Clip.hardEdge,
+                        child: Column(
                         children: [
                           Padding(
                             padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
@@ -638,20 +1061,26 @@ class _NutritionPageState extends State<NutritionPage> {
                                     ),
                                   ),
                                 ),
-                                if (mealKcal > 0) ...[
-                                  Text(
-                                    '${_formatNum(mealKcal)} kcal',
-                                    style: TextStyle(
-                                      color: subTextColor,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w500,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                ],
+                                AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 200),
+                                  child: mealKcal > 0
+                                      ? Padding(
+                                          key: ValueKey('meal_kcal_${meal.id}_$mealKcal'),
+                                          padding: const EdgeInsets.only(right: 6),
+                                          child: Text(
+                                            '${_formatNum(mealKcal)} kcal',
+                                            style: TextStyle(
+                                              color: subTextColor,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w500,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(key: ValueKey('meal_kcal_empty')),
+                                ),
                                 BouncingWidget(
                                   key: Key('add_food_${meal.id}'),
                                   onTap: () => _openAddFoodSheet(meal),
@@ -761,6 +1190,8 @@ class _NutritionPageState extends State<NutritionPage> {
                           ],
                         ],
                       ),
+                      ),
+                    ),
                     );
                   },
                 ),
@@ -803,13 +1234,16 @@ class _StatMiniRow extends StatelessWidget {
             style: TextStyle(color: subTextColor, fontSize: 12.5),
           ),
         ),
-        Text(
-          value,
-          style: TextStyle(
-            color: textColor,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            fontFeatures: const [FontFeature.tabularFigures()],
+        MicroValueSwitcher(
+          child: Text(
+            value,
+            key: ValueKey('stat_${label}_$value'),
+            style: TextStyle(
+              color: textColor,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
         ),
       ],
@@ -971,7 +1405,7 @@ class _ProteinTrackerCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: cardColor,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(26),
         border: Border.all(color: hairlineColor, width: 0.8),
       ),
       child: Column(
@@ -1001,14 +1435,17 @@ class _ProteinTrackerCard extends StatelessWidget {
                 pressedScale: 0.96,
                 releaseOvershoot: 1.0,
                 onTap: onEditGoal,
-                child: Text(
-                  hitGoal ? 'Goal hit' : '${remaining}g left',
+                child: CraftStateSwap(
                   key: const Key('protein_remaining_label'),
-                  style: TextStyle(
-                    color: hitGoal ? const Color(0xFF22C55E) : subTextColor,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                  child: Text(
+                    hitGoal ? 'Goal hit' : '${remaining}g left',
+                    key: ValueKey('prot_rem_${hitGoal}_$remaining'),
+                    style: TextStyle(
+                      color: hitGoal ? const Color(0xFF22C55E) : subTextColor,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
               ),
@@ -1019,14 +1456,17 @@ class _ProteinTrackerCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(
-                '$current',
+              MicroValueSwitcher(
                 key: const Key('protein_current_grams'),
-                style: TextStyle(
-                  color: textColor,
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                child: Text(
+                  '$current',
+                  key: ValueKey('prot_val_$current'),
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
               const SizedBox(width: 4),
@@ -1129,7 +1569,7 @@ class _ProteinTrackerCard extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
                         color: textColor.withValues(alpha: 0.06),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(18),
                       ),
                       child: Center(
                         child: Text(
@@ -1155,7 +1595,7 @@ class _ProteinTrackerCard extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     decoration: BoxDecoration(
                       color: accentColor.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(18),
                     ),
                     child: Center(
                       child: Text(
@@ -1165,6 +1605,200 @@ class _ProteinTrackerCard extends StatelessWidget {
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
                         ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WaterTrackerCard extends StatelessWidget {
+  final int currentMl;
+  final int targetMl;
+  final Color cardColor;
+  final Color textColor;
+  final Color subTextColor;
+  final Color hairlineColor;
+  final Color accentColor;
+  final ValueChanged<int> onDelta;
+  final ValueChanged<BuildContext> onCustom;
+  final ValueChanged<BuildContext> onEditGoal;
+
+  const _WaterTrackerCard({
+    required this.currentMl,
+    required this.targetMl,
+    required this.cardColor,
+    required this.textColor,
+    required this.subTextColor,
+    required this.hairlineColor,
+    required this.accentColor,
+    required this.onDelta,
+    required this.onCustom,
+    required this.onEditGoal,
+  });
+
+  String _formatMl(int ml) {
+    if (ml >= 1000) {
+      final double liters = ml / 1000.0;
+      return '${liters == liters.roundToDouble() ? liters.toInt() : liters.toStringAsFixed(liters * 10 == (liters * 10).roundToDouble() ? 1 : 2)}L';
+    }
+    return '${ml}ml';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool hitGoal = targetMl > 0 && currentMl >= targetMl;
+    final double ratio =
+        targetMl > 0 ? (currentMl / targetMl).clamp(0.0, 1.0) : 0.0;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: hairlineColor, width: 0.8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.water_drop_rounded, color: accentColor, size: 15),
+              const SizedBox(width: 6),
+              Text(
+                'Water',
+                style: TextStyle(
+                  color: textColor,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              Builder(
+                builder: (goalCtx) => BouncingWidget(
+                  pressedScale: 0.96,
+                  releaseOvershoot: 1.0,
+                  onTap: () => onEditGoal(goalCtx),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CraftStateSwap(
+                        key: const Key('water_status_label'),
+                        child: Text(
+                          hitGoal
+                              ? '${_formatMl(currentMl)} • Goal hit'
+                              : '${_formatMl(currentMl)} / ${_formatMl(targetMl)}',
+                          key: ValueKey('water_lbl_${currentMl}_${targetMl}_$hitGoal'),
+                          style: TextStyle(
+                            color: hitGoal ? const Color(0xFF22C55E) : subTextColor,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.edit_outlined,
+                        size: 13,
+                        color: subTextColor.withValues(alpha: 0.75),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: ratio),
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) {
+                return LinearProgressIndicator(
+                  value: value,
+                  minHeight: 5,
+                  backgroundColor: textColor.withValues(alpha: 0.08),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    hitGoal ? const Color(0xFF22C55E) : accentColor,
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              BouncingWidget(
+                key: const Key('water_minus_250'),
+                onTap: currentMl > 0 ? () => onDelta(-250) : null,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 11, vertical: 6.5),
+                  decoration: BoxDecoration(
+                    color: textColor.withValues(alpha: currentMl > 0 ? 0.06 : 0.03),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Icon(
+                    Icons.remove_rounded,
+                    size: 16,
+                    color: currentMl > 0 ? textColor : subTextColor.withValues(alpha: 0.4),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 7),
+              for (final ml in const [250, 500]) ...[
+                Expanded(
+                  child: BouncingWidget(
+                    key: Key('water_plus_${ml}ml'),
+                    onTap: () => onDelta(ml),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 7.5),
+                      decoration: BoxDecoration(
+                        color: textColor.withValues(alpha: 0.06),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Center(
+                        child: Text(
+                          '+${ml}ml',
+                          style: TextStyle(
+                            color: textColor,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 7),
+              ],
+              Builder(
+                builder: (customCtx) => BouncingWidget(
+                  key: const Key('water_custom_btn'),
+                  onTap: () => onCustom(customCtx),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 13, vertical: 7.5),
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Text(
+                      'Custom',
+                      style: TextStyle(
+                        color: accentColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -1274,7 +1908,7 @@ class _CustomProteinSheetState extends State<_CustomProteinSheet> {
               labelText: 'Label',
               labelStyle: TextStyle(color: subTextColor, fontSize: 13),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(18),
                 borderSide: BorderSide.none,
               ),
             ),
@@ -1306,7 +1940,7 @@ class _CustomProteinSheetState extends State<_CustomProteinSheet> {
                     suffixText: 'g',
                     suffixStyle: TextStyle(color: subTextColor),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(18),
                       borderSide: BorderSide.none,
                     ),
                   ),
@@ -1331,7 +1965,7 @@ class _CustomProteinSheetState extends State<_CustomProteinSheet> {
                     suffixText: 'kcal',
                     suffixStyle: TextStyle(color: subTextColor),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(18),
                       borderSide: BorderSide.none,
                     ),
                   ),
@@ -1393,6 +2027,7 @@ class _CalorieCalculatorSheetState extends State<_CalorieCalculatorSheet> {
   late double _weeklyRateKg;
   late final TextEditingController _customController;
   late final TextEditingController _customProteinController;
+  late final TextEditingController _waterTargetController;
 
   static const List<double> _cutRatesKg = [0.25, 0.5, 0.75];
   static const List<double> _bulkRatesKg = [0.15, 0.25, 0.4];
@@ -1410,18 +2045,23 @@ class _CalorieCalculatorSheetState extends State<_CalorieCalculatorSheet> {
     _customProteinController = TextEditingController(
       text: s.customProteinGrams?.toString() ?? '',
     );
+    _waterTargetController = TextEditingController(
+      text: s.waterTargetMl.toString(),
+    );
   }
 
   @override
   void dispose() {
     _customController.dispose();
     _customProteinController.dispose();
+    _waterTargetController.dispose();
     super.dispose();
   }
 
   NutritionSettings _buildDraft() {
     final int? custom = int.tryParse(_customController.text.trim());
     final int? customProtein = int.tryParse(_customProteinController.text.trim());
+    final int? water = int.tryParse(_waterTargetController.text.trim());
     return NutritionSettings(
       goalType: _goalType,
       activityLevel: _activityLevel,
@@ -1432,6 +2072,8 @@ class _CalorieCalculatorSheetState extends State<_CalorieCalculatorSheet> {
           (customProtein != null && customProtein >= 20 && customProtein <= 500)
               ? customProtein
               : null,
+      waterTargetMl:
+          (water != null && water >= 500 && water <= 10000) ? water : 2500,
     );
   }
 
@@ -1604,7 +2246,7 @@ class _CalorieCalculatorSheetState extends State<_CalorieCalculatorSheet> {
                         padding: const EdgeInsets.symmetric(vertical: 11),
                         decoration: BoxDecoration(
                           color: sel ? accent : fieldBg,
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(18),
                         ),
                         child: Center(
                           child: Text(
@@ -1653,7 +2295,7 @@ class _CalorieCalculatorSheetState extends State<_CalorieCalculatorSheet> {
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           decoration: BoxDecoration(
                             color: sel ? accent : fieldBg,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(16),
                           ),
                           child: Center(
                             child: Text(
@@ -1704,7 +2346,7 @@ class _CalorieCalculatorSheetState extends State<_CalorieCalculatorSheet> {
                     ),
                     decoration: BoxDecoration(
                       color: sel ? accent : fieldBg,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(18),
                     ),
                     child: Text(
                       lvl.label,
@@ -1738,7 +2380,7 @@ class _CalorieCalculatorSheetState extends State<_CalorieCalculatorSheet> {
                 suffixText: 'kcal',
                 suffixStyle: TextStyle(color: subTextColor, fontSize: 12.5),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(18),
                   borderSide: BorderSide.none,
                 ),
               ),
@@ -1764,7 +2406,32 @@ class _CalorieCalculatorSheetState extends State<_CalorieCalculatorSheet> {
                 suffixText: 'g',
                 suffixStyle: TextStyle(color: subTextColor, fontSize: 12.5),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(18),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const Key('water_target_field'),
+              controller: _waterTargetController,
+              keyboardType: TextInputType.number,
+              maxLength: 5,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              style: TextStyle(color: textColor, fontSize: 14.5),
+              cursorColor: accent,
+              decoration: InputDecoration(
+                counterText: '',
+                filled: true,
+                fillColor: fieldBg,
+                labelText: 'Daily water target',
+                labelStyle: TextStyle(color: subTextColor, fontSize: 13),
+                hintText: '2500',
+                hintStyle: TextStyle(color: subTextColor, fontSize: 12.5),
+                suffixText: 'ml',
+                suffixStyle: TextStyle(color: subTextColor, fontSize: 12.5),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(18),
                   borderSide: BorderSide.none,
                 ),
               ),
@@ -2045,11 +2712,13 @@ class _AddFoodSheetState extends State<_AddFoodSheet> {
                 Expanded(
                   child: BouncingWidget(
                     onTap: () => setState(() => _quickMode = false),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 9),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
                         color: !_quickMode ? accent : fieldBg,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(20),
                       ),
                       child: Center(
                         child: Text(
@@ -2068,11 +2737,13 @@ class _AddFoodSheetState extends State<_AddFoodSheet> {
                 Expanded(
                   child: BouncingWidget(
                     onTap: () => setState(() => _quickMode = true),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 9),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
                         color: _quickMode ? accent : fieldBg,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(20),
                       ),
                       child: Center(
                         child: Text(
@@ -2091,10 +2762,42 @@ class _AddFoodSheetState extends State<_AddFoodSheet> {
             ),
             const SizedBox(height: 12),
 
-            if (_quickMode)
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
+            Flexible(
+              child: SingleChildScrollView(
+                physics: const NeverScrollableScrollPhysics(),
+                child: AnimatedSize(
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  clipBehavior: Clip.hardEdge,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 260),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    layoutBuilder: (currentChild, previousChildren) => Stack(
+                      alignment: Alignment.topCenter,
+                      children: [
+                        ...previousChildren,
+                        if (currentChild != null) currentChild,
+                      ],
+                    ),
+                    transitionBuilder: (child, anim) {
+                      final bool incomingQuick =
+                          (child.key as ValueKey<bool>?)?.value ?? false;
+                      final Offset beginOffset =
+                          Offset(incomingQuick ? 0.16 : -0.16, 0);
+                      return SlideTransition(
+                        position: Tween<Offset>(
+                          begin: beginOffset,
+                          end: Offset.zero,
+                        ).animate(anim),
+                        child: FadeTransition(opacity: anim, child: child),
+                      );
+                    },
+                    child: _quickMode
+                        ? SingleChildScrollView(
+                            key: const ValueKey<bool>(true),
+                            child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       TextField(
@@ -2245,9 +2948,14 @@ class _AddFoodSheetState extends State<_AddFoodSheet> {
                       ),
                     ],
                   ),
-                ),
-              )
-            else ...[
+                )
+                        : ConstrainedBox(
+                            key: const ValueKey<bool>(false),
+                            constraints: BoxConstraints(maxHeight: maxH * 0.56),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
               TextField(
                 controller: _searchController,
                 onChanged: (_) => setState(() {}),
@@ -2265,7 +2973,7 @@ class _AddFoodSheetState extends State<_AddFoodSheet> {
                   hintText: 'Search foods (e.g. chicken, rice, egg)',
                   hintStyle: TextStyle(color: subTextColor, fontSize: 13.5),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(18),
                     borderSide: BorderSide.none,
                   ),
                 ),
@@ -2371,7 +3079,13 @@ class _AddFoodSheetState extends State<_AddFoodSheet> {
                   },
                 ),
               ),
-            ],
+                            ],
+                          ),
+                        ),
+                  ),
+                ),
+              ),
+            ),
           ],
         ],
       ),
@@ -2448,7 +3162,7 @@ class _AddFoodSheetState extends State<_AddFoodSheet> {
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     decoration: BoxDecoration(
                       color: sel ? accent : fieldBg,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: Center(
                       child: Text(
@@ -2524,7 +3238,7 @@ class _AddFoodSheetState extends State<_AddFoodSheet> {
         labelText: label,
         labelStyle: TextStyle(color: subTextColor, fontSize: 12.5),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide.none,
         ),
       );
@@ -2649,7 +3363,7 @@ class _EditEntrySheetState extends State<_EditEntrySheet> {
                   ),
                   decoration: BoxDecoration(
                     color: sel ? accent : fieldBg,
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(18),
                   ),
                   child: Text(
                     m.label,
@@ -2682,7 +3396,7 @@ class _EditEntrySheetState extends State<_EditEntrySheet> {
               labelText: 'Servings (${widget.entry.servingLabel})',
               labelStyle: TextStyle(color: subTextColor, fontSize: 13),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(18),
                 borderSide: BorderSide.none,
               ),
             ),

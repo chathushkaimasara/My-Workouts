@@ -18,32 +18,73 @@ class AppIconOption {
 const List<AppIconOption> appIconOptions = [
   AppIconOption(
     id: 'dark',
-    name: 'Dark',
-    subtitle: 'Default minimal matte black',
+    name: 'Onyx',
+    subtitle: 'A white mark on matte black.',
     assetPath: 'assets/app_icon_dark.png',
   ),
   AppIconOption(
     id: 'light',
-    name: 'Light',
-    subtitle: 'Minimal crisp white',
+    name: 'Whiteout',
+    subtitle: 'A black mark on crisp white.',
     assetPath: 'assets/app_icon_light.png',
+  ),
+  AppIconOption(
+    id: 'wireframe',
+    name: 'Wireframe',
+    subtitle: 'The mark in crisp white line.',
+    assetPath: 'assets/app_icon_wireframe.png',
+  ),
+  AppIconOption(
+    id: 'neon',
+    name: 'Neon',
+    subtitle: 'Electric lime mark on dark.',
+    assetPath: 'assets/app_icon_neon.png',
+  ),
+  AppIconOption(
+    id: 'volt',
+    name: 'Volt',
+    subtitle: 'A black mark on electric lime.',
+    assetPath: 'assets/app_icon_volt.png',
+  ),
+  AppIconOption(
+    id: 'midnight',
+    name: 'Midnight',
+    subtitle: 'The blueprint, after dark.',
+    assetPath: 'assets/app_icon_midnight.png',
+  ),
+  AppIconOption(
+    id: 'ember',
+    name: 'Ember',
+    subtitle: 'Forged in molten heat.',
+    assetPath: 'assets/app_icon_ember.png',
   ),
   AppIconOption(
     id: 'legacy',
     name: 'Legacy',
-    subtitle: 'Classic chrome metallic',
+    subtitle: 'Classic chrome metallic.',
     assetPath: 'assets/app_icon.webp',
   ),
 ];
 
-/// Manages switching the Android launcher icon across Dark (default), Light,
-/// and Legacy `<activity-alias>` components via PackageManager.
+/// Manages switching the Android launcher icon across all `<activity-alias>`
+/// variants via PackageManager.
 class AppIconService {
   static const MethodChannel _method =
       MethodChannel('com.chathushka.workouts/app_icon');
 
+  static const Set<String> _validIds = {
+    'dark',
+    'light',
+    'wireframe',
+    'neon',
+    'volt',
+    'midnight',
+    'ember',
+    'legacy',
+  };
+
   static String normalizeIconId(String? id) {
-    if (id == 'light' || id == 'legacy') return id!;
+    if (id != null && _validIds.contains(id)) return id;
     return 'dark';
   }
 

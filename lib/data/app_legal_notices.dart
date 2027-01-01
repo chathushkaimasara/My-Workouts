@@ -19,7 +19,7 @@ class AppLegalNotices {
 
   static const String appLicenseText = '''MIT License
 
-Copyright (c) 2026 Chathushka Imasara
+Copyright (c) 2027 Chathushka Imasara
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -30,22 +30,24 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
   static const List<LegalNoticeSection> sections = [
     LegalNoticeSection(
       title: 'Health & Fitness Disclaimer',
-      summary: 'Informational workout, calorie & heart-rate estimates only',
+      summary: 'Informational workout, nutrition, AI & heart-rate estimates only',
       body:
-          'My Workouts is designed for general personal fitness logging and informational purposes only. It is not a medical device and does not provide medical advice, diagnosis, or treatment.\n\n'
-          '• Calorie burn, 1-Rep Max (1RM) projections, pace calculations, and wearable/Health Connect summaries are approximations and may vary by sensor accuracy and individual physiology.\n'
-          '• Consult a qualified physician before starting any new training program or vigorous exercise.\n'
+          'My Workouts is designed for general personal fitness, nutrition, and hydration logging for informational purposes only. It is not a medical device and does not provide medical, nutritional, or clinical advice, diagnosis, or treatment.\n\n'
+          '• Calorie burn, TDEE/macro goals, AI food scan calorie/macro estimates, 1-Rep Max (1RM) projections, pace calculations, and wearable/Health Connect summaries are approximations and may vary by sensor accuracy, portion size, and individual physiology.\n'
+          '• AI-generated workout routines and meal suggestions are automated recommendations and should be reviewed for suitability before use.\n'
+          '• Consult a qualified physician or dietitian before starting any new training, dieting, or vigorous exercise program.\n'
           '• Never rely on GPS routes, maps, or workout data in safety-critical or emergency navigation situations. Always observe real-world surroundings when running outdoors.',
     ),
     LegalNoticeSection(
-      title: 'Privacy & Data Handling Policy',
-      summary: 'Local-first storage, Health Connect & optional Google Drive backup',
+      title: 'Privacy & Data Handling Policy (2027)',
+      summary: 'Local-first storage, opt-in AI keys, Health Connect & Drive backup',
       body:
-          'My Workouts stores your workout routines, body measurements, photos, GPS run routes, and preferences locally on your device.\n\n'
-          '• Google Health Connect: Activity, calorie, heart rate, step, distance, weight, and height records are read or written on-device strictly after you grant explicit Android OS Health Connect permissions. Health Connect data is never sold, shared with advertisers, or transmitted to developer servers.\n'
-          '• Google Sign-In & Google Drive Backup (Optional): If you sign in with Google, your name, email, and avatar are stored locally, and backups are uploaded solely as JSON files to your own Google Drive account.\n'
+          'My Workouts is offline-first and stores your workout routines, nutrition/protein/water logs, body measurements, photos, GPS run routes, and preferences locally on your device. No developer servers collect or sell your personal data.\n\n'
+          '• Optional AI Features (Disabled by Default): If you opt in and enter your own API key for Google Gemini, OpenAI (ChatGPT), Anthropic (Claude), or DeepSeek, keys remain strictly on your device and are never included in local .json or Google Drive backups. Only when you actively submit a prompt or meal photo is that request sent directly from your device to your chosen AI provider under that provider\'s privacy terms.\n'
+          '• Google Health Connect: Activity, workout, nutrition (calories, protein, carbs, fat), hydration, heart rate, step, distance, weight, and height records are read or written on-device strictly after you grant explicit Android OS Health Connect permissions. Health Connect data is never sold, shared with advertisers, or transmitted to developer servers.\n'
+          '• Google Sign-In & Google Drive Backup (Optional): If you sign in with Google, your name, email, and avatar are stored locally, and full backups (excluding AI API keys) are uploaded solely as JSON files to your own Google Drive account.\n'
           '• Running Maps & Location: GPS is only active when enabled for run tracking. When map tiles are enabled, map coordinates and a compliant app User-Agent header are sent directly to your chosen map provider (OpenStreetMap, OSM Humanitarian, OpenTopoMap, or CARTO) to load map tiles.\n'
-          '• You can disconnect accounts, revoke permissions, export, or delete all local data at any time.',
+          '• You can disable AI Features, clear API keys, disconnect accounts, revoke OS permissions, export, or delete all local data at any time.',
     ),
     LegalNoticeSection(
       title: 'Map Data & API Attributions',
@@ -61,12 +63,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
       title: 'Trademarks & Non-Affiliation',
       summary: 'Independent open-source software; third-party marks belong to owners',
       body:
-          'My Workouts is an independent open-source application and is not affiliated with, endorsed by, sponsored by, or officially connected with Google LLC, Samsung Electronics Co., Ltd., Garmin Ltd., Fitbit LLC, Strava Inc., OpenStreetMap Foundation, CARTO, Ko-fi, GitHub Inc., or Telegram FZ-LLC.\n\n'
-          'Google, Android, Health Connect, Google Drive, Gmail, and Material Icons are trademarks of Google LLC. All other product names, logos, and brands are property of their respective owners.',
+          'My Workouts is an independent open-source application and is not affiliated with, endorsed by, sponsored by, or officially connected with Google LLC, OpenAI OpCo LLC, Anthropic PBC, DeepSeek, Samsung Electronics Co., Ltd., Garmin Ltd., Fitbit LLC, Strava Inc., OpenStreetMap Foundation, CARTO, Ko-fi, GitHub Inc., or Telegram FZ-LLC.\n\n'
+          'Google, Android, Health Connect, Google Drive, Gmail, Gemini, and Material Icons are trademarks of Google LLC. ChatGPT, Claude, and DeepSeek are trademarks of their respective owners. All other product names, logos, and brands belong to their respective owners.',
     ),
     LegalNoticeSection(
       title: 'Application License (MIT)',
-      summary: 'Open-source copyright © 2026 Chathushka Imasara',
+      summary: 'Open-source copyright © 2027 Chathushka Imasara',
       body: appLicenseText,
     ),
   ];

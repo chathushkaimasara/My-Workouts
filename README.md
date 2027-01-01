@@ -6,7 +6,7 @@
 <h1 align="center">My Workouts</h1>
 
 <p align="center">
-  <strong>Minimal, Ad-Free Fitness, Strength, Body Atlas & Running Tracker — Local-First with Optional Health Connect & Drive Sync.</strong>
+  <strong>Offline-First Fitness, Strength, Nutrition, Body Atlas & Running Tracker — Zero Ads, Optional Multi-Provider AI, Health Connect & Drive Sync.</strong>
 </p>
 
 <p align="center">
@@ -67,20 +67,19 @@
 
 ---
 
-## ✨ Key Features & v2.6.0 Highlights
+## ✨ Key Features & 2027 Highlights
 
-* **Gym Attendance Tracking & Heatmap:** Mark gym attendance in 1 tap directly from **Home (`Gym Today`)** or **Progress > Days**, view a 12-month weekday-aligned year heatmap (`< YYYY >`), tap any month calendar to add missed days or remove mistakes, match your active theme or pick a custom heatmap square color, and round-trip attendance days cleanly in `.json` Export/Import and Google Drive backups.
-* **High-Craft Transitions & Fluid UI:** Responsive press tilt & chevron nudges on Home cards, staggered digit updates on counters & run stats, particle bursts on milestones, dissolving search clear chips, error-shake input validation, smooth asymmetric floating toasts, and GPU-light Settings transitions that cull background route work cleanly.
-* **Customizable Home Layout & Organized Settings:** Toggle **Today's Workout**, **Motivational Quote**, **Calendar**, and **Rest Timer** from categorized Settings cards (`Appearance`, `Homescreen`, `Health & Tracking`, `Cloud & Backup`, `Support`, `About`) with modal **Reorder Widgets** drag-and-drop and a direct **Official Website** shortcut.
-
-* **Smart Workout Routine & Active Sessions:** Build custom workout days (Push, Pull, Legs, etc.) with reorderable cards, background photos, weekly schedule assignment, RPE & rep tracking, warmups/dividers, and live timed workout sessions.
-* **Active Rest Pill & Synchronized Android Live Notification:** Checking off an exercise launches the floating Active Rest timer and mirrors the countdown to Android's ongoing Live Notification (countdown chronometer, progress bar, `+15s`, and `Skip` controls synced cleanly so Stop, Skip, Uncheck, or Reset dismisses both the notification and foreground service immediately).
-* **Running Tracker & Animated Multi-Provider Maps:** Track outdoor GPS runs or indoor stopwatch runs with target distance goals, pace & calorie calculation via your Calorie Profile, smooth animated camera panning/recentering to your current location, and switchable map styles across OpenStreetMap Standard, OSM Humanitarian, OpenTopoMap, and CARTO.
-* **Interactive Body Atlas & Measurements:** Switch between Front/Back and Male/Female anatomical muscle diagrams, log per-muscle or custom measurements, convert units seamlessly (`cm`, `in`, `mm`), and view historical trend charts.
-* **Google Health Connect Integration:** Two-way workout & run syncing plus wearable insights (Heart Rate curves, active calories, active minutes, and daily steps) surfaced cleanly across the Google Health Overview Panel and Progress history.
-* **Material You, Presets & Switchable App Icons:** Normalized Material 3 tonal surface contrast for Dark & Light Material You wallpaper themes, curated presets, custom HSV accent colors, customizable Live Indicator color, and in-app **App Icon** switching (**Dark**, **Light**, and **Legacy**).
-* **Home Screen Widgets & Lossless Backups:** Jetpack Glance home screen widgets (*Today's Workout* & *Weekly Stats*), full lossless `.json` Export/Import (including photos, GPS routes, and wearable telemetry), and optional Gmail / Google Drive cloud backup.
-* **Smooth Performance & Complete Privacy:** Local-first storage, tuned spring-bounce scrolling, isolated timer `ValueNotifier` updates, image decoding bounds, zero analytics/ads, and full in-app Privacy Policy, Health Disclaimer & Open-Source License disclosures.
+* **Smart Workout Routines, Calendar Sorting & Active Sessions:** Build custom workout days (Push, Pull, Legs, etc.) with reorderable cards, cropped background photos, weekly schedule assignment, RPE & rep tracking, warmups/dividers, and live timed sessions. Tapping any calendar day smoothly promotes scheduled workouts to the top (and auto-sorts today on launch; toggleable in **Settings > Homescreen**).
+* **122-Exercise Database, Animated Previews & Smart Suggestions:** Browse **122 unique exercises** with smooth Male & Female vector animations (layered glow rendering with zero offscreen blur overhead). Typing inside **Add Exercise** floats **History** and typo-tolerant similar-word matches above the dialog without cluttering the form when empty. Holding an exercise opens its contextual menu (matched animation preview, All-Time High, Weight record, Rename, Remove) and keeps it steady until you release, tap outside, or drag to reorder.
+* **My Nutrition, Protein & Hydration Tracker:** Plan calories and macros for Cut, Maintain, or Bulk with an interactive calendar date picker, dedicated **Protein** tracker with weekly goal streak, and compact **Water** tracker with customizable Daily Water Target. Meal cards and macros smoothly animate on update, and all logs sync lossless through local `.json` and Google Drive backups.
+* **Optional Multi-Provider AI Features & Food Scanner (Offline by Default):** Disabled by default with an explicit data-usage warning. Bring your own **Google Gemini**, **OpenAI (ChatGPT)**, **Anthropic (Claude)**, or **DeepSeek** API key—keys stay strictly on-device and are **excluded from all backups**. The assistant adapts to **My Workouts**, **My Running**, and **My Nutrition**, includes a live model picker across configured providers, and powers the bottom-right rounded-square **AI Food Scanner** button with automatic item counting, macro edits, "Fix Results", and unsupported vision-model detection.
+* **Gym Attendance Tracking & Heatmap:** Mark gym attendance in 1 tap from **Home (`Gym Today`)** or **Progress > Days**, explore a 12-month weekday-aligned year heatmap (`< YYYY >`), add missed days or remove mistakes, customize square color, and back up attendance seamlessly.
+* **My Running & Multi-Provider Maps:** Minimalist top header with a consolidated **Run Controls** dialog for GPS Route vs Indoor Timer modes, target distance goals (`km`/`mi`), pace & calorie calculation, animated camera recentering, and switchable maps across **OpenStreetMap Standard**, **OSM Humanitarian**, **OpenTopoMap**, and **CARTO**.
+* **My Body Atlas & Global Gender Setting:** Interactive Front/Back and Male/Female anatomical muscle atlas with per-muscle trend charts and seamless `cm` / `in` / `mm` switching. Set **Male / Female** once inside **Settings > Profile & Body** to auto-default My Body, exercise animations, and calorie formulas across the app while retaining manual switchers everywhere.
+* **Google Health Connect 2-Way Sync:** Read and write workouts, runs, **nutrition (calories, protein, carbs, fat)**, **hydration**, heart rate curves, active minutes, steps, weight, and height strictly after explicit OS permission.
+* **Decluttered Settings & Customizable Layout:** Profile card opens **Profile & Body** (photo, rename, gender, Body Measurements, Calorie Profile) with a subtle app-colored entry sweep and shows only your linked Google Drive Gmail underneath when connected. Manage **Homescreen** widgets & order and hide or reorder **Navigation Pages** in dedicated subpages.
+* **Material You, Presets, Frosted Glass & Dynamic App Icons:** OLED Midnight, curated presets, Material You wallpaper colors, custom HSV accents, switchable Live Indicator color, GPU-safe Frosted Glass blur, and in-app **Dark**, **Light**, and **Legacy** app icons.
+* **Home Screen Widgets & Complete Privacy:** Jetpack Glance widgets (*Today's Workout* & *Weekly Stats*), lossless `.json` Export/Import (workouts, photos, routes, nutrition, protein, water, attendance, and wearable telemetry), zero ads/analytics, and updated **2027** Privacy, Health Disclaimer & Open-Source License notices.
 
 ---
 
@@ -150,9 +149,17 @@ flutter build apk --release --split-per-abi --split-debug-info=build/debug-symbo
 
 ---
 
+## 🔒 Privacy & Data Safety (2027)
+
+* **Offline-First Storage:** Workouts, nutrition/protein/water logs, body measurements, photos, and GPS routes remain on your device. No developer servers collect, track, or sell your data.
+* **Device-Only AI Keys:** Optional Gemini, ChatGPT, Claude, and DeepSeek features are **off by default**. API keys stay strictly on-device and are automatically **excluded** from `.json` exports and Google Drive backups.
+* **Google Health Connect & Drive:** Read/write permissions are strictly opt-in under Android OS controls. Google Drive backups save solely to your own Drive account.
+
+---
+
 ## ⚖️ License & Attributions
 ```text
-Copyright (c) 2026 Chathushka Imasara
+Copyright (c) 2027 Chathushka Imasara
 
 Licensed under the MIT License; you may not use this file except in compliance with the License.
 You may obtain a copy of the License at:
@@ -164,10 +171,12 @@ or implied. See the License for the specific language governing permissions and 
 the License.
 
 Font Asset:
-The Permanent Marker font used in this project is licensed under the Apache License, Version 2.0.
+The Permanent Marker font used in this project is licensed under the Apache License, Version 2.0
+(Copyright 2011 The Permanent Marker Project Authors, Font Diner).
 
-Map Tiles & Health Data:
+Map Tiles, Health Connect & AI Providers:
 OpenStreetMap (ODbL 1.0), OSM Humanitarian (CC0 / ODbL), OpenTopoMap (CC-BY-SA 3.0), CARTO,
-and Google Health Connect integrations include full attribution and disclaimers in-app under
-Settings > Privacy, Terms & Legal and Settings > App Licenses.
+Google Health Connect, and optional user-supplied AI APIs (Google Gemini, OpenAI ChatGPT,
+Anthropic Claude, DeepSeek) include full attribution, privacy disclosures, and non-affiliation
+notices in-app under Settings > Privacy, Terms & Legal and Settings > App Licenses.
 ```

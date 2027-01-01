@@ -2882,7 +2882,7 @@ class _ChartPageState extends State<ChartPage> {
                                                       )
                                                     ],
                                                   ),
-                                                  duration: const Duration(milliseconds: 1200), 
+                                                  duration: const Duration(milliseconds: 320),
                                                   curve: Curves.easeOutCubic, 
                                                 ),
                                               );
