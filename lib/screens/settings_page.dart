@@ -1474,11 +1474,11 @@ class _SettingsPageState extends State<SettingsPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _buildHomescreenToggleRow(
-                            key: const Key('settings_toggle_todays_workout'),
-                            icon: Icons.today,
-                            title: "Today's Workout",
-                            value: widget.appState.showTodaysWorkout,
-                            onToggle: widget.appState.toggleTodaysWorkout,
+                            key: const Key('settings_toggle_calendar_sort'),
+                            icon: Icons.event_available_rounded,
+                            title: 'Sort Schedule by Calendar Day',
+                            value: widget.appState.calendarSortEnabled,
+                            onToggle: widget.appState.toggleCalendarSort,
                             textColor: textColor,
                             activeToggleColor: activeToggleColor,
                             activeThumbColor: activeThumbColor,
@@ -1653,6 +1653,74 @@ class _SettingsPageState extends State<SettingsPage> {
                               activeThumbColor: activeThumbColor,
                               inactiveTrackColor: inactiveTrackColor,
                             ),
+                            Divider(height: 1, color: dividerColor, indent: 54),
+                            Builder(
+                              builder: (tabOrderCtx) {
+                                String tabLabel(String id) => switch (id) {
+                                      'running' => 'Run',
+                                      'nutrition' => 'Food',
+                                      'measurements' => 'Body',
+                                      'progress' => 'Progress',
+                                      _ => 'Home',
+                                    };
+                                final summary = widget.appState.navTabOrder
+                                    .map(tabLabel)
+                                    .join(' · ');
+                                return BouncingWidget(
+                                  key: const Key('settings_reorder_nav_tabs'),
+                                  onTap: () => _showReorderNavTabsDialog(
+                                    context: context,
+                                    dialogBg: dialogBg,
+                                    textColor: textColor,
+                                    subTextColor: subTextColor,
+                                    anchorContext: tabOrderCtx,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 18,
+                                      vertical: 14,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.reorder_rounded,
+                                          color: textColor,
+                                          size: 22,
+                                        ),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: Text(
+                                            'Reorder Tabs',
+                                            style: TextStyle(
+                                              color: textColor,
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                        Flexible(
+                                          child: Text(
+                                            summary,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: subTextColor,
+                                              fontSize: 12.5,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Icon(
+                                          Icons.arrow_forward_ios,
+                                          color: subTextColor,
+                                          size: 15,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                           ],
                         ),
                       ),
@@ -1660,8 +1728,8 @@ class _SettingsPageState extends State<SettingsPage> {
 
                     const SizedBox(height: 22),
 
-                    // AI WORKOUT AGENT (OFF BY DEFAULT - ONLINE OPT-IN)
-                    _buildSectionLabel('AI Workout Agent', subTextColor),
+                    // AI FEATURES (OFF BY DEFAULT - ONLINE OPT-IN)
+                    _buildSectionLabel('AI Features', subTextColor),
                     RepaintBoundary(
                       child: Container(
                         decoration: BoxDecoration(
@@ -1680,7 +1748,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                 return _buildHomescreenToggleRow(
                                   key: const Key('settings_toggle_ai_agent'),
                                   icon: Icons.auto_awesome_rounded,
-                                  title: 'Enable AI Agent (Uses Data)',
+                                  title: 'AI Features (Uses Data)',
                                   value: aiOn,
                                   onToggle: () async {
                                     if (aiOn) {
@@ -1805,39 +1873,6 @@ class _SettingsPageState extends State<SettingsPage> {
                                         color: subTextColor,
                                         size: 16,
                                       ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              Divider(height: 1, color: dividerColor, indent: 54),
-                              BouncingWidget(
-                                onTap: () => Navigator.push(
-                                  context,
-                                  buildSlidePageRoute(
-                                    builder: (_) => AiWorkoutAgentPage(
-                                        appState: widget.appState),
-                                  ),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 18, vertical: 14),
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.chat_bubble_outline_rounded,
-                                          color: textColor, size: 22),
-                                      const SizedBox(width: 14),
-                                      Expanded(
-                                        child: Text(
-                                          'Open AI Workout Agent',
-                                          style: TextStyle(
-                                            color: textColor,
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                      Icon(Icons.arrow_forward_ios,
-                                          color: subTextColor, size: 15),
                                     ],
                                   ),
                                 ),
@@ -2643,6 +2678,89 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  void _showReorderNavTabsDialog({
+    required BuildContext context,
+    required Color dialogBg,
+    required Color textColor,
+    required Color subTextColor,
+    BuildContext? anchorContext,
+  }) {
+    showAnchoredGeneralDialog<void>(
+      context: context,
+      anchorContext: anchorContext,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: dialogBg,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: PopupStaggerItem(
+          index: 0,
+          child: Text(
+            'Reorder Tabs',
+            style: TextStyle(color: textColor, fontWeight: FontWeight.bold),
+          ),
+        ),
+        content: PopupStaggerItem(
+          index: 1,
+          child: SizedBox(
+            width: 300,
+            height: 295,
+            child: ListenableBuilder(
+              listenable: widget.appState,
+              builder: (context, _) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Hold and drag to rearrange navigation bar pages.',
+                      style: TextStyle(color: subTextColor, fontSize: 12.5),
+                    ),
+                    const SizedBox(height: 10),
+                    Expanded(
+                      child: ReorderableListView(
+                        proxyDecorator: (child, index, animation) =>
+                            Material(color: Colors.transparent, child: child),
+                        onReorder: widget.appState.reorderNavTabs,
+                        children: widget.appState.navTabOrder.map((id) {
+                          final (String title, IconData icon) = switch (id) {
+                            'running' => ('My Running', Icons.directions_run_rounded),
+                            'nutrition' => ('My Nutrition', Icons.restaurant_rounded),
+                            'measurements' => ('My Body', Icons.straighten),
+                            'progress' => ('My Progress', Icons.show_chart_rounded),
+                            _ => ('My Workouts', Icons.fitness_center_rounded),
+                          };
+                          return ListTile(
+                            key: ValueKey('reorder_nav_$id'),
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(icon, color: textColor.withValues(alpha: 0.78)),
+                            title: Text(
+                              title,
+                              style: TextStyle(color: textColor, fontWeight: FontWeight.w500),
+                            ),
+                            trailing: Icon(Icons.drag_indicator, color: subTextColor),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+        actions: [
+          BouncingWidget(
+            onTap: () => Navigator.pop(dialogCtx),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Text('Done', style: TextStyle(color: textColor, fontWeight: FontWeight.bold)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildHomescreenToggleRow({
     Key? key,
     required IconData icon,
@@ -2761,7 +2879,7 @@ class GuidePage extends StatelessWidget {
 
       // 2. HOMESCREEN & THEMES
       _buildSectionTitle('Homescreen & Themes', textColor),
-      _buildGuideItem(Icons.dashboard_customize_rounded, 'Homescreen Widgets & Quote', "Toggle Today's Workout, Calendar, Rest Timer, and Motivational Quote in Settings > Homescreen, and tap Reorder Widgets to arrange them. Tap the quote banner to write your own text.", textColor, subTextColor, cardColor, isDark, isPremiumBlack),
+      _buildGuideItem(Icons.dashboard_customize_rounded, 'Homescreen Widgets & Calendar', 'Toggle Calendar Schedule Sorting, Calendar, Rest Timer, and Motivational Quote in Settings > Homescreen, and tap Reorder Widgets to arrange them. Tap any calendar day to bring workouts scheduled for that day to the top.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
       _buildGuideItem(Icons.palette_outlined, 'Themes, Material You, Blur & App Icon', 'Switch Dark/Light mode, enable Material You wallpaper colors, enable GPU-light Frosted Glass blur and fine-tune Blur Intensity, pick custom accent colors, and choose Dark, Light, or Legacy app icons.', textColor, subTextColor, cardColor, isDark, isPremiumBlack),
 
       // 3. INSIDE THE GYM

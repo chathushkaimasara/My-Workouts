@@ -228,7 +228,7 @@ void main() {
 
         await tester.pumpWidget(MaterialApp(theme: theme, home: ProgressPage(appState: state)));
         await tester.pump(const Duration(milliseconds: 250));
-        expect(find.text('Progress'), findsOneWidget);
+        expect(find.text('My Progress'), findsOneWidget);
 
         await tester.pumpWidget(MaterialApp(theme: theme, home: GoogleHealthPage(appState: state)));
         await tester.pump(const Duration(milliseconds: 250));
